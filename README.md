@@ -1,13 +1,84 @@
-# HA Wrapped
+<p align="center">
+  <img src="brand/banner.svg" alt="HA Wrapped: your home's year, unwrapped" width="100%">
+</p>
 
-<a href="https://www.buymeacoffee.com/JustBeanie"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" width="180" align="middle"></a> <a href="https://github.com/JustBeanie/chill-foss/blob/main/CHILL.md"><img src="docs/chill-button.svg" alt="Keep it chill: the Low-Cortisol Project Standard" width="180" align="middle"></a>
+<p align="center">
+  <a href="https://www.buymeacoffee.com/JustBeanie"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" width="180" align="middle"></a>
+  <a href="https://github.com/JustBeanie/chill-foss/blob/main/CHILL.md"><img src="docs/chill-button.svg" alt="Keep it chill: the Low-Cortisol Project Standard" width="180" align="middle"></a>
+</p>
 
-[![cortisol: low](https://img.shields.io/badge/cortisol-low-6B8F71?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTQgMjFjLS42LTYgMi4yLTExLjYgOS0xNC41IDMtMS4zIDUuOC0xLjYgNy0xLjUuNCA0LjgtMS4yIDkuNi01IDEyLjQtMi43IDItNiAyLjYtOC42IDIuMUw0IDIxem0yLjItMi4zYzIuNi0zLjggNi02LjcgMTAuMy04LjgtNC42IDEuMy04LjQgNC4zLTEwLjMgOC44eiIvPjwvc3ZnPg%3D%3D)](CHILL.md)
+<p align="center">
+  <a href="docs/MILESTONES.md"><img src="https://img.shields.io/badge/status-planning-FFB627?style=flat-square" alt="Status: planning"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-14213D?style=flat-square" alt="License: MIT"></a>
+  <a href="CHILL.md"><img src="https://img.shields.io/badge/cortisol-low-6B8F71?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTQgMjFjLS42LTYgMi4yLTExLjYgOS0xNC41IDMtMS4zIDUuOC0xLjYgNy0xLjUuNCA0LjgtMS4yIDkuNi01IDEyLjQtMi43IDItNiAyLjYtOC42IDIuMUw0IDIxem0yLjItMi4zYzIuNi0zLjggNi02LjcgMTAuMy04LjgtNC42IDEuMy04LjQgNC4zLTEwLjMgOC44eiIvPjwvc3ZnPg%3D%3D" alt="cortisol: low"></a>
+</p>
 
-A year-in-review for your Home Assistant. It reads your long-term statistics, recorder history and
-registries, and turns them into a swipeable story: one recap for the whole home and one for each
-person who uses it. Every number is computed directly from your data. An LLM can optionally reword
-the cards, and it only gets the facts you allow.
+**HA Wrapped** is a year-in-review for your Home Assistant. It reads what your home has already
+recorded and turns it into a short story you swipe through: one for the whole home, and one for
+each person who lives there.
 
-> **Status:** planning. Nothing to install yet. See the [spec](docs/SPEC.md) and
-> [milestones](docs/MILESTONES.md).
+> [!NOTE]
+> **Nothing to install yet.** HA Wrapped is being planned. Follow the
+> [milestones](docs/MILESTONES.md) or the [issues](https://github.com/JustBeanie/ha-wrapped/issues)
+> to see where it's at.
+
+## What you'll get
+
+- **Home Wrapped:** the big picture for the whole house. Energy used and made, the hottest and
+  coldest days, the light you switched most, your hardest-working automation, new devices, and more.
+- **My Wrapped:** a recap for each person. What you switched, when you're most active, days home
+  and away, Assist commands, chores done. Only you can see yours.
+- **Real numbers.** Every card is calculated straight from your data, so the same data always
+  gives the same story.
+- **Uses everything you have.** Long-term statistics, recorder history, the logbook, the Energy
+  dashboard, people and zones, devices and integrations. Got years of statistics? It uses them.
+  Fresh install? You still get a recap, and it gets richer every year.
+- **Optional AI touch.** Let an AI you've already set up in Home Assistant reword the cards. It only
+  sees the facts you allow, and you can preview exactly what it will be sent.
+- **Shareable.** Save any card as an image, with names hidden unless you choose to show them.
+
+## How it works
+
+1. Install HA Wrapped from the app store in Home Assistant (**Settings → Apps**).
+2. Open **HA Wrapped** in the sidebar. Each person sees their own recap.
+3. Your recap builds in the background and is ready to watch, swipe and share.
+
+Everything runs on your Home Assistant. Nothing leaves your home unless you turn on an AI
+provider, and then only the facts you've previewed.
+
+## Privacy
+
+- It **only reads** your Home Assistant data. It never changes your setup.
+- Each person sees **only their own** recap. Admins can't read other people's unless you allow it.
+- Leave out any person, room or entity you like.
+- No tracking, no accounts, no cloud.
+- Places show as zone names only, never coordinates.
+
+## Roadmap
+
+| Milestone | What it brings |
+|---|---|
+| [M0 Data spike](https://github.com/JustBeanie/ha-wrapped/milestone/1) | Check what data a real home actually has |
+| [M1 App skeleton](https://github.com/JustBeanie/ha-wrapped/milestone/2) | An installable app that knows who you are |
+| [M2 Home Wrapped](https://github.com/JustBeanie/ha-wrapped/milestone/3) | The first recap, from long-term statistics |
+| [M3 Story player](https://github.com/JustBeanie/ha-wrapped/milestone/4) | The swipeable story on desktop and phone |
+| [M4 My Wrapped](https://github.com/JustBeanie/ha-wrapped/milestone/5) | A recap for every person |
+| [M5 Polish](https://github.com/JustBeanie/ha-wrapped/milestone/6) | Faster on big homes, share images, schedules |
+| [M6 AI narration](https://github.com/JustBeanie/ha-wrapped/milestone/7) | Optional reworded cards |
+| [M7 Release](https://github.com/JustBeanie/ha-wrapped/milestone/8) | 1.0 for everyone |
+
+The full design is in the [spec](docs/SPEC.md).
+
+## Help out
+
+Ideas for recap cards are the most useful thing right now. Open an
+[insight idea](https://github.com/JustBeanie/ha-wrapped/issues/new?template=insight_idea.yml)
+and tell us what you'd love to learn about your home's year. See [CONTRIBUTING](CONTRIBUTING.md)
+for the rest. This project keeps it chill: read the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT](LICENSE). The logo and brand art live in [`brand/`](brand/BRAND.md).
+
+HA Wrapped is a community project and isn't affiliated with or endorsed by Home Assistant or the
+Open Home Foundation.

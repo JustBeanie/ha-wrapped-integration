@@ -1,0 +1,35 @@
+name: Recap card idea
+description: Suggest something HA Wrapped could tell you about your home's year.
+title: "[Card idea]: "
+labels: ["insight"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Please don't paste real entity IDs, names or locations from your home. Describe them in general terms ("a bedroom motion sensor").
+  - type: textarea
+    id: card
+    attributes:
+      label: What would the card say?
+      description: 'Write it as you would like to see it, for example "Your front door opened 2,310 times. Busiest month was August."'
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Whose recap is it for?
+      options:
+        - The whole home (Home Wrapped)
+        - Each person (My Wrapped)
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: What data would it use?
+      description: Domains, device classes, integrations or statistics, if you know. "Not sure" is fine.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it be fun or useful?

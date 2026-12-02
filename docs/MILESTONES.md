@@ -1,17 +1,17 @@
 # HA Wrapped: milestones
 
-Each milestone has an exit check. Nothing goes public before M7. The spec is in [SPEC.md](SPEC.md).
+Each milestone has an exit check and a matching [GitHub milestone](https://github.com/JustBeanie/ha-wrapped/milestones) with its issues. Nothing goes public before M7. The spec is in [SPEC.md](SPEC.md).
 
 | | Milestone | Ships | Exit check |
 |---|---|---|---|
-| M0 | Data spike | Throwaway scripts, findings doc | Every source in SPEC §3 probed on a real instance; numbers recorded |
-| M1 | App skeleton | Installable app, ingress, user identity, status page | Installs from this repo on a dev HA; shows "hello, <display name>" and admin status |
-| M2 | Engine core + Home Wrapped (statistics only) | Providers S1/S5/S6, insight contract, 10 insights, ranker, JSON recap | A year recap from long-term statistics alone, reproducible run-to-run |
-| M3 | Story player | Lit SPA, card types, theming, reduced motion | Home Wrapped readable end to end on desktop and the companion app |
-| M4 | Detail + My Wrapped | States/events providers, attribution, SQL fast path, snapshotter, per-user recaps | Each user sees only their own recap; attribution checked by hand against the logbook |
-| M5 | Scale + polish | Caching, chunking, progress over SSE, share PNGs with redaction, scheduling, notifications | Budget targets in SPEC §9 met on the 5 GB instance |
-| M6 | LLM narration | AI Task / Ollama / OpenAI-compatible providers, redaction, preview, number validator | Invented-number fixtures rejected; toggling LLM off restores template copy |
-| M7 | Public release | Docs, CI, images, repo goes public, decision on `ha-addons` | Release checklist below all ticked |
+| [M0](https://github.com/JustBeanie/ha-wrapped/milestone/1) | Data spike | Throwaway scripts, findings doc | Every source in SPEC §3 probed on a real instance; numbers recorded |
+| [M1](https://github.com/JustBeanie/ha-wrapped/milestone/2) | App skeleton | Installable app, ingress, user identity, status page | Installs from this repo on a dev HA; shows "hello, <display name>" and admin status |
+| [M2](https://github.com/JustBeanie/ha-wrapped/milestone/3) | Engine core + Home Wrapped (statistics only) | Providers S1/S5/S6, insight contract, 10 insights, ranker, JSON recap | A year recap from long-term statistics alone, reproducible run-to-run |
+| [M3](https://github.com/JustBeanie/ha-wrapped/milestone/4) | Story player | Lit SPA, card types, theming, reduced motion | Home Wrapped readable end to end on desktop and the companion app |
+| [M4](https://github.com/JustBeanie/ha-wrapped/milestone/5) | Detail + My Wrapped | States/events providers, attribution, SQL fast path, snapshotter, per-user recaps | Each user sees only their own recap; attribution checked by hand against the logbook |
+| [M5](https://github.com/JustBeanie/ha-wrapped/milestone/6) | Scale + polish | Caching, chunking, progress over SSE, share PNGs with redaction, scheduling, notifications | Budget targets in SPEC §9 met on the 5 GB instance |
+| [M6](https://github.com/JustBeanie/ha-wrapped/milestone/7) | LLM narration | AI Task / Ollama / OpenAI-compatible providers, redaction, preview, number validator | Invented-number fixtures rejected; toggling LLM off restores template copy |
+| [M7](https://github.com/JustBeanie/ha-wrapped/milestone/8) | Public release | Docs, CI, images, repo goes public, decision on `ha-addons` | Release checklist below all ticked |
 
 ## M0: Data spike (decide before building)
 

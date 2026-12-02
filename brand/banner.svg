@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="HA Wrapped: your home's year, unwrapped">
+  <title>HA Wrapped</title>
+  <rect width="1280" height="400" rx="32" fill="#FFF6E9"/>
+  <path d="M760 77 Q 762.4 89.6 775 92 Q 762.4 94.4 760 107 Q 757.6 94.4 745 92 Q 757.6 89.6 760 77 Z" fill="#FFB627"/>
+  <path d="M745 309 Q 746.44 316.56 754 318 Q 746.44 319.44 745 327 Q 743.56 319.44 736 318 Q 743.56 316.56 745 309 Z" fill="#FF6B57"/>
+  <g transform="translate(64 100.0) scale(0.390625)"><rect width="512" height="512" rx="116" fill="#14213D"/>
+  <mask id="house-banner" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+    <path d="M256 128 L400 244 V404 H112 V244 Z" fill="#fff" stroke="#fff" stroke-width="28" stroke-linejoin="round"/>
+  </mask>
+  <path d="M256 128 L400 244 V404 H112 V244 Z" fill="#FFF6E9" stroke="#FFF6E9" stroke-width="28" stroke-linejoin="round"/>
+  <g mask="url(#house-banner)" fill="#FF6B57">
+    <rect x="230" y="90" width="52" height="340"/>
+    <rect x="80" y="292" width="352" height="52"/>
+  </g>
+  <g fill="none" stroke="#FF6B57" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 112 C 222 62, 160 66, 168 104 C 174 132, 222 124, 256 112 Z"/>
+    <path d="M256 112 C 290 62, 352 66, 344 104 C 338 132, 290 124, 256 112 Z"/>
+  </g>
+  <circle cx="256" cy="112" r="24" fill="#E2473A"/>
+  <path d="M414 92 Q 419 119 446 124 Q 419 129 414 156 Q 409 129 382 124 Q 409 119 414 92 Z" fill="#FFB627"/></g>
+  <text x="296" y="212" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="76" font-weight="800" fill="#14213D" letter-spacing="-1.5">HA Wrapped</text>
+  <text x="298" y="262.16" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="34" font-weight="600" fill="#E2473A">Your home's year, unwrapped.</text>
+  <g transform="rotate(-5 910.0 208.0)">
+    <rect x="805" y="92.0" width="220" height="250" rx="24" fill="#14213D" opacity="0.12"/>
+    <rect x="800" y="83.0" width="220" height="250" rx="24" fill="#14213D"/>
+    <text x="824" y="127.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="1.5" fill="#FFF6E9" opacity="0.8">THIS YEAR</text>
+    <text x="822" y="271.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="52" font-weight="800" fill="#FFF6E9">4,812</text>
+    <text x="824" y="303.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" font-weight="600" fill="#FFF6E9" opacity="0.9">kitchen light flips</text>
+  </g>
+  <g transform="rotate(4 1140.0 196.0)">
+    <rect x="1035" y="80.0" width="220" height="250" rx="24" fill="#14213D" opacity="0.12"/>
+    <rect x="1030" y="71.0" width="220" height="250" rx="24" fill="#FF6B57"/>
+    <text x="1054" y="115.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="1.5" fill="#FFF6E9" opacity="0.8">YOU ARE A</text>
+    <text x="1052" y="259.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="36" font-weight="800" fill="#FFF6E9">Night Owl</text>
+    <text x="1054" y="291.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" font-weight="600" fill="#FFF6E9" opacity="0.9">home archetype</text>
+  </g>
+</svg>

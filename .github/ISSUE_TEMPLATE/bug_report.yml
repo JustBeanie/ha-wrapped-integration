@@ -1,0 +1,44 @@
+name: Report a problem
+description: Something in HA Wrapped doesn't work as expected.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove names, locations, tokens and entity IDs from anything you paste. Never attach a recorder database.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: HA Wrapped version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Recorder database
+      options:
+        - SQLite (default)
+        - MariaDB
+        - PostgreSQL
+        - Not sure
+  - type: textarea
+    id: logs
+    attributes:
+      label: App log
+      description: From Settings → Apps → HA Wrapped → Log. Trim it to the relevant part.
+      render: text

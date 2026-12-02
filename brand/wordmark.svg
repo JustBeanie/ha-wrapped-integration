@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="100" viewBox="0 0 250 100" role="img" aria-label="HA Wrapped">
+  <title>HA Wrapped</title>
+  <g transform="translate(6 8) scale(0.1640625)"><rect width="512" height="512" rx="116" fill="#14213D"/>
+  <mask id="house-wm" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+    <path d="M256 128 L400 244 V404 H112 V244 Z" fill="#fff" stroke="#fff" stroke-width="28" stroke-linejoin="round"/>
+  </mask>
+  <path d="M256 128 L400 244 V404 H112 V244 Z" fill="#FFF6E9" stroke="#FFF6E9" stroke-width="28" stroke-linejoin="round"/>
+  <g mask="url(#house-wm)" fill="#FF6B57">
+    <rect x="230" y="90" width="52" height="340"/>
+    <rect x="80" y="292" width="352" height="52"/>
+  </g>
+  <g fill="none" stroke="#FF6B57" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 112 C 222 62, 160 66, 168 104 C 174 132, 222 124, 256 112 Z"/>
+    <path d="M256 112 C 290 62, 352 66, 344 104 C 338 132, 290 124, 256 112 Z"/>
+  </g>
+  <circle cx="256" cy="112" r="24" fill="#E2473A"/>
+  <path d="M414 92 Q 419 119 446 124 Q 419 129 414 156 Q 409 129 382 124 Q 409 119 414 92 Z" fill="#FFB627"/></g>
+  <text x="100" y="47" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="31" font-weight="800" fill="#14213D" letter-spacing="-0.5">HA</text>
+  <text x="100" y="80" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="31" font-weight="800" fill="#FF6B57" letter-spacing="-0.5">Wrapped</text>
+</svg>
