@@ -11,7 +11,7 @@ Each milestone has an exit check. Nothing goes public before M7. The spec is in 
 | M4 | Detail + My Wrapped | States/events providers, attribution, SQL fast path, snapshotter, per-user recaps | Each user sees only their own recap; attribution checked by hand against the logbook |
 | M5 | Scale + polish | Caching, chunking, progress over SSE, share PNGs with redaction, scheduling, notifications | Budget targets in SPEC §9 met on the 5 GB instance |
 | M6 | LLM narration | AI Task / Ollama / OpenAI-compatible providers, redaction, preview, number validator | Invented-number fixtures rejected; toggling LLM off restores template copy |
-| M7 | Public release | Name, licence, docs, CI, images, repo goes public, decision on `ha-addons` | Release checklist below all ticked |
+| M7 | Public release | Docs, CI, images, repo goes public, decision on `ha-addons` | Release checklist below all ticked |
 
 ## M0: Data spike (decide before building)
 
@@ -76,8 +76,8 @@ Each milestone has an exit check. Nothing goes public before M7. The spec is in 
 
 ## M7: Public release checklist
 
-- [ ] Public name chosen (SPEC §13.1) and used across app, repo and docs
-- [ ] Licence chosen and `LICENSE` added
+- [x] Name: HA Wrapped (SPEC §13)
+- [x] Licence: MIT, `LICENSE` added
 - [ ] `DOCS.md` (app info tab), README with screenshots from a fixture home, not Josh's real data
 - [ ] Privacy review: no names, coordinates, tokens or entity IDs in exports or logs
 - [ ] Public links point at GitHub only; grep for `git.beanie.zip` before publishing

@@ -1,6 +1,6 @@
 # HA Wrapped: specification
 
-Status: **draft v0.1** (2026-12-02). Private until the first public release (see [MILESTONES.md](MILESTONES.md), M7).
+Status: **draft v0.2** (2026-12-02). Private until the first public release (see [MILESTONES.md](MILESTONES.md), M7).
 
 ## 1. What it is
 
@@ -330,16 +330,15 @@ ha-wrapped/
 The repo is its own app repository for now. It is **not** added to `JustBeanie/ha-addons` until
 the public release decision (M7).
 
-## 13. Open questions
+## 13. Decisions
 
-1. **Naming.** "HA Wrapped" is a working title; "Wrapped" is closely associated with another
-   company's campaign. Pick a distinct public name before M7 (candidates: *Home Rewind*,
-   *Year at Home*, *Homecap*).
-2. **"An app for each user and one for the instance":** this spec reads it as *one* HA app that
-   produces both a per-user recap and an instance recap. The alternative is a separate
-   companion-app/mobile experience per user; out of scope for v1 unless you want it.
-3. **Licence** for the public release (MIT vs Apache-2.0).
-4. Should My Wrapped compare users with each other at all ("you made 62% of manual changes")? Default
-   in this spec: off, opt-in by every user involved.
-5. Minimum HA version and whether to support non-Supervisor installs later (a standalone container
-   with a long-lived token would reuse everything except ingress auth).
+Decided 2026-12-02:
+
+1. **Name:** keep **HA Wrapped**. "Wrapped" is the common name for year-in-review recaps
+   in other projects too; the app's look and copy stay our own (§1 non-goals).
+2. **One HA app** produces both the per-user recaps and the instance recap. No separate per-user app.
+3. **Licence:** MIT.
+4. **Comparing users:** off by default, opt-in by every user involved (§6.4 "social" card).
+
+Still open: minimum HA version (decided in M0), and whether to support non-Supervisor installs later
+(a standalone container with a long-lived token would reuse everything except ingress auth).
