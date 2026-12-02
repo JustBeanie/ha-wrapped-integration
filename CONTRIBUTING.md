@@ -28,7 +28,7 @@ comment first so two people don't build the same thing.
 
 ## Making a change
 
-1. Fork the repo and branch from `main`.
+1. Fork the repo and branch from `master`.
 2. Keep the change focused, and update the docs it touches.
 3. Never commit real household data: no entity IDs, names, locations or tokens from your own
    home in code, tests, screenshots or issues. Use the fixture generator once it exists (M2).
