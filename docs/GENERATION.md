@@ -132,8 +132,9 @@ target version. Changed or invalid requests are discarded, with a generic admini
 message. It schedules one attempt; there is no polling or automatic failure-retry loop.
 
 The new attempt has a fresh `job_id` and `resumed: true`. It keeps the exact year, month or custom
-dates and reuses eligible completed statistics, presence and phone-activity checkpoints. Other
-providers read their saved daily reductions or available current/retained sources again. A version already saved before
+dates and reuses eligible completed statistics, presence, phone-activity and household checkpoints.
+Other providers read their saved daily reductions or available current/retained sources again.
+A version already saved before
 shutdown is recognized as complete, so recovery does not generate an extra version even if
 clearing the old request was interrupted.
 
@@ -210,6 +211,28 @@ verify cached raw-day gaps, fresh-version reads, live-month refresh, changed rec
 corruption with a recomputed digest and revoked access. Both supported HA versions run these
 regressions. The separate three-process Core verifier continues to exercise the S1 recovery path.
 
+## Household presence checkpoints
+
+Household presence (S3) checkpoints per-member home-day sets and the roster's aggregate known/away
+seconds per local month. These are simultaneous household intervals, not the sum of separate
+people's away time. Reuse requires the exact member ownership and eligibility, verified recording
+windows, requested bounds and incoming reduction. Roster, consent or recording-session changes
+invalidate dependent prefixes; an old all-away composite is never relabelled for a new roster.
+
+Both direct generation and raw gaps beside saved daily rollups use these checkpoints. Payloads
+retain member ownership and reduced proofs, without zone names or raw presence intervals. Current
+coverage and source labels are reprobed. Invalid flags, durations, member/day records or output
+digests are atomic cache misses. Numeric snapshot normalization keeps empty/ineligible prefixes
+stable across serialization and retries.
+
+Household and personal providers determine completed spans from the requested month end. At
+exactly 1 February, January is cacheable while the current February span stays live. Stored day
+proofs also respect the half-open period: a day starting at the exclusive end cannot be restored.
+Regressions exercise actual SQL across month boundaries, unknown intervals, explicit new versions,
+roster changes, recording-session changes and corrupt member records with a recomputed digest.
+The standard three-process Core verifier still exercises S1; these household cases use real SQLite
+reductions within the HA test harness on both supported versions.
+
 ## Verified storage commits
 
 Recaps, privacy preferences, daily rollups, observations and computation checkpoints use the
@@ -280,7 +303,7 @@ Jobs are currently
 in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
 persist, allowing a new authorized attempt after restart.
 Issue #29 still tracks caching the other source reductions. Read execution limits are implemented;
-activity/event, household and other source/entity/month checkpoint coverage remains incomplete.
+activity/event and other source/entity/month checkpoint coverage remains incomplete.
 Neither cancellation nor checkpoint reuse establishes the large-instance performance budgets
 in issue #33.
 

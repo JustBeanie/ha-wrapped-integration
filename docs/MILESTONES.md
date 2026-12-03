@@ -141,7 +141,11 @@ Owned presence and phone activity also checkpoint completed entity/month reducti
 trip boundaries and separate raw-day intervals alongside daily rollups. Reuse verifies recording
 windows, incoming state, exact bounds and the current privacy/version namespace. Phone checkpoints
 retain only recognized activity labels. Live partial months, corrupt records and changed session
-proofs are reread; activity/events, household and other source caches remain open in #29.
+proofs are reread. Household reductions now checkpoint per-member home days and exact-roster
+known/away totals, guarded by recording-session proofs and the incoming prefix. Raw gaps beside
+saved days receive the same checkpoint session. Household/personal caches honor exact completed
+month boundaries and the half-open period's final day. Activity/events and other source caches
+remain open in #29.
 Job recovery (#30) is verified across fresh Core processes. A verified single pending request
 now survives integration unload and HA stop, then resumes after HA startup using eligible S1
 checkpoints. Original caller permissions, target eligibility, current consent, exact period,

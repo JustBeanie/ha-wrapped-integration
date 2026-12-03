@@ -235,6 +235,18 @@ async def test_live_partial_month_is_read_again_when_more_history_becomes_availa
     assert completed.inputs.presence.seconds == {"not_home": 5400, "home": 1800}
 
 
+async def test_completed_month_at_exact_clock_boundary(
+    hass: HomeAssistant,
+    timeline: SourcePolicy,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    storage = CheckpointStorage(hass, "presence-live-boundary")
+    freezer.move_to(FEBRUARY)
+    await PresenceProvider(hass, timeline, checkpoints(storage)).collect(context())
+    assert await storage.get(checkpoints(storage).attempt, "S3", "2025-01")
+    assert not await storage.get(checkpoints(storage).attempt, "S3", "2025-02")
+
+
 async def test_changed_recording_proof_invalidates_cached_presence(
     hass: HomeAssistant,
     recorder_mock: Recorder,
@@ -354,3 +366,14 @@ def test_phone_codec_canonicalizes_only_recognized_labels() -> None:
     assert "secret" not in json.dumps(raw)
     assert restore(data, raw, Period(START, END), ACTIVITIES).seconds == {"in_vehicle": 1800}
     assert restore(data, {**raw, "seconds": {"secret": 1}}, Period(START, END), ACTIVITIES) is None
+
+
+def test_snapshot_day_at_exclusive_month_end_is_rejected() -> None:
+    data = Presence(
+        "person.owner",
+        {"not_home": 3600},
+        away_days={"2025-02-01"},
+        observed_until=FEBRUARY,
+        recording_verified=True,
+    )
+    assert restore(data, encode(data), Period(START, FEBRUARY)) is None

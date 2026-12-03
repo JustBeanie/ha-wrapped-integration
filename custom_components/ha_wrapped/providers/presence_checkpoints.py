@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import math
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -69,7 +69,8 @@ def restore(
     ):
         return None
     zone = ZoneInfo(period.timezone)
-    first, last = period.start.astimezone(zone).date(), period.end.astimezone(zone).date()
+    first = period.start.astimezone(zone).date()
+    last = (period.end - timedelta(microseconds=1)).astimezone(zone).date()
     try:
         days = {key: _days(raw[key], first, last) for key in DAYS}
         observed = _observed(raw["observed_until"], period)
