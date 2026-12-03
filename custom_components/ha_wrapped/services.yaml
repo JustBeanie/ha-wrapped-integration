@@ -21,3 +21,18 @@ generate:
       required: false
       selector:
         text:
+    month:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 12
+          mode: box
+    start:
+      required: false
+      selector:
+        date:
+    end:
+      required: false
+      selector:
+        date:

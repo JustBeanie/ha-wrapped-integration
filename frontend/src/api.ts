@@ -1,7 +1,15 @@
 // Typed wrappers for the integration's WebSocket commands.
 // Every command is permission-checked on the server; nothing here is a guard.
 
-import type { HomeAssistant, Job, Recap, Scope, WrappedInfo } from "./types.js";
+import type {
+  HomeAssistant,
+  Job,
+  PeriodRequest,
+  Recap,
+  Scope,
+  Status,
+  WrappedInfo,
+} from "./types.js";
 
 export const getInfo = (hass: HomeAssistant): Promise<WrappedInfo> =>
   hass.connection.sendMessagePromise<WrappedInfo>({ type: "ha_wrapped/info" });
@@ -9,21 +17,27 @@ export const getInfo = (hass: HomeAssistant): Promise<WrappedInfo> =>
 export const getRecap = async (
   hass: HomeAssistant,
   scope: Scope,
-  year: number,
+  period: PeriodRequest,
 ): Promise<Recap | null> => {
-  const result = await hass.connection.sendMessagePromise<{ recap: Recap | null }>({
+  const result = await hass.connection.sendMessagePromise<{
+    recap: Recap | null;
+  }>({
     type: "ha_wrapped/recap/get",
     scope,
-    year,
+    ...period,
   });
   return result.recap;
 };
 
-export const generate = async (hass: HomeAssistant, scope: Scope, year: number): Promise<Job> => {
+export const generate = async (
+  hass: HomeAssistant,
+  scope: Scope,
+  period: PeriodRequest,
+): Promise<Job> => {
   const result = await hass.connection.sendMessagePromise<{ job: Job }>({
     type: "ha_wrapped/generate",
     scope,
-    year,
+    ...period,
   });
   return result.job;
 };
@@ -32,13 +46,43 @@ export const subscribeJobs = (
   hass: HomeAssistant,
   onJob: (job: Job) => void,
 ): Promise<() => Promise<void>> =>
-  hass.connection.subscribeMessage<{ job: Job }>((event) => {
-    onJob(event.job);
-  }, { type: "ha_wrapped/subscribe" });
+  hass.connection.subscribeMessage<{ job: Job }>(
+    (event) => {
+      onJob(event.job);
+    },
+    { type: "ha_wrapped/subscribe" },
+  );
 
 export const errorMessage = (err: unknown): string => {
   if (typeof err === "object" && err !== null && "message" in err) {
     return String(err.message);
   }
-  return "Something went wrong.";
+  return "Wrapped could not load. Check the connection and try again.";
+};
+
+export const getStatus = (hass: HomeAssistant): Promise<Status> =>
+  hass.connection.sendMessagePromise<Status>({ type: "ha_wrapped/status" });
+
+export const samePeriod = (a: PeriodRequest, b: PeriodRequest): boolean =>
+  a.year === b.year &&
+  a.month === b.month &&
+  a.start === b.start &&
+  a.end === b.end;
+
+export const periodLabel = (period: PeriodRequest, language = "en"): string => {
+  if (period.start && period.end) {
+    const last = new Date(`${period.end}T00:00:00Z`);
+    last.setUTCDate(last.getUTCDate() - 1);
+    const options: Intl.DateTimeFormatOptions = {
+      dateStyle: "medium",
+      timeZone: "UTC",
+    };
+    return `${new Date(`${period.start}T00:00:00Z`).toLocaleDateString(language, options)} to ${last.toLocaleDateString(language, options)}`;
+  }
+  return period.month
+    ? new Date(period.year, period.month - 1, 1).toLocaleDateString(language, {
+        month: "long",
+        year: "numeric",
+      })
+    : String(period.year);
 };

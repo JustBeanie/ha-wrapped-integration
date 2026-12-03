@@ -1,0 +1,288 @@
+import "../src/index.js";
+import type {
+  CardConfig,
+  HomeAssistant,
+  Job,
+  Recap,
+  StoryCard,
+} from "../src/types.js";
+import { WrappedCard, WrappedCardEditor } from "../src/card.js";
+import { WrappedPanel } from "../src/panel.js";
+
+const fact = (
+  id: string,
+  value: number,
+  unit: string,
+  details: Record<string, unknown> = {},
+) => ({
+  insight_id: id,
+  value,
+  unit,
+  subject: null,
+  label: id,
+  period: {
+    start: "2025-01-01T00:00:00Z",
+    end: "2026-01-01T00:00:00Z",
+    timezone: "UTC",
+  },
+  sources: ["S1"],
+  coverage: {
+    start: "2025-01-01T00:00:00Z",
+    end: "2026-01-01T00:00:00Z",
+    fraction: 0.85,
+    note: "Observed hourly statistics; missing hours are not extrapolated.",
+  },
+  comparison: null,
+  details,
+});
+const cards: StoryCard[] = [
+  {
+    id: "intro",
+    visual: "intro",
+    headline: "Your Home Wrapped",
+    subline: "A year of small moments, recorded by your home.",
+  },
+  {
+    id: "energy",
+    visual: "big_number",
+    headline: "Electricity from the grid",
+    fact: fact("energy_totals", 4812, "kWh"),
+  },
+  {
+    id: "top",
+    visual: "ranked_list",
+    headline: "Your biggest energy users",
+    fact: fact("top_consumer", 812, "kWh", {
+      ranking: [
+        { label: "Workshop", value: 812 },
+        { label: "Heating", value: 640 },
+        { label: "Kitchen", value: 321 },
+      ],
+    }),
+  },
+  {
+    id: "monthly",
+    visual: "monthly_bars",
+    headline: "Your energy, month by month",
+    fact: fact("monthly", 4812, "kWh"),
+    data: [
+      { label: "Jan", value: 420 },
+      { label: "Feb", value: 350 },
+      { label: "Mar", value: 380 },
+      { label: "Apr", value: 310 },
+      { label: "May", value: 290 },
+      { label: "Jun", value: 450 },
+    ],
+  },
+  {
+    id: "heat",
+    visual: "heat_strip",
+    headline: "A week at home",
+    fact: fact("activity", 700, "actions"),
+    data: [
+      { label: "Mon", value: 20 },
+      { label: "Tue", value: 80 },
+      { label: "Wed", value: 40 },
+      { label: "Thu", value: 60 },
+      { label: "Fri", value: 90 },
+      { label: "Sat", value: 100 },
+      { label: "Sun", value: 40 },
+    ],
+  },
+  {
+    id: "clock",
+    visual: "clock",
+    headline: "When your home was busiest",
+    fact: fact("clock", 600, "actions"),
+    data: Array.from({ length: 24 }, (_, hour) => ({
+      label: String(hour).padStart(2, "0"),
+      value: hour >= 17 && hour < 23 ? 80 : 20,
+    })),
+  },
+  {
+    id: "comparison",
+    visual: "comparison",
+    headline: "Your warmest and coolest moments",
+    fact: fact("temperature_extremes", 32, "°C", {
+      minimum: 12,
+      maximum_date: "2025-07-14",
+      minimum_date: "2025-01-03",
+    }),
+  },
+  {
+    id: "zones",
+    visual: "zone_list",
+    headline: "Places in your year",
+    fact: fact("zones", 800, "hours"),
+    data: [
+      { label: "Home", value: 740 },
+      { label: "Workshop", value: 60 },
+    ],
+  },
+  {
+    id: "archetype",
+    visual: "archetype",
+    headline: "Gadget Collector",
+    subline: "You added seven devices during this period.",
+  },
+  {
+    id: "summary",
+    visual: "summary_grid",
+    headline: "Your home at a glance",
+    card_ids: ["energy", "top", "comparison"],
+  },
+  {
+    id: "outro",
+    visual: "outro",
+    headline: "That's your Home Wrapped",
+    subline: "Built from the history your home recorded.",
+  },
+];
+const params = new URLSearchParams(location.search);
+document.body.classList.toggle("dark", params.has("dark"));
+const calls: Record<string, unknown>[] = [];
+const listeners = new Set<(event: { job: Job }) => void>();
+let sequence = 1;
+const recap: Recap = {
+  scope: "home",
+  year: 2025,
+  user_id: null,
+  generated: "2026-01-01T00:00:00Z",
+  version: 1,
+  cards,
+  skipped: { backups_taken: "Backup inventory unavailable." },
+  capabilities: ["statistics"],
+  unavailable: { S8: "Backup inventory unavailable." },
+};
+let delay = 0;
+let fail = false;
+const hass: HomeAssistant = {
+  user: { id: "owner", name: "Fixture owner", is_admin: !params.has("user") },
+  language: "en",
+  connection: {
+    async sendMessagePromise<T>(message: Record<string, unknown>): Promise<T> {
+      calls.push(message);
+      if (fail) throw new Error("Recorder unavailable. Try again.");
+      if (message.type === "ha_wrapped/info")
+        return {
+          default_year: 2025,
+          can_view_home: !params.has("user"),
+          can_generate_home: !params.has("user"),
+          has_user_wrapped: true,
+          is_admin: !params.has("user"),
+        } as T;
+      if (message.type === "ha_wrapped/recap/get") {
+        const result = {
+          recap: params.has("empty")
+            ? null
+            : {
+                ...recap,
+                scope: message.scope,
+                year: message.year,
+                user_id: message.scope === "user" ? hass.user.id : null,
+                cards: message.scope === "user" ? [] : cards,
+                ...(message.month ? { month: message.month } : {}),
+                ...(message.start
+                  ? { start: message.start, end: message.end }
+                  : {}),
+              },
+        };
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+        return result as T;
+      }
+      if (message.type === "ha_wrapped/generate") {
+        const job = {
+          scope: message.scope,
+          year: message.year,
+          user_id: message.scope === "user" ? hass.user.id : null,
+          state: "generating",
+          progress: 0.5,
+          started: recap.generated,
+          finished: null,
+          ...(message.month ? { month: message.month } : {}),
+          ...(message.start ? { start: message.start, end: message.end } : {}),
+        } as Job;
+        setTimeout(() => {
+          listeners.forEach((listener) => {
+            listener({ job: { ...job, state: "ready", progress: 1 } });
+          });
+        }, 100);
+        return { job } as T;
+      }
+      return {
+        jobs: [],
+        running: false,
+        recorder: {
+          dialect: "sqlite",
+          schema_version: 53,
+          schema_supported: true,
+        },
+      } as T;
+    },
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- mirror the HA generic subscription contract
+    subscribeMessage<T>(
+      callback: (event: T) => void,
+    ): Promise<() => Promise<void>> {
+      const listener = (event: { job: Job }): void => {
+        callback(event as T);
+      };
+      listeners.add(listener);
+      return Promise.resolve(() => {
+        listeners.delete(listener);
+        return Promise.resolve();
+      });
+    },
+  },
+};
+const app = document.querySelector<HTMLDivElement>("#app");
+if (!app) throw new Error("Fixture root missing");
+let element: WrappedPanel | WrappedCard | WrappedCardEditor;
+if (params.has("editor")) {
+  const editor = new WrappedCardEditor();
+  editor.classList.add("editor");
+  element = editor;
+} else if (params.has("card")) {
+  const card = new WrappedCard();
+  card.setConfig({
+    type: "custom:ha-wrapped-card",
+    scope: params.has("user") ? "me" : "home",
+    mode: params.has("story") ? "story" : "teaser",
+  });
+  card.hass = hass;
+  element = card;
+} else {
+  const panel = new WrappedPanel();
+  panel.hass = hass;
+  element = panel;
+}
+app.append(element);
+declare global {
+  interface Window {
+    fixture: {
+      calls: Record<string, unknown>[];
+      cards: StoryCard[];
+      hass: HomeAssistant;
+      delay: (ms: number) => void;
+      fail: (value: boolean) => void;
+      listeners: () => number;
+      config: (value: CardConfig) => void;
+      sequence: () => number;
+    };
+  }
+}
+window.fixture = {
+  calls,
+  cards,
+  hass,
+  delay: (ms) => {
+    delay = ms;
+  },
+  fail: (value) => {
+    fail = value;
+  },
+  listeners: () => listeners.size,
+  config: (value) => {
+    if ("setConfig" in element) element.setConfig(value);
+  },
+  sequence: () => sequence++,
+};

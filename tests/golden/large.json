@@ -14,7 +14,7 @@
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
+      "visual": "monthly_bars",
       "headline": "sensor.solar",
       "subline": "96.00 kWh",
       "fact": {
@@ -40,12 +40,18 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 96.0
+            }
+          ],
           "statistic_ids": [
             "sensor.solar"
           ]
         }
       },
-      "id": "32c7be861a465b02"
+      "id": "88c47f6e9413be56"
     },
     {
       "insight_id": "co2_peak",
@@ -122,7 +128,7 @@
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
+      "visual": "monthly_bars",
       "headline": "sensor.grid",
       "subline": "48.00 kWh",
       "fact": {
@@ -148,12 +154,18 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 48.0
+            }
+          ],
           "statistic_ids": [
             "sensor.grid"
           ]
         }
       },
-      "id": "a368a7ed483b889c"
+      "id": "068824898ee52bd4"
     },
     {
       "insight_id": "temperature_extremes",
@@ -198,7 +210,7 @@
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
+      "visual": "monthly_bars",
       "headline": "sensor.export",
       "subline": "24.00 kWh",
       "fact": {
@@ -224,12 +236,18 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 24.0
+            }
+          ],
           "statistic_ids": [
             "sensor.export"
           ]
         }
       },
-      "id": "67dd7654f9f64aa9"
+      "id": "fbbc370f0fdcef16"
     },
     {
       "insight_id": "batteries_replaced",
@@ -270,15 +288,15 @@
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
-      "headline": "sensor.fixture_energy_0878",
+      "visual": "monthly_bars",
+      "headline": "sensor.fixture_energy_0519",
       "subline": "4.80 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 4.8,
         "unit": "kWh",
-        "subject": "sensor.fixture_energy_0878",
-        "label": "sensor.fixture_energy_0878",
+        "subject": "sensor.fixture_energy_0519",
+        "label": "sensor.fixture_energy_0519",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -296,25 +314,31 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 4.8
+            }
+          ],
           "statistic_ids": [
-            "sensor.fixture_energy_0878"
+            "sensor.fixture_energy_0519"
           ]
         }
       },
-      "id": "33529187c0cba5ba"
+      "id": "5ee2d526dc666d0f"
     },
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
-      "headline": "sensor.fixture_energy_0169",
+      "visual": "monthly_bars",
+      "headline": "sensor.fixture_energy_0587",
       "subline": "4.80 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 4.8,
         "unit": "kWh",
-        "subject": "sensor.fixture_energy_0169",
-        "label": "sensor.fixture_energy_0169",
+        "subject": "sensor.fixture_energy_0587",
+        "label": "sensor.fixture_energy_0587",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -332,25 +356,31 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 4.8
+            }
+          ],
           "statistic_ids": [
-            "sensor.fixture_energy_0169"
+            "sensor.fixture_energy_0587"
           ]
         }
       },
-      "id": "d5d4e88ea4278e8f"
+      "id": "e8220e3c01b1afb6"
     },
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
-      "headline": "sensor.fixture_energy_0201",
+      "visual": "monthly_bars",
+      "headline": "sensor.fixture_energy_0641",
       "subline": "4.80 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 4.8,
         "unit": "kWh",
-        "subject": "sensor.fixture_energy_0201",
-        "label": "sensor.fixture_energy_0201",
+        "subject": "sensor.fixture_energy_0641",
+        "label": "sensor.fixture_energy_0641",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -368,25 +398,31 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 4.8
+            }
+          ],
           "statistic_ids": [
-            "sensor.fixture_energy_0201"
+            "sensor.fixture_energy_0641"
           ]
         }
       },
-      "id": "a4c6cde406befeca"
+      "id": "7b6bd09ba646bfc8"
     },
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
-      "headline": "sensor.fixture_energy_0821",
+      "visual": "monthly_bars",
+      "headline": "sensor.fixture_energy_0425",
       "subline": "4.80 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 4.8,
         "unit": "kWh",
-        "subject": "sensor.fixture_energy_0821",
-        "label": "sensor.fixture_energy_0821",
+        "subject": "sensor.fixture_energy_0425",
+        "label": "sensor.fixture_energy_0425",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -404,25 +440,31 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 4.8
+            }
+          ],
           "statistic_ids": [
-            "sensor.fixture_energy_0821"
+            "sensor.fixture_energy_0425"
           ]
         }
       },
-      "id": "0f1643e5ac2f4f15"
+      "id": "503d91da89b12255"
     },
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
-      "headline": "sensor.fixture_energy_0647",
+      "visual": "monthly_bars",
+      "headline": "sensor.fixture_energy_0397",
       "subline": "4.80 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 4.8,
         "unit": "kWh",
-        "subject": "sensor.fixture_energy_0647",
-        "label": "sensor.fixture_energy_0647",
+        "subject": "sensor.fixture_energy_0397",
+        "label": "sensor.fixture_energy_0397",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -440,25 +482,31 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 4.8
+            }
+          ],
           "statistic_ids": [
-            "sensor.fixture_energy_0647"
+            "sensor.fixture_energy_0397"
           ]
         }
       },
-      "id": "21237188f2c8725e"
+      "id": "c87521a89df9155b"
     },
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
-      "headline": "sensor.fixture_energy_0016",
+      "visual": "monthly_bars",
+      "headline": "sensor.fixture_energy_0901",
       "subline": "4.80 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 4.8,
         "unit": "kWh",
-        "subject": "sensor.fixture_energy_0016",
-        "label": "sensor.fixture_energy_0016",
+        "subject": "sensor.fixture_energy_0901",
+        "label": "sensor.fixture_energy_0901",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -476,25 +524,31 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 4.8
+            }
+          ],
           "statistic_ids": [
-            "sensor.fixture_energy_0016"
+            "sensor.fixture_energy_0901"
           ]
         }
       },
-      "id": "215dab25489c00d5"
+      "id": "4433793da49ab419"
     },
     {
       "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
-      "headline": "sensor.fixture_energy_0957",
+      "visual": "monthly_bars",
+      "headline": "sensor.fixture_energy_0218",
       "subline": "4.80 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 4.8,
         "unit": "kWh",
-        "subject": "sensor.fixture_energy_0957",
-        "label": "sensor.fixture_energy_0957",
+        "subject": "sensor.fixture_energy_0218",
+        "label": "sensor.fixture_energy_0218",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -512,32 +566,38 @@
         "comparison": null,
         "details": {
           "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 4.8
+            }
+          ],
           "statistic_ids": [
-            "sensor.fixture_energy_0957"
+            "sensor.fixture_energy_0218"
           ]
         }
       },
-      "id": "5f3e21ad69548d78"
+      "id": "eafcc7a1759c2df7"
     },
     {
       "id": "summary",
       "visual": "summary_grid",
       "headline": "Your home at a glance",
       "card_ids": [
-        "32c7be861a465b02",
+        "88c47f6e9413be56",
         "9da3724e02928b0e",
         "badbaa65abe590ee",
-        "a368a7ed483b889c",
+        "068824898ee52bd4",
         "918c5d6040d1776b",
-        "67dd7654f9f64aa9",
+        "fbbc370f0fdcef16",
         "83c1a26d5e2da137",
-        "33529187c0cba5ba",
-        "d5d4e88ea4278e8f",
-        "a4c6cde406befeca",
-        "0f1643e5ac2f4f15",
-        "21237188f2c8725e",
-        "215dab25489c00d5",
-        "5f3e21ad69548d78"
+        "5ee2d526dc666d0f",
+        "e8220e3c01b1afb6",
+        "7b6bd09ba646bfc8",
+        "503d91da89b12255",
+        "c87521a89df9155b",
+        "4433793da49ab419",
+        "eafcc7a1759c2df7"
       ]
     },
     {

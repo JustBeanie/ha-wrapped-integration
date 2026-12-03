@@ -36,7 +36,10 @@ class RecapStorage:
         """Return the latest saved version for this exact scope and owner."""
         items = await self._load_year(key.year)
         matching = [
-            item for item in items if all(item.get(k) == v for k, v in key.as_dict().items())
+            item
+            for item in items
+            if all(item.get(k) == v for k, v in key.as_dict().items())
+            and all(item.get(k) == getattr(key, k) for k in ("month", "start", "end"))
         ]
         if not matching:
             return None

@@ -42,6 +42,53 @@ export interface Job {
   progress: number;
   started: string;
   finished: string | null;
+  month?: number;
+  start?: string;
+  end?: string;
+}
+
+export interface PeriodRequest {
+  year: number;
+  month?: number;
+  start?: string;
+  end?: string;
+}
+export interface Coverage {
+  start: string | null;
+  end: string | null;
+  fraction: number | null;
+  note: string;
+}
+export interface Fact {
+  insight_id: string;
+  value: number;
+  unit: string;
+  subject: string | null;
+  label: string;
+  period: { start: string; end: string; timezone: string };
+  sources: string[];
+  coverage: Coverage;
+  comparison: number | null;
+  details: Record<string, unknown>;
+}
+export interface StoryCard {
+  id: string;
+  visual: string;
+  headline: string;
+  subline?: string;
+  fact?: Fact;
+  card_ids?: string[];
+  insight_count?: number;
+  data?: { label: string; value: number }[];
+}
+export interface Status {
+  jobs: Job[];
+  running: boolean;
+  recorder?: {
+    dialect: string;
+    schema_version: number;
+    schema_supported: boolean;
+  };
 }
 
 export interface Recap {
@@ -50,16 +97,29 @@ export interface Recap {
   user_id: string | null;
   generated: string;
   version: number;
-  cards: Record<string, unknown>[];
+  cards: StoryCard[];
+  skipped: Record<string, string>;
+  capabilities: string[];
+  unavailable: Record<string, string>;
+  month?: number;
+  start?: string;
+  end?: string;
 }
 
 export interface CardConfig {
   type: string;
-  scope?: Scope;
+  scope?: Scope | "me";
+  mode?: "teaser" | "story";
+  period?: PeriodRequest;
 }
 
 declare global {
   interface Window {
-    customCards?: { type: string; name: string; description: string; preview?: boolean }[];
+    customCards?: {
+      type: string;
+      name: string;
+      description: string;
+      preview?: boolean;
+    }[];
   }
 }

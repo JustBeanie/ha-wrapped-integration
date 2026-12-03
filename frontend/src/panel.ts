@@ -1,26 +1,48 @@
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-
-import { errorMessage, getInfo } from "./api.js";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import {
+  errorMessage,
+  generate,
+  getInfo,
+  getStatus,
+  subscribeJobs,
+} from "./api.js";
 import { brand } from "./styles.js";
-import type { HomeAssistant, WrappedInfo } from "./types.js";
+import type {
+  HomeAssistant,
+  PeriodRequest,
+  Recap,
+  Scope,
+  Status,
+  WrappedInfo,
+} from "./types.js";
 
-/** The "Wrapped" sidebar panel. M1 shell: greets the user and shows their recaps. */
 export class WrappedPanel extends LitElement {
   static override properties = {
     hass: { attribute: false },
     narrow: { type: Boolean },
     _info: { state: true },
     _error: { state: true },
+    _scope: { state: true },
+    _year: { state: true },
+    _kind: { state: true },
+    _month: { state: true },
+    _start: { state: true },
+    _end: { state: true },
+    _view: { state: true },
+    _recap: { state: true },
+    _status: { state: true },
   };
-
   static override styles = [
     brand,
     css`
       :host {
         display: block;
         min-height: 100%;
-        background: var(--primary-background-color);
-        color: var(--primary-text-color);
+        background: var(--primary-background-color, #f5f5f5);
+        color: var(--primary-text-color, #14213d);
+      }
+      * {
+        box-sizing: border-box;
       }
       header {
         display: flex;
@@ -28,83 +50,467 @@ export class WrappedPanel extends LitElement {
         gap: 8px;
         height: var(--header-height, 56px);
         padding: 0 12px;
-        border-bottom: 1px solid var(--divider-color);
+        border-bottom: 1px solid var(--divider-color, #ddd);
         font-size: 20px;
       }
       main {
-        max-width: 880px;
+        max-width: 920px;
         margin: 0 auto;
-        padding: 28px 16px 48px;
+        padding: 24px max(16px, env(safe-area-inset-right))
+          max(36px, env(safe-area-inset-bottom))
+          max(16px, env(safe-area-inset-left));
+      }
+      .toolbar {
+        display: flex;
+        align-items: end;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 24px;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 14px;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        color: inherit;
+        background: var(--card-background-color, #fff);
+        border: 1px solid var(--divider-color, #9399a4);
+        border-radius: 8px;
+        min-height: 44px;
+        padding: 10px 12px;
+      }
+      input {
+        min-width: 0;
+        max-width: 100%;
+      }
+      input[type="number"] {
+        width: 100px;
+      }
+      button {
+        cursor: pointer;
+      }
+      .view {
+        margin-left: auto;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--wrapped-knot);
+        outline-offset: 3px;
       }
       h1 {
-        font-size: 34px;
+        font-size: 28px;
         font-weight: 800;
-        margin: 0 0 6px;
+        margin: 0 0 20px;
       }
-      p.lede {
-        margin: 0 0 24px;
-        color: var(--secondary-text-color);
-        font-size: 16px;
+      h2 {
+        font-size: 20px;
+        margin: 28px 0 12px;
       }
-      .grid {
+      p,
+      li {
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+      dl {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 16px;
+        grid-template-columns: minmax(120px, 1fr) 2fr;
+        gap: 10px 20px;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      progress {
+        width: 100%;
+        accent-color: var(--wrapped-knot);
       }
       .error {
-        color: var(--error-color);
+        color: var(--error-color, #b00020);
+      }
+      @media (max-width: 480px) {
+        .toolbar {
+          gap: 12px;
+        }
+        .view {
+          margin-left: 0;
+        }
+        dl {
+          grid-template-columns: 1fr;
+          gap: 5px;
+        }
+        dd {
+          margin-bottom: 12px;
+        }
       }
     `,
   ];
-
   hass?: HomeAssistant;
   narrow = false;
   private _info: WrappedInfo | null = null;
   private _error = "";
-
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("hass") && this.hass && !this._info && !this._error) {
-      getInfo(this.hass).then(
-        (info) => (this._info = info),
-        (err: unknown) => (this._error = errorMessage(err)),
-      );
+  private _scope: Scope = "home";
+  private _year = new Date().getFullYear();
+  private _kind = "year";
+  private _month = 1;
+  private _start = "2025-01-01";
+  private _end = "2025-12-31";
+  private _view = "story";
+  private _recap: Recap | null = null;
+  private _status: Status | null = null;
+  private _owner = "";
+  private _connection: HomeAssistant["connection"] | undefined;
+  private _unsubscribe: Promise<() => Promise<void>> | undefined;
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    void this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
+    this._unsubscribe = undefined;
+    this._connection = undefined;
+  }
+  protected override willUpdate(): void {
+    const hass = this.hass;
+    if (
+      !hass ||
+      (this._owner === hass.user.id && this._connection === hass.connection)
+    )
+      return;
+    this._owner = hass.user.id;
+    this._connection = hass.connection;
+    this._info = null;
+    this._recap = null;
+    this._status = null;
+    const owner = hass.user.id;
+    void getInfo(hass)
+      .then((info) => {
+        if (this.hass?.user.id !== owner || !this.isConnected) return;
+        this._info = info;
+        this._year = info.default_year;
+        this._scope = info.can_view_home ? "home" : "user";
+        this._start = `${String(info.default_year)}-01-01`;
+        this._end = `${String(info.default_year)}-12-31`;
+        if (info.is_admin) void this._refreshStatus();
+      })
+      .catch((err: unknown) => {
+        if (this.hass?.user.id === owner) this._error = errorMessage(err);
+      });
+    void this._unsubscribe?.then((unsub) => unsub());
+    this._unsubscribe = subscribeJobs(hass, () => {
+      if (this._view === "status" && this._info?.is_admin)
+        void this._refreshStatus();
+    });
+    this._unsubscribe.catch((err: unknown) => {
+      this._error = errorMessage(err);
+    });
+  }
+  private _period(): PeriodRequest | null {
+    if (this._kind === "month") return { year: this._year, month: this._month };
+    if (this._kind === "custom") {
+      if (!this._start || !this._end || this._end < this._start) return null;
+      const end = new Date(`${this._end}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
+      if (!Number.isFinite(end.getTime())) return null;
+      return {
+        year: Number(this._start.slice(0, 4)),
+        start: this._start,
+        end: end.toISOString().slice(0, 10),
+      };
+    }
+    return Number.isInteger(this._year) ? { year: this._year } : null;
+  }
+  private async _refreshStatus(): Promise<void> {
+    const hass = this.hass;
+    if (!hass || !this._info?.is_admin) return;
+    try {
+      const status = await getStatus(hass);
+      if (this.hass?.user.id === hass.user.id) this._status = status;
+    } catch (err) {
+      this._error = errorMessage(err);
     }
   }
-
+  private async _regenerate(): Promise<void> {
+    const period = this._period();
+    if (!this.hass || !period || !this._info?.is_admin) return;
+    try {
+      await generate(this.hass, this._scope, period);
+      await this._refreshStatus();
+    } catch (err) {
+      this._error = errorMessage(err);
+    }
+  }
+  private _adminStatus(): TemplateResult {
+    const recap = this._recap,
+      status = this._status;
+    return html`<section aria-label="Generation status">
+      <h1>Generation status</h1>
+      <button
+        @click=${() => {
+          void this._refreshStatus();
+        }}
+      >
+        Refresh status
+      </button>
+      <button
+        ?disabled=${status?.running}
+        @click=${() => {
+          void this._regenerate();
+        }}
+      >
+        Regenerate selected recap
+      </button>
+      ${status?.jobs.map(
+        (job) =>
+          html`<p>
+              ${job.scope === "home" ? "Home" : "Personal"} ${job.year}:
+              ${job.state}
+            </p>
+            ${job.state === "generating" ? html`<progress aria-label="Generation progress" max="1" value=${job.progress}></progress>` : nothing}`,
+      )}
+      ${
+        status?.recorder
+          ? html`<h2>Recorder</h2>
+              <dl>
+                <dt>Database</dt>
+                <dd>${status.recorder.dialect}</dd>
+                <dt>Schema</dt>
+                <dd>
+                  ${status.recorder.schema_version}
+                  (${status.recorder.schema_supported ? "supported" : "detailed counting disabled"})
+                </dd>
+              </dl>`
+          : nothing
+      }
+      <h2>Coverage</h2>
+      ${
+        recap
+          ? html`<h3>By source</h3>
+              <dl>
+                ${Array.from(
+                  new Set(
+                    recap.cards.flatMap((card) => card.fact?.sources ?? []),
+                  ),
+                ).map((source) => {
+                  const facts = recap.cards.flatMap((card) =>
+                    card.fact?.sources.includes(source) ? [card.fact] : [],
+                  );
+                  const fractions = facts.map((f) => f.coverage.fraction);
+                  return html`<dt>
+                      ${({ S1: "Long-term statistics", S5: "Registries", S6: "Energy preferences", S8: "System and backups" } as Record<string, string>)[source] ?? source}
+                    </dt>
+                    <dd>
+                      ${fractions.some((f) => f === null) ? "Historical completeness unknown" : `${String(Math.round(Math.min(...fractions.filter((f): f is number => f !== null)) * 100))}% of period hours observed`}.
+                    </dd>`;
+                })}
+              </dl>
+              <h3>By insight</h3>`
+          : nothing
+      }
+      ${
+        recap
+          ? html`<dl>
+              ${recap.cards
+                .filter((card) => card.fact)
+                .map(
+                  (card) =>
+                    html`<dt>${card.headline}</dt>
+                      <dd>
+                        ${card.fact?.coverage.fraction === null ? "Completeness unknown" : `${String(Math.round((card.fact?.coverage.fraction ?? 0) * 100))}% of hours`}.
+                        ${card.fact?.coverage.note}
+                      </dd>`,
+                )}
+            </dl>`
+          : html`<p>Load a recap in the story view to inspect its coverage.</p>`
+      }
+      <h2>Skipped insights</h2>
+      ${
+        recap && Object.keys(recap.skipped).length
+          ? html`<dl>
+              ${Object.entries(recap.skipped).map(
+                ([id, reason]) =>
+                  html`<dt>${id.replaceAll("_", " ")}</dt>
+                    <dd>${reason}</dd>`,
+              )}
+            </dl>`
+          : html`<p>No skipped insight details are available.</p>`
+      }
+      ${
+        recap && Object.keys(recap.unavailable).length
+          ? html`<h2>Unavailable sources</h2>
+              <dl>
+                ${Object.entries(recap.unavailable).map(
+                  ([id, reason]) =>
+                    html`<dt>${id}</dt>
+                      <dd>${reason}</dd>`,
+                )}
+              </dl>`
+          : nothing
+      }
+      <h2>AI send preview</h2>
+      <p>
+        AI narration is off in this preview. Nothing is sent to an AI Task
+        entity.
+      </p>
+      <p>Use Regenerate recap in the story view to make a new version.</p>
+    </section>`;
+  }
   protected override render(): TemplateResult {
-    const hass = this.hass;
-    const info = this._info;
-    const firstName = hass?.user.name.split(" ")[0] ?? "";
-    return html`
-      <header>
-        <ha-menu-button .hass=${hass} .narrow=${this.narrow}></ha-menu-button>
-        <span>Wrapped</span>
+    const info = this._info,
+      request = this._period();
+    return html`<header>
+        <ha-menu-button
+          .hass=${this.hass}
+          .narrow=${this.narrow}
+        ></ha-menu-button
+        ><span>Wrapped</span>
       </header>
       <main>
-        <h1>Hi${firstName ? `, ${firstName}` : ""}.</h1>
-        <p class="lede">Your home's year, unwrapped.</p>
-        ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
-        ${hass && info
-          ? html`<div class="grid">
-              ${info.has_user_wrapped
-                ? html`<ha-wrapped-tile
-                    .hass=${hass}
-                    scope="user"
-                    .year=${info.default_year}
-                    can-generate
-                  ></ha-wrapped-tile>`
-                : nothing}
-              ${info.can_view_home
-                ? html`<ha-wrapped-tile
-                    .hass=${hass}
-                    scope="home"
-                    .year=${info.default_year}
-                    ?can-generate=${info.can_generate_home}
-                  ></ha-wrapped-tile>`
-                : nothing}
-            </div>`
-          : nothing}
-      </main>
-    `;
+        ${
+          this._error
+            ? html`<p class="error" role="alert">
+                ${this._error}
+                <button
+                  @click=${() => {
+                    this._connection = undefined;
+                    this._error = "";
+                    this.requestUpdate();
+                  }}
+                >
+                  Retry connection
+                </button>
+              </p>`
+            : nothing
+        }
+        ${
+          info
+            ? html`<div class="toolbar">
+                  <label
+                    >Recap<select
+                      .value=${this._scope}
+                      @change=${(e: Event) => {
+                        this._scope = (e.target as HTMLSelectElement)
+                          .value as Scope;
+                        this._recap = null;
+                      }}
+                    >
+                      ${info.can_view_home ? html`<option value="home">Home Wrapped</option>` : nothing}${info.has_user_wrapped ? html`<option value="user">My Wrapped</option>` : nothing}
+                    </select></label
+                  >
+                  <label
+                    >Period<select
+                      .value=${this._kind}
+                      @change=${(e: Event) => {
+                        this._kind = (e.target as HTMLSelectElement).value;
+                        this._recap = null;
+                      }}
+                    >
+                      <option value="year">Year</option>
+                      <option value="month">Month</option>
+                      <option value="custom">Custom dates</option>
+                    </select></label
+                  >
+                  ${
+                    this._kind !== "custom"
+                      ? html`<label
+                          >Year<input
+                            type="number"
+                            min="2000"
+                            max=${new Date().getFullYear()}
+                            .value=${String(this._year)}
+                            @change=${(e: Event) => {
+                              this._year = Number(
+                                (e.target as HTMLInputElement).value,
+                              );
+                              this._recap = null;
+                            }}
+                        /></label>`
+                      : nothing
+                  }
+                  ${
+                    this._kind === "month"
+                      ? html`<label
+                          >Month<select
+                            .value=${String(this._month)}
+                            @change=${(e: Event) => {
+                              this._month = Number(
+                                (e.target as HTMLSelectElement).value,
+                              );
+                              this._recap = null;
+                            }}
+                          >
+                            ${Array.from({ length: 12 }, (_, i) => html`<option value=${i + 1}>${new Date(2025, i, 1).toLocaleString(this.hass?.language, { month: "long" })}</option>`)}
+                          </select></label
+                        >`
+                      : nothing
+                  }
+                  ${
+                    this._kind === "custom"
+                      ? html`<label
+                            >From<input
+                              type="date"
+                              .value=${this._start}
+                              @change=${(e: Event) => {
+                                this._start = (
+                                  e.target as HTMLInputElement
+                                ).value;
+                                this._recap = null;
+                              }} /></label
+                          ><label
+                            >Through<input
+                              type="date"
+                              .value=${this._end}
+                              @change=${(e: Event) => {
+                                this._end = (
+                                  e.target as HTMLInputElement
+                                ).value;
+                                this._recap = null;
+                              }}
+                          /></label>`
+                      : nothing
+                  }
+                  ${
+                    info.is_admin
+                      ? html`<button
+                          class="view"
+                          @click=${() => {
+                            this._view =
+                              this._view === "story" ? "status" : "story";
+                            if (this._view === "status")
+                              void this._refreshStatus();
+                          }}
+                        >
+                          ${this._view === "story" ? "Generation status" : "Back to story"}
+                        </button>`
+                      : nothing
+                  }
+                </div>
+                <div ?hidden=${this._view !== "story"}>
+                  ${
+                    request
+                      ? html`<ha-wrapped-tile
+                          .suspended=${this._view !== "story"}
+                          .hass=${this.hass}
+                          scope=${this._scope}
+                          .request=${request}
+                          mode="story"
+                          ?can-generate=${this._scope === "user" || info.can_generate_home}
+                          @recap-loaded=${(e: CustomEvent<Recap | null>) => {
+                            this._recap = e.detail;
+                          }}
+                        ></ha-wrapped-tile>`
+                      : html`<p>Choose a valid date range.</p>`
+                  }
+                </div>
+                ${this._view === "status" && info.is_admin ? this._adminStatus() : nothing}`
+            : html`<p role="status">Loading Wrapped…</p>`
+        }
+      </main>`;
   }
 }

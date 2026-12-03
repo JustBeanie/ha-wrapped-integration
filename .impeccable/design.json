@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T08:53:20.998228+00:00",
+  "title": "Design System: HA Wrapped",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15.0% 0.0562 264.00)",
+          "oklch(26.4% 0.0562 264.00)",
+          "oklch(37.9% 0.0562 264.00)",
+          "oklch(49.3% 0.0562 264.00)",
+          "oklch(60.7% 0.0562 264.00)",
+          "oklch(72.1% 0.0562 264.00)",
+          "oklch(83.6% 0.0562 264.00)",
+          "oklch(95.0% 0.0562 264.00)"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Cream",
+        "tonalRamp": [
+          "oklch(15.0% 0.0197 77.32)",
+          "oklch(26.4% 0.0197 77.32)",
+          "oklch(37.9% 0.0197 77.32)",
+          "oklch(49.3% 0.0197 77.32)",
+          "oklch(60.7% 0.0197 77.32)",
+          "oklch(72.1% 0.0197 77.32)",
+          "oklch(83.6% 0.0197 77.32)",
+          "oklch(95.0% 0.0197 77.32)"
+        ]
+      },
+      "ribbon": {
+        "role": "primary",
+        "displayName": "Ribbon",
+        "tonalRamp": [
+          "oklch(15.0% 0.1845 30.07)",
+          "oklch(26.4% 0.1845 30.07)",
+          "oklch(37.9% 0.1845 30.07)",
+          "oklch(49.3% 0.1845 30.07)",
+          "oklch(60.7% 0.1845 30.07)",
+          "oklch(72.1% 0.1845 30.07)",
+          "oklch(83.6% 0.1845 30.07)",
+          "oklch(95.0% 0.1845 30.07)"
+        ]
+      },
+      "knot": {
+        "role": "primary",
+        "displayName": "Knot",
+        "tonalRamp": [
+          "oklch(15.0% 0.1937 28.75)",
+          "oklch(26.4% 0.1937 28.75)",
+          "oklch(37.9% 0.1937 28.75)",
+          "oklch(49.3% 0.1937 28.75)",
+          "oklch(60.7% 0.1937 28.75)",
+          "oklch(72.1% 0.1937 28.75)",
+          "oklch(83.6% 0.1937 28.75)",
+          "oklch(95.0% 0.1937 28.75)"
+        ]
+      },
+      "gold": {
+        "role": "secondary",
+        "displayName": "Gold",
+        "tonalRamp": [
+          "oklch(15.0% 0.1632 77.79)",
+          "oklch(26.4% 0.1632 77.79)",
+          "oklch(37.9% 0.1632 77.79)",
+          "oklch(49.3% 0.1632 77.79)",
+          "oklch(60.7% 0.1632 77.79)",
+          "oklch(72.1% 0.1632 77.79)",
+          "oklch(83.6% 0.1632 77.79)",
+          "oklch(95.0% 0.1632 77.79)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Story headline",
+        "purpose": "Heavy fact headline, maximum 18ch."
+      },
+      "metric": {
+        "displayName": "Metric",
+        "purpose": "Tabular figure with semibold relative units."
+      },
+      "body": {
+        "displayName": "Story copy",
+        "purpose": "Supporting prose, maximum 60ch; inherited weight."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Toolbar, position and summary labels."
+      },
+      "coverage": {
+        "displayName": "Coverage",
+        "purpose": "Source coverage and method notes, maximum 65ch."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "playback-interval",
+        "value": "6000ms",
+        "purpose": "Explicit story playback advances and stops at the last card; disabled by reduced motion."
+      },
+      {
+        "name": "hold-pause",
+        "value": "250ms",
+        "purpose": "Pointer hold temporarily pauses playback."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "480px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Story button",
+      "kind": "button",
+      "refersTo": "story-button",
+      "description": "Explicit story navigation; host themed, with visible hover, focus and disabled states.",
+      "html": "<button class=\"ds-button\">Next</button>",
+      "css": ".ds-button{font:inherit;border:1px solid var(--divider-color,#b4b6be);border-radius:8px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#14213d);padding:11px 15px;min-height:44px;cursor:pointer;}.ds-button:hover{border-color:currentColor}.ds-button:focus-visible{outline:3px solid var(--wrapped-knot,#e2473a);outline-offset:3px;}.ds-button:disabled{opacity:.5;cursor:default}"
+    },
+    {
+      "name": "Toolbar field",
+      "kind": "input",
+      "refersTo": "toolbar-field",
+      "description": "Native period controls in the operating toolbar.",
+      "html": "<label class=\"ds-field\">Year<input aria-label=\"Year\" type=\"number\" value=\"2025\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-family:var(--paper-font-body1_-_font-family,\"Segoe UI\",sans-serif);}.ds-field input{font:inherit;color:var(--primary-text-color,#14213d);background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#9399a4);border-radius:8px;min-height:44px;padding:10px 12px;width:100px}.ds-field input:focus-visible{outline:3px solid var(--wrapped-knot,#e2473a);outline-offset:3px;}"
+    },
+    {
+      "name": "Story navigation",
+      "kind": "nav",
+      "description": "Wrapping previous, playback and next controls; playback is explicit.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Story navigation\"><button class=\"ds-button\" disabled>Previous</button><button class=\"ds-button\">Play story</button><button class=\"ds-button\">Next</button></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--paper-font-body1_-_font-family,\"Segoe UI\",sans-serif);}.ds-button{font:inherit;border:1px solid var(--divider-color,#b4b6be);border-radius:8px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#14213d);padding:11px 15px;min-height:44px;cursor:pointer;}.ds-button:hover{border-color:currentColor}.ds-button:focus-visible{outline:3px solid var(--wrapped-knot,#e2473a);outline-offset:3px;}.ds-button:disabled{opacity:.5;cursor:default}"
+    },
+    {
+      "name": "Fact story surface",
+      "kind": "card",
+      "refersTo": "story-surface",
+      "description": "Ink fact surface with headline, metric, legible relative unit and attached coverage. Example values are synthetic.",
+      "html": "<article class=\"ds-story\"><h2>Recorded activity</h2><p class=\"ds-metric\">4,812 <span>kWh</span></p><footer class=\"ds-coverage\">85% of period hours recorded. Example data.</footer></article>",
+      "css": ".ds-story{background:var(--wrapped-ink,#14213d);color:var(--wrapped-cream,#fff6e9);border-radius:24px;padding:clamp(22px,5vw,56px);min-height:440px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere;font-family:var(--paper-font-body1_-_font-family,\"Segoe UI\",sans-serif);}.ds-story h2{font-size:clamp(27px,4vw,52px);line-height:1.12;font-weight:800;margin:0 0 24px;max-width:18ch;text-wrap:balance}.ds-metric{font-size:clamp(48px,9vw,96px);line-height:1.05;font-weight:800;margin:4px 0 20px;font-variant-numeric:tabular-nums}.ds-metric span{font-size:.35em;font-weight:600}.ds-coverage{margin-top:32px;font-size:13px;line-height:1.5;max-width:65ch}@media(max-width:480px){.ds-story{min-height:400px;border-radius:16px}}"
+    },
+    {
+      "name": "Recap teaser",
+      "kind": "card",
+      "refersTo": "teaser",
+      "description": "Compact dashboard entry with scope, period and available fact or truthful empty state.",
+      "html": "<section class=\"ds-teaser\"><h2>Home Wrapped</h2><p>2025</p><p>Choose a period and generate your recap when you are ready.</p></section>",
+      "css": ".ds-teaser{background:var(--wrapped-ink,#14213d);color:var(--wrapped-cream,#fff6e9);padding:24px;border-radius:16px;font-family:var(--paper-font-body1_-_font-family,\"Segoe UI\",sans-serif);}.ds-teaser h2{font-size:25px;line-height:1.2;margin:0 0 12px;font-weight:800;text-wrap:balance}.ds-teaser p{line-height:1.5;margin:8px 0 16px}"
+    },
+    {
+      "name": "Summary fact link",
+      "kind": "button",
+      "description": "Flat summary entry that jumps back to its fact. Example value is synthetic.",
+      "html": "<button class=\"ds-summary\"><span>Recorded activity</span><strong>4,812 kWh</strong></button>",
+      "css": ".ds-summary{font:inherit;border:1px solid var(--divider-color,#b4b6be);border-radius:8px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#14213d);padding:11px 15px;min-height:44px;cursor:pointer;background:transparent;color:inherit;border:0;border-radius:0;border-bottom:1px solid currentColor;padding:12px 0;text-align:left}.ds-summary span{display:block;font-size:14px;line-height:1.5}.ds-summary strong{display:block;font-size:26px;margin-top:6px}.ds-summary:hover{border-color:currentColor}.ds-summary:focus-visible{outline:3px solid var(--wrapped-knot,#e2473a);outline-offset:3px;}"
+    },
+    {
+      "name": "Chart values disclosure",
+      "kind": "custom",
+      "description": "Native expandable table supplies exact values alongside the visual chart. Example value is synthetic.",
+      "html": "<details class=\"ds-values\"><summary>Chart values</summary><table><thead><tr><th>Period</th><th>Value</th></tr></thead><tbody><tr><th>2025-01</th><td>401 kWh</td></tr></tbody></table></details>",
+      "css": ".ds-values{margin-top:16px;font-size:14px;font-family:var(--paper-font-body1_-_font-family,\"Segoe UI\",sans-serif);}.ds-values summary{cursor:pointer;padding:8px 0}.ds-values summary:focus-visible{outline:3px solid var(--wrapped-knot,#e2473a);outline-offset:3px;}.ds-values table{width:100%;border-collapse:collapse}.ds-values th,.ds-values td{text-align:left;padding:8px 0;border-bottom:1px solid currentColor}.ds-values td{text-align:right}"
+    },
+    {
+      "name": "Reduced motion control",
+      "kind": "input",
+      "description": "Explicit checkbox; system reduced motion keeps playback disabled.",
+      "html": "<label class=\"ds-motion\"><input type=\"checkbox\" checked>Reduced motion</label>",
+      "css": ".ds-motion{display:flex;align-items:center;gap:7px;font-size:13px;min-height:44px;font-family:var(--paper-font-body1_-_font-family,\"Segoe UI\",sans-serif);}.ds-motion input{accent-color:var(--wrapped-knot,#e2473a);width:18px;height:18px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A house wrapped like a gift",
+    "overview": "The established brand describes a warm, slightly playful mark that stays quiet. The frontend\ncarries that character through solid story surfaces, heavy sans headings and large measured\nvalues. This is a record of the implemented panel and card, subordinate to\n[BRAND.md](brand/BRAND.md); it does not establish a new identity.\n\nThe story occupies one generous surface. The surrounding operating frame follows Home\nAssistant's theme, including dark mode. Supporting controls are compact, familiar and explicit.\nThe built story inherits Home Assistant's body font variable with a Segoe UI fallback; other\nframe text inherits the host. The brand's system sans remains the typography authority.",
+    "keyCharacteristics": [
+      "Solid ink, ribbon and gold story surfaces with strong foreground contrast.",
+      "Heavy factual headlines and tabular figures, with visible evidence and coverage.",
+      "Home Assistant themed controls and a responsive single-story layout.",
+      "Flat surfaces, restrained rounding and explicit playback controls."
+    ],
+    "rules": [
+      {
+        "name": "The Frame and Story Rule",
+        "body": "Preserve fixed Wrapped story colors while allowing Home Assistant to theme the surrounding frame and controls.",
+        "section": "colors"
+      },
+      {
+        "name": "The Measured Unit Rule",
+        "body": "Resolve relative unit sizes against their metric parent before judging legibility; retain the implemented minimum rather than normalizing the em to 16px.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "**Do** preserve the brand palette and system sans authority.",
+      "**Do** keep coverage, method and exact chart values available with their facts.",
+      "**Do** let the Home Assistant theme control the frame and operating controls.",
+      "**Do** preserve keyboard focus, explicit navigation, reduced motion and wrapping controls."
+    ],
+    "donts": [
+      "**Don't** introduce gradients or imitate another recap campaign's shapes or typography.",
+      "**Don't** place cream body text on ribbon or gold; the current story uses ink on both.",
+      "**Don't** replace measured facts with decorative chart data.",
+      "**Don't** copy legacy teaser kicker styling into new story headings."
+    ]
+  }
+}

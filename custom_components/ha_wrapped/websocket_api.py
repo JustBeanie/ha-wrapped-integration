@@ -26,6 +26,7 @@ ERR_NOT_LOADED = "not_loaded"
 ERR_ALREADY_RUNNING = "already_running"
 
 MESSAGES = {
+    "invalid_period": "Choose a valid month or up to one year of dates through today.",
     "home_admin_only": "Home Wrapped is only available to administrators.",
     "other_user": "You can only see your own Wrapped.",
     "user_excluded": "This user is excluded from Wrapped.",
@@ -38,6 +39,9 @@ KEY_SCHEMA: dict[Any, Any] = {
     vol.Required("scope"): vol.In(SCOPES),
     vol.Optional("year"): vol.Coerce(int),
     vol.Optional("user_id"): str,
+    vol.Optional("month"): vol.Coerce(int),
+    vol.Optional("start"): str,
+    vol.Optional("end"): str,
 }
 
 
@@ -103,7 +107,14 @@ async def ws_recap_get(
     user = connection.user
     try:
         key = await async_resolve_key(
-            hass, msg["scope"], msg.get("year"), msg.get("user_id"), user.id
+            hass,
+            msg["scope"],
+            msg.get("year"),
+            msg.get("user_id"),
+            user.id,
+            month=msg.get("month"),
+            start=msg.get("start"),
+            end=msg.get("end"),
         )
         check_view(user, entry.runtime_data.settings, key)
     except InvalidRequestError as err:
@@ -127,7 +138,14 @@ async def ws_generate(
     user = connection.user
     try:
         key = await async_resolve_key(
-            hass, msg["scope"], msg.get("year"), msg.get("user_id"), user.id
+            hass,
+            msg["scope"],
+            msg.get("year"),
+            msg.get("user_id"),
+            user.id,
+            month=msg.get("month"),
+            start=msg.get("start"),
+            end=msg.get("end"),
         )
         check_generate(user, entry.runtime_data.settings, key)
         job = entry.runtime_data.jobs.async_start(key)

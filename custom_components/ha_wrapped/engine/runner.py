@@ -53,12 +53,13 @@ async def generate(
     *,
     providers: Sequence[Provider] | None = None,
     insights: Sequence[Insight] = INSIGHTS,
+    period: Period | None = None,
 ) -> Story:
     """Compute only facts eligible for this scope and the sources actually available."""
     # M4 adds personal providers. Household data must never enter a personal recap.
     if scope != "home":
         return Story((), {"personal_insights": "Personal insights arrive with M4."}, (), {})
-    ctx = PeriodContext(year_period(year, hass.config.time_zone), Inputs())
+    ctx = PeriodContext(period or year_period(year, hass.config.time_zone), Inputs())
     sources = (
         providers
         if providers is not None

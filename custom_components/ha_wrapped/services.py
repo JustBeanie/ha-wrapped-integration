@@ -22,6 +22,9 @@ GENERATE_SCHEMA = vol.Schema(
         vol.Required(ATTR_SCOPE): vol.In(SCOPES),
         vol.Optional(ATTR_YEAR): vol.Coerce(int),
         vol.Optional(ATTR_USER_ID): str,
+        vol.Optional("month"): vol.Coerce(int),
+        vol.Optional("start"): str,
+        vol.Optional("end"): str,
     }
 )
 
@@ -46,6 +49,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 call.data.get(ATTR_YEAR),
                 call.data.get(ATTR_USER_ID),
                 caller.id if caller else None,
+                month=call.data.get("month"),
+                start=call.data.get("start"),
+                end=call.data.get("end"),
             )
             check_generate(caller, entry.runtime_data.settings, key)
             job = entry.runtime_data.jobs.async_start(key)
