@@ -57,6 +57,37 @@ export const subscribeJobs = (
     { type: "ha_wrapped/subscribe" },
   );
 
+export const cancelJob = async (
+  hass: HomeAssistant,
+  job: Job,
+): Promise<boolean> => {
+  const result = await hass.connection.sendMessagePromise<{
+    cancel_requested: boolean;
+  }>({
+    type: "ha_wrapped/cancel",
+    job_id: job.job_id,
+    scope: job.scope,
+    year: job.year,
+    ...(job.user_id ? { user_id: job.user_id } : {}),
+    ...(job.month !== undefined ? { month: job.month } : {}),
+    ...(job.start ? { start: job.start, end: job.end } : {}),
+  });
+  return result.cancel_requested;
+};
+
+/** A delayed action response must not regress a newer push for the same attempt. */
+export const latestJob = (current: Job | null, incoming: Job): Job => {
+  if (
+    current?.job_id === incoming.job_id &&
+    (current.finished !== null ||
+      current.progress > incoming.progress ||
+      (current.cancel_requested && !incoming.cancel_requested) ||
+      (!current.can_cancel && incoming.can_cancel))
+  )
+    return current;
+  return incoming;
+};
+
 export const setOptOut = (
   hass: HomeAssistant,
   optedOut: boolean,

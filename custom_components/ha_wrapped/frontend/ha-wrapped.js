@@ -258,11 +258,11 @@ var _ = globalThis, se = (e) => e, v = _.trustedTypes, ce = v ? v.createPolicy("
 	strings: t,
 	values: n
 }), k = ge(1), A = ge(2), j = Symbol.for("lit-noChange"), M = Symbol.for("lit-nothing"), _e = /* @__PURE__ */ new WeakMap(), N = S.createTreeWalker(S, 129);
-function P(e, t) {
+function ve(e, t) {
 	if (!T(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
 	return ce === void 0 ? t : ce.createHTML(t);
 }
-var F = (e, t) => {
+var ye = (e, t) => {
 	let n = e.length - 1, r = [], i, a = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = D;
 	for (let t = 0; t < n; t++) {
 		let n = e[t], s, c, l = -1, u = 0;
@@ -270,12 +270,12 @@ var F = (e, t) => {
 		let d = o === O && e[t + 1].startsWith("/>") ? " " : "";
 		a += o === D ? n + le : l >= 0 ? (r.push(s), n.slice(0, l) + y + n.slice(l) + b + d) : n + b + (l === -2 ? t : d);
 	}
-	return [P(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
-}, I = class e {
+	return [ve(e, a + (e[n] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), r];
+}, P = class e {
 	constructor({ strings: t, _$litType$: n }, r) {
 		let i;
 		this.parts = [];
-		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = F(t, n);
+		let a = 0, o = 0, s = t.length - 1, c = this.parts, [l, u] = ye(t, n);
 		if (this.el = e.createElement(l, r), N.currentNode = this.el.content, n === 2 || n === 3) {
 			let e = this.el.content.firstChild;
 			e.replaceWith(...e.childNodes);
@@ -289,7 +289,7 @@ var F = (e, t) => {
 						index: a,
 						name: r[2],
 						strings: n,
-						ctor: r[1] === "." ? ye : r[1] === "?" ? be : r[1] === "@" ? xe : z
+						ctor: r[1] === "." ? be : r[1] === "?" ? xe : r[1] === "@" ? Se : R
 					}), i.removeAttribute(e);
 				} else e.startsWith(b) && (c.push({
 					type: 6,
@@ -327,12 +327,12 @@ var F = (e, t) => {
 		return n.innerHTML = e, n;
 	}
 };
-function L(e, t, n = e, r) {
+function F(e, t, n = e, r) {
 	if (t === j) return t;
 	let i = r === void 0 ? n._$Cl : n._$Co?.[r], a = w(t) ? void 0 : t._$litDirective$;
-	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e), i._$AT(e, n, r)), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = L(e, i._$AS(e, t.values), i, r)), t;
+	return i?.constructor !== a && (i?._$AO?.(!1), a === void 0 ? i = void 0 : (i = new a(e), i._$AT(e, n, r)), r === void 0 ? n._$Cl = i : (n._$Co ??= [])[r] = i), i !== void 0 && (t = F(e, i._$AS(e, t.values), i, r)), t;
 }
-var ve = class {
+var I = class {
 	constructor(e, t) {
 		this._$AV = [], this._$AN = void 0, this._$AD = e, this._$AM = t;
 	}
@@ -349,7 +349,7 @@ var ve = class {
 		for (; s !== void 0;) {
 			if (a === s.index) {
 				let t;
-				s.type === 2 ? t = new R(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new Se(i, this, e)), this._$AV.push(t), s = n[++o];
+				s.type === 2 ? t = new L(i, i.nextSibling, this, e) : s.type === 1 ? t = new s.ctor(i, s.name, s.strings, this, e) : s.type === 6 && (t = new Ce(i, this, e)), this._$AV.push(t), s = n[++o];
 			}
 			a !== s?.index && (i = N.nextNode(), a++);
 		}
@@ -359,7 +359,7 @@ var ve = class {
 		let t = 0;
 		for (let n of this._$AV) n !== void 0 && (n.strings === void 0 ? n._$AI(e[t]) : (n._$AI(e, n, t), t += n.strings.length - 2)), t++;
 	}
-}, R = class e {
+}, L = class e {
 	get _$AU() {
 		return this._$AM?._$AU ?? this._$Cv;
 	}
@@ -377,7 +377,7 @@ var ve = class {
 		return this._$AB;
 	}
 	_$AI(e, t = this) {
-		e = L(this, e, t), w(e) ? e === M || e == null || e === "" ? (this._$AH !== M && this._$AR(), this._$AH = M) : e !== this._$AH && e !== j && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? ue(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
+		e = F(this, e, t), w(e) ? e === M || e == null || e === "" ? (this._$AH !== M && this._$AR(), this._$AH = M) : e !== this._$AH && e !== j && this._(e) : e._$litType$ === void 0 ? e.nodeType === void 0 ? ue(e) ? this.k(e) : this._(e) : this.T(e) : this.$(e);
 	}
 	O(e) {
 		return this._$AA.parentNode.insertBefore(e, this._$AB);
@@ -389,16 +389,16 @@ var ve = class {
 		this._$AH !== M && w(this._$AH) ? this._$AA.nextSibling.data = e : this.T(S.createTextNode(e)), this._$AH = e;
 	}
 	$(e) {
-		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = I.createElement(P(n.h, n.h[0]), this.options)), n);
+		let { values: t, _$litType$: n } = e, r = typeof n == "number" ? this._$AC(e) : (n.el === void 0 && (n.el = P.createElement(ve(n.h, n.h[0]), this.options)), n);
 		if (this._$AH?._$AD === r) this._$AH.p(t);
 		else {
-			let e = new ve(r, this), n = e.u(this.options);
+			let e = new I(r, this), n = e.u(this.options);
 			e.p(t), this.T(n), this._$AH = e;
 		}
 	}
 	_$AC(e) {
 		let t = _e.get(e.strings);
-		return t === void 0 && _e.set(e.strings, t = new I(e)), t;
+		return t === void 0 && _e.set(e.strings, t = new P(e)), t;
 	}
 	k(t) {
 		T(this._$AH) || (this._$AH = [], this._$AR());
@@ -415,7 +415,7 @@ var ve = class {
 	setConnected(e) {
 		this._$AM === void 0 && (this._$Cv = e, this._$AP?.(e));
 	}
-}, z = class {
+}, R = class {
 	get tagName() {
 		return this.element.tagName;
 	}
@@ -427,43 +427,43 @@ var ve = class {
 	}
 	_$AI(e, t = this, n, r) {
 		let i = this.strings, a = !1;
-		if (i === void 0) e = L(this, e, t, 0), a = !w(e) || e !== this._$AH && e !== j, a && (this._$AH = e);
+		if (i === void 0) e = F(this, e, t, 0), a = !w(e) || e !== this._$AH && e !== j, a && (this._$AH = e);
 		else {
 			let r = e, o, s;
-			for (e = i[0], o = 0; o < i.length - 1; o++) s = L(this, r[n + o], t, o), s === j && (s = this._$AH[o]), a ||= !w(s) || s !== this._$AH[o], s === M ? e = M : e !== M && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
+			for (e = i[0], o = 0; o < i.length - 1; o++) s = F(this, r[n + o], t, o), s === j && (s = this._$AH[o]), a ||= !w(s) || s !== this._$AH[o], s === M ? e = M : e !== M && (e += (s ?? "") + i[o + 1]), this._$AH[o] = s;
 		}
 		a && !r && this.j(e);
 	}
 	j(e) {
 		e === M ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
 	}
-}, ye = class extends z {
+}, be = class extends R {
 	constructor() {
 		super(...arguments), this.type = 3;
 	}
 	j(e) {
 		this.element[this.name] = e === M ? void 0 : e;
 	}
-}, be = class extends z {
+}, xe = class extends R {
 	constructor() {
 		super(...arguments), this.type = 4;
 	}
 	j(e) {
 		this.element.toggleAttribute(this.name, !!e && e !== M);
 	}
-}, xe = class extends z {
+}, Se = class extends R {
 	constructor(e, t, n, r, i) {
 		super(e, t, n, r, i), this.type = 5;
 	}
 	_$AI(e, t = this) {
-		if ((e = L(this, e, t, 0) ?? M) === j) return;
+		if ((e = F(this, e, t, 0) ?? M) === j) return;
 		let n = this._$AH, r = e === M && n !== M || e.capture !== n.capture || e.once !== n.once || e.passive !== n.passive, i = e !== M && (n === M || r);
 		r && this.element.removeEventListener(this.name, this, n), i && this.element.addEventListener(this.name, this, e), this._$AH = e;
 	}
 	handleEvent(e) {
 		typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, e) : this._$AH.handleEvent(e);
 	}
-}, Se = class {
+}, Ce = class {
 	constructor(e, t, n) {
 		this.element = e, this.type = 6, this._$AN = void 0, this._$AM = t, this.options = n;
 	}
@@ -471,33 +471,33 @@ var ve = class {
 		return this._$AM._$AU;
 	}
 	_$AI(e) {
-		L(this, e);
+		F(this, e);
 	}
-}, Ce = {
+}, we = {
 	M: y,
 	P: b,
 	A: x,
 	C: 1,
-	L: F,
-	R: ve,
+	L: ye,
+	R: I,
 	D: ue,
-	V: L,
-	I: R,
-	H: z,
-	N: be,
-	U: xe,
-	B: ye,
-	F: Se
+	V: F,
+	I: L,
+	H: R,
+	N: xe,
+	U: Se,
+	B: be,
+	F: Ce
 };
-(0, _.litHtmlPolyfillSupport)?.(I, R), (_.litHtmlVersions ??= []).push("3.3.3");
-var we = (e, t, n) => {
+(0, _.litHtmlPolyfillSupport)?.(P, L), (_.litHtmlVersions ??= []).push("3.3.3");
+var Te = (e, t, n) => {
 	let r = n?.renderBefore ?? t, i = r._$litPart$;
 	if (i === void 0) {
 		let e = n?.renderBefore ?? null;
-		r._$litPart$ = i = new R(t.insertBefore(C(), e), e, void 0, n ?? {});
+		r._$litPart$ = i = new L(t.insertBefore(C(), e), e, void 0, n ?? {});
 	}
 	return i._$AI(e), i;
-}, B = globalThis, V = class extends g {
+}, z = globalThis, B = class extends g {
 	constructor() {
 		super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
 	}
@@ -507,7 +507,7 @@ var we = (e, t, n) => {
 	}
 	update(e) {
 		let t = this.render();
-		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = we(t, this.renderRoot, this.renderOptions);
+		this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = Te(t, this.renderRoot, this.renderOptions);
 	}
 	connectedCallback() {
 		super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -519,25 +519,36 @@ var we = (e, t, n) => {
 		return j;
 	}
 };
-V._$litElement$ = !0, V.finalized = !0, B.litElementHydrateSupport?.({ LitElement: V }), (0, B.litElementPolyfillSupport)?.({ LitElement: V }), (B.litElementVersions ??= []).push("4.2.2");
+B._$litElement$ = !0, B.finalized = !0, z.litElementHydrateSupport?.({ LitElement: B }), (0, z.litElementPolyfillSupport)?.({ LitElement: B }), (z.litElementVersions ??= []).push("4.2.2");
 // src/api.ts
-var H = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/info" }), Te = async (e, t, n) => (await e.connection.sendMessagePromise({
+var V = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/info" }), Ee = async (e, t, n) => (await e.connection.sendMessagePromise({
 	type: "ha_wrapped/recap/get",
 	scope: t,
 	...n
-})).recap, Ee = async (e, t, n) => (await e.connection.sendMessagePromise({
+})).recap, De = async (e, t, n) => (await e.connection.sendMessagePromise({
 	type: "ha_wrapped/generate",
 	scope: t,
 	...n
-})).job, U = (e, t, n = () => void 0) => e.connection.subscribeMessage((e) => {
+})).job, H = (e, t, n = () => void 0) => e.connection.subscribeMessage((e) => {
 	e.privacy_changed && n(), e.job && t(e.job);
-}, { type: "ha_wrapped/subscribe" }), De = (e, t) => e.connection.sendMessagePromise({
+}, { type: "ha_wrapped/subscribe" }), Oe = async (e, t) => (await e.connection.sendMessagePromise({
+	type: "ha_wrapped/cancel",
+	job_id: t.job_id,
+	scope: t.scope,
+	year: t.year,
+	...t.user_id ? { user_id: t.user_id } : {},
+	...t.month === void 0 ? {} : { month: t.month },
+	...t.start ? {
+		start: t.start,
+		end: t.end
+	} : {}
+})).cancel_requested, U = (e, t) => e?.job_id === t.job_id && (e.finished !== null || e.progress > t.progress || e.cancel_requested && !t.cancel_requested || !e.can_cancel && t.can_cancel) ? e : t, ke = (e, t) => e.connection.sendMessagePromise({
 	type: "ha_wrapped/privacy/set",
 	opted_out: t
-}), W = (e) => typeof e == "object" && e && "message" in e ? String(e.message) : "Wrapped could not load. Check the connection and try again.", Oe = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/sources/get" }), ke = (e, t) => e.connection.sendMessagePromise({
+}), W = (e) => typeof e == "object" && e && "message" in e ? String(e.message) : "Wrapped could not load. Check the connection and try again.", Ae = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/sources/get" }), je = (e, t) => e.connection.sendMessagePromise({
 	type: "ha_wrapped/sources/set",
 	...t
-}), Ae = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/status" }), je = (e, t) => e.year === t.year && e.month === t.month && e.start === t.start && e.end === t.end, Me = (e, t = "en") => {
+}), Me = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/status" }), Ne = (e, t) => e.year === t.year && e.month === t.month && e.start === t.start && e.end === t.end, G = (e, t = "en") => {
 	if (e.start && e.end) {
 		let n = /* @__PURE__ */ new Date(`${e.end}T00:00:00Z`);
 		n.setUTCDate(n.getUTCDate() - 1);
@@ -551,7 +562,7 @@ var H = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/info" }), Te 
 		month: "long",
 		year: "numeric"
 	}) : String(e.year);
-}, G = o`
+}, K = o`
   :host {
     --wrapped-ink: #14213d;
     --wrapped-cream: #fff6e9;
@@ -621,7 +632,7 @@ o`
   }
 `;
 // src/card.ts
-var Ne = class extends V {
+var Pe = class extends B {
 	constructor(...e) {
 		super(...e), this._config = {
 			type: "custom:ha-wrapped-card",
@@ -638,7 +649,7 @@ var Ne = class extends V {
 		};
 	}
 	static {
-		this.styles = [G, o`
+		this.styles = [K, o`
       :host {
         display: block;
       }
@@ -689,14 +700,14 @@ var Ne = class extends V {
 	}
 	willUpdate() {
 		let e = this.hass;
-		!e || this._owner === e.user.id && this._connection === e.connection || (this._owner = e.user.id, this._connection = e.connection, this._info = null, this._error = "", this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = U(e, () => void 0, () => {
+		!e || this._owner === e.user.id && this._connection === e.connection || (this._owner = e.user.id, this._connection = e.connection, this._info = null, this._error = "", this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = H(e, () => void 0, () => {
 			this._info = null, this._refreshInfo(e);
 		}), this._unsubscribe.catch((e) => {
 			this._error = W(e);
 		}), this._refreshInfo(e));
 	}
 	async _refreshInfo(e) {
-		await H(e).then((t) => {
+		await V(e).then((t) => {
 			this.hass?.user.id === e.user.id && this.hass.connection === e.connection && this.isConnected && (this._info = t);
 		}).catch((t) => {
 			this.hass?.user.id === e.user.id && this.hass.connection === e.connection && (this._error = W(t));
@@ -730,9 +741,9 @@ var Ne = class extends V {
       </div></ha-card
     >` : k`${M}`;
 	}
-}, Pe = class extends V {
+}, Fe = class extends B {
 	constructor(...e) {
-		super(...e), this._config = Ne.getStubConfig();
+		super(...e), this._config = Pe.getStubConfig();
 	}
 	static {
 		this.properties = { _config: { state: !0 } };
@@ -865,17 +876,17 @@ var Ne = class extends V {
 		}}
               /></label>` : M}`;
 	}
-}, K = {
+}, q = {
 	ATTRIBUTE: 1,
 	CHILD: 2,
 	PROPERTY: 3,
 	BOOLEAN_ATTRIBUTE: 4,
 	EVENT: 5,
 	ELEMENT: 6
-}, Fe = (e) => (...t) => ({
+}, Ie = (e) => (...t) => ({
 	_$litDirective$: e,
 	values: t
-}), Ie = class {
+}), Le = class {
 	constructor(e) {}
 	get _$AU() {
 		return this._$AM._$AU;
@@ -889,10 +900,10 @@ var Ne = class extends V {
 	update(e, t) {
 		return this.render(...t);
 	}
-}, { I: Le } = Ce, Re = (e) => e.strings === void 0, ze = {}, Be = (e, t = ze) => e._$AH = t, q = Fe(class extends Ie {
+}, { I: Re } = we, ze = (e) => e.strings === void 0, Be = {}, Ve = (e, t = Be) => e._$AH = t, J = Ie(class extends Le {
 	constructor(e) {
-		if (super(e), e.type !== K.PROPERTY && e.type !== K.ATTRIBUTE && e.type !== K.BOOLEAN_ATTRIBUTE) throw Error("The `live` directive is not allowed on child or event bindings");
-		if (!Re(e)) throw Error("`live` bindings can only contain a single expression");
+		if (super(e), e.type !== q.PROPERTY && e.type !== q.ATTRIBUTE && e.type !== q.BOOLEAN_ATTRIBUTE) throw Error("The `live` directive is not allowed on child or event bindings");
+		if (!ze(e)) throw Error("`live` bindings can only contain a single expression");
 	}
 	render(e) {
 		return e;
@@ -900,14 +911,14 @@ var Ne = class extends V {
 	update(e, [t]) {
 		if (t === j || t === M) return t;
 		let n = e.element, r = e.name;
-		if (e.type === K.PROPERTY) {
+		if (e.type === q.PROPERTY) {
 			if (t === n[r]) return j;
-		} else if (e.type === K.BOOLEAN_ATTRIBUTE) {
+		} else if (e.type === q.BOOLEAN_ATTRIBUTE) {
 			if (!!t === n.hasAttribute(r)) return j;
-		} else if (e.type === K.ATTRIBUTE && n.getAttribute(r) === t + "") return j;
-		return Be(e), t;
+		} else if (e.type === q.ATTRIBUTE && n.getAttribute(r) === t + "") return j;
+		return Ve(e), t;
 	}
-}), Ve = class extends V {
+}), He = class extends B {
 	constructor(...e) {
 		super(...e), this.enabled = !0, this.revision = 0, this._data = null, this._loading = !0, this._saving = !1, this._error = "", this._note = "", this._wanted = null, this._retry = null, this._owner = "", this._revision = -1, this._enabled = !0, this._epoch = 0;
 	}
@@ -1002,7 +1013,7 @@ var Ne = class extends V {
 		let t = ++this._epoch;
 		this._loading = !0, this._error = "";
 		try {
-			let n = await Oe(e);
+			let n = await Ae(e);
 			t === this._epoch && this.isConnected && (this._data = n);
 		} catch (e) {
 			t === this._epoch && (this._error = W(e));
@@ -1016,7 +1027,7 @@ var Ne = class extends V {
 		let n = this._epoch;
 		this._saving = !0, this._wanted = e, this._retry = null, this._error = this._note = "";
 		try {
-			let r = await ke(t, e);
+			let r = await je(t, e);
 			if (n !== this._epoch || !this.isConnected) return;
 			this._data = {
 				...this._data,
@@ -1038,7 +1049,7 @@ var Ne = class extends V {
       ${r.length ? r.map((e) => k`<label
                   ><input
                     type="checkbox"
-                    .checked=${q(t[n].includes(e.entity_id))}
+                    .checked=${J(t[n].includes(e.entity_id))}
                     @change=${(r) => {
 			let i = r.target.checked;
 			this._save({
@@ -1075,7 +1086,7 @@ var Ne = class extends V {
                   <label
                     ><input
                       type="checkbox"
-                      .checked=${q(e.share_manual_actions)}
+                      .checked=${J(e.share_manual_actions)}
                       ?disabled=${this._saving}
                       aria-describedby="share-explanation"
                       @change=${(t) => {
@@ -1106,11 +1117,11 @@ var Ne = class extends V {
               </button>` : M}`;
 	}
 };
-customElements.define("ha-wrapped-sources", Ve);
+customElements.define("ha-wrapped-sources", He);
 // src/panel.ts
-var He = class extends V {
+var Ue = class extends B {
 	constructor(...e) {
-		super(...e), this.narrow = !1, this._info = null, this._error = "", this._scope = "home", this._year = (/* @__PURE__ */ new Date()).getFullYear(), this._kind = "year", this._month = 1, this._start = "2025-01-01", this._end = "2025-12-31", this._view = "story", this._recap = null, this._status = null, this._savingPrivacy = !1, this._privacyNote = "", this._retryPrivacy = !1, this._privacyError = "", this._requestedOptOut = !1, this._owner = "";
+		super(...e), this.narrow = !1, this._info = null, this._error = "", this._scope = "home", this._year = (/* @__PURE__ */ new Date()).getFullYear(), this._kind = "year", this._month = 1, this._start = "2025-01-01", this._end = "2025-12-31", this._view = "story", this._recap = null, this._status = null, this._savingPrivacy = !1, this._privacyNote = "", this._retryPrivacy = !1, this._privacyError = "", this._requestedOptOut = !1, this._owner = "", this._statusEpoch = 0;
 	}
 	static {
 		this.properties = {
@@ -1134,7 +1145,7 @@ var He = class extends V {
 		};
 	}
 	static {
-		this.styles = [G, o`
+		this.styles = [K, o`
       :host {
         display: block;
         min-height: 100%;
@@ -1193,6 +1204,10 @@ var He = class extends V {
       }
       button {
         cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: progress;
       }
       .view {
         margin-left: auto;
@@ -1280,23 +1295,23 @@ var He = class extends V {
     `];
 	}
 	disconnectedCallback() {
-		super.disconnectedCallback(), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._connection = void 0;
+		super.disconnectedCallback(), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._connection = void 0, this._statusEpoch++;
 	}
 	willUpdate() {
 		let e = this.hass;
 		if (!e || this._owner === e.user.id && this._connection === e.connection) return;
-		this._owner = e.user.id, this._connection = e.connection, this._info = null, this._recap = null, this._status = null, this._savingPrivacy = !1, this._privacyNote = "", this._retryPrivacy = !1, this._requestedOptOut = !1, this._privacyError = "", this._error = "";
-		let t = e.user.id;
-		H(e).then((n) => {
+		this._owner = e.user.id, this._statusEpoch++, this._connection = e.connection, this._info = null, this._recap = null, this._status = null, this._savingPrivacy = !1, this._privacyNote = "", this._retryPrivacy = !1, this._requestedOptOut = !1, this._privacyError = "", this._error = "";
+		let t = e.user.id, n = () => this.isConnected && this.hass?.connection === e.connection && this.hass.user.id === t;
+		V(e).then((n) => {
 			this.hass?.user.id === t && this.hass.connection === e.connection && this.isConnected && (this._info = n, this._year = n.default_year, this._scope = n.can_view_home ? "home" : "user", this._start = `${String(n.default_year)}-01-01`, this._end = `${String(n.default_year)}-12-31`, n.is_admin && this._refreshStatus());
 		}).catch((e) => {
 			this.hass?.user.id === t && (this._error = W(e));
-		}), this._unsubscribe?.then((e) => e()), this._unsubscribe = U(e, () => {
-			this._view === "status" && this._info?.is_admin && this._refreshStatus();
+		}), this._unsubscribe?.then((e) => e()), this._unsubscribe = H(e, () => {
+			n() && this._view === "status" && this._info?.is_admin && this._refreshStatus();
 		}, () => {
-			this._refreshPrivacy();
+			n() && this._refreshPrivacy();
 		}), this._unsubscribe.catch((e) => {
-			this._error = W(e);
+			n() && (this._error = W(e));
 		});
 	}
 	async _refreshPrivacy() {
@@ -1304,7 +1319,7 @@ var He = class extends V {
 		if (e) {
 			this._recap = null;
 			try {
-				let t = await H(e);
+				let t = await V(e);
 				this.hass?.user.id === e.user.id && this.hass.connection === e.connection && this.isConnected && (this._info = t);
 			} catch (t) {
 				this.hass?.connection === e.connection && (this._error = W(t));
@@ -1319,7 +1334,7 @@ var He = class extends V {
 		if (t && !this._savingPrivacy) {
 			this._requestedOptOut = e, this._savingPrivacy = !0, this._privacyNote = "", this._retryPrivacy = !1, this._error = "", this._privacyError = "";
 			try {
-				await De(t, e), this.hass?.user.id === t.user.id && this.hass.connection === t.connection && (this._privacyNote = "Your preference was saved.");
+				await ke(t, e), this.hass?.user.id === t.user.id && this.hass.connection === t.connection && (this._privacyNote = "Your preference was saved.");
 			} catch (e) {
 				this.hass?.user.id === t.user.id && this.hass.connection === t.connection && (this._privacyError = W(e), this._retryPrivacy = !0);
 			} finally {
@@ -1333,7 +1348,7 @@ var He = class extends V {
       <label class="consent"
         ><input
           type="checkbox"
-          .checked=${q(this._savingPrivacy ? this._requestedOptOut : e.user_opted_out)}
+          .checked=${J(this._savingPrivacy ? this._requestedOptOut : e.user_opted_out)}
           ?disabled=${this._savingPrivacy}
           @change=${(e) => {
 			this._setOptOut(e);
@@ -1384,17 +1399,19 @@ var He = class extends V {
 	}
 	async _refreshStatus() {
 		let e = this.hass;
-		if (e && this._info?.is_admin) try {
-			let t = await Ae(e);
-			this.hass?.user.id === e.user.id && (this._status = t);
+		if (!e || !this._info?.is_admin) return;
+		let t = e.user.id, n = ++this._statusEpoch, r = () => this.isConnected && this._statusEpoch === n && this.hass?.connection === e.connection && this.hass.user.id === t && !!this._info?.is_admin;
+		try {
+			let t = await Me(e);
+			r() && (this._status = t);
 		} catch (e) {
-			this._error = W(e);
+			r() && (this._error = W(e));
 		}
 	}
 	async _regenerate() {
 		let e = this._period();
 		if (this.hass && e && this._info?.is_admin) try {
-			await Ee(this.hass, this._scope, e), await this._refreshStatus();
+			await De(this.hass, this._scope, e), await this._refreshStatus();
 		} catch (e) {
 			this._error = W(e);
 		}
@@ -1418,11 +1435,24 @@ var He = class extends V {
       >
         Regenerate selected recap
       </button>
-      ${t?.jobs.map((e) => k`<p>
-              ${e.scope === "home" ? "Home" : "Personal"} ${e.year}:
-              ${e.state}
-            </p>
-            ${e.state === "generating" ? k`<progress aria-label="Generation progress" max="1" value=${e.progress}></progress>` : M}`)}
+      ${t?.jobs.map((e) => k`<section
+            aria-label=${`${e.scope === "home" ? "Home" : "Personal"} ${G(e, this.hass?.language)} generation`}
+          >
+            <h2>
+              ${e.scope === "home" ? "Home" : "Personal"}
+              ${G(e, this.hass?.language)}
+            </h2>
+            <ha-wrapped-job-controls
+              .hass=${this.hass}
+              .job=${e}
+              .canStop=${!0}
+              @refresh-job=${() => {
+			this._refreshStatus();
+		}}
+            ></ha-wrapped-job-controls>
+          </section>`)}
+      ${t?.recovery?.restoring ? k`<p role="status">Checking interrupted generation before resuming…</p>` : M}
+      ${t?.recovery?.error ? k`<p class="error" role="alert">${t.recovery.error}</p>` : M}
       ${t?.recorder ? k`<h2>Recorder</h2>
               <dl>
                 <dt>Database</dt>
@@ -1583,9 +1613,9 @@ var He = class extends V {
                 ${this._view === "status" && e.is_admin ? this._adminStatus() : M}` : k`<p role="status">Loading Wrapped…</p>`}
       </main>`;
 	}
-}, J = "important", Ue = " !" + J, We = Fe(class extends Ie {
+}, We = "important", Ge = " !" + We, Ke = Ie(class extends Le {
 	constructor(e) {
-		if (super(e), e.type !== K.ATTRIBUTE || e.name !== "style" || e.strings?.length > 2) throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.");
+		if (super(e), e.type !== q.ATTRIBUTE || e.name !== "style" || e.strings?.length > 2) throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.");
 	}
 	render(e) {
 		return Object.keys(e).reduce((t, n) => {
@@ -1601,8 +1631,8 @@ var He = class extends V {
 			let r = t[e];
 			if (r != null) {
 				this.ft.add(e);
-				let t = typeof r == "string" && r.endsWith(Ue);
-				e.includes("-") || t ? n.setProperty(e, t ? r.slice(0, -11) : r, t ? J : "") : n[e] = r;
+				let t = typeof r == "string" && r.endsWith(Ge);
+				e.includes("-") || t ? n.setProperty(e, t ? r.slice(0, -11) : r, t ? We : "") : n[e] = r;
 			}
 		}
 		return j;
@@ -1610,10 +1640,10 @@ var He = class extends V {
 }), Y = (e, t = "en") => new Intl.NumberFormat(t, {
 	maximumFractionDigits: 2,
 	notation: Math.abs(e) >= 1e4 ? "compact" : "standard"
-}).format(e), X = (e, t = "en") => e.display_value ?? (e.fact ? Y(e.fact.value, t) : ""), Z = (e) => e.display_unit ?? (e.fact?.unit === "count" ? "" : e.fact?.unit ?? ""), Q = (e) => e.fact?.unit === "minutes after midnight" ? `Home time · ${e.fact.period.timezone}` : "", Ge = (e) => Array.isArray(e) ? e.flatMap((e) => typeof e != "object" || !e || !("label" in e) || !("value" in e) || typeof e.label != "string" || typeof e.value != "number" || !Number.isFinite(e.value) ? [] : [{
+}).format(e), X = (e, t = "en") => e.display_value ?? (e.fact ? Y(e.fact.value, t) : ""), Z = (e) => e.display_unit ?? (e.fact?.unit === "count" ? "" : e.fact?.unit ?? ""), Q = (e) => e.fact?.unit === "minutes after midnight" ? `Home time · ${e.fact.period.timezone}` : "", qe = (e) => Array.isArray(e) ? e.flatMap((e) => typeof e != "object" || !e || !("label" in e) || !("value" in e) || typeof e.label != "string" || typeof e.value != "number" || !Number.isFinite(e.value) ? [] : [{
 	label: e.label,
 	value: e.value
-}]) : [], Ke = (e, t, n) => k`<details class="data-table">
+}]) : [], Je = (e, t, n) => k`<details class="data-table">
     <summary>Chart values</summary>
     <table>
       <thead>
@@ -1630,8 +1660,8 @@ var He = class extends V {
       </tbody>
     </table>
   </details>`;
-function qe(e, t, n, r) {
-	let i = e.fact, a = Z(e), o = Ge(e.data ?? i?.details.ranking ?? i?.details.monthly);
+function Ye(e, t, n, r) {
+	let i = e.fact, a = Z(e), o = qe(e.data ?? i?.details.ranking ?? i?.details.monthly);
 	if (e.visual === "summary_grid") return k`<div class="summary">
       ${t.filter((t) => e.card_ids?.includes(t.id)).map((e) => k`<button
               class="summary-item"
@@ -1668,7 +1698,7 @@ function qe(e, t, n, r) {
 		})}<text x="120" y="21" text-anchor="middle">00</text><text x="220" y="125" text-anchor="middle">06</text>
         <text x="120" y="230" text-anchor="middle">12</text><text x="20" y="125" text-anchor="middle">18</text></svg>`}
         </div>
-        ${Ke(o, a, n)}` : k`${i && e.visual === "monthly_bars" ? k`<p class="chart-total">${Y(i.value, n)} ${a}</p>` : M}
+        ${Je(o, a, n)}` : k`${i && e.visual === "monthly_bars" ? k`<p class="chart-total">${Y(i.value, n)} ${a}</p>` : M}
       <div
         class="bars ${e.visual === "heat_strip" ? "heat" : ""}"
         aria-hidden="true"
@@ -1676,7 +1706,7 @@ function qe(e, t, n, r) {
         ${o.map((e) => k`<div class="bar-column">
               <div
                 class="bar"
-                style=${We({
+                style=${Ke({
 			"--height": `${String(Math.abs(e.value) / t * 100)}%`,
 			"--strength": String(.15 + Math.abs(e.value) / t * .85)
 		})}
@@ -1686,7 +1716,7 @@ function qe(e, t, n, r) {
               >
             </div>`)}
       </div>
-      ${Ke(o, a, n)}`;
+      ${Je(o, a, n)}`;
 	}
 	if (e.visual === "comparison" && i) {
 		let e = i.details.minimum, t = typeof e == "number" ? e : i.comparison;
@@ -1713,9 +1743,9 @@ function qe(e, t, n, r) {
     </div>` : M;
 }
 // src/tile.ts
-var Je = class extends V {
+var Xe = class extends B {
 	constructor(...e) {
-		super(...e), this.scope = "user", this.request = { year: (/* @__PURE__ */ new Date()).getFullYear() }, this.mode = "teaser", this.canGenerate = !1, this.suspended = !1, this._recap = null, this._job = null, this._error = "", this._loading = !0, this._pending = !1, this._key = "", this._epoch = 0, this._owner = "";
+		super(...e), this.scope = "user", this.request = { year: (/* @__PURE__ */ new Date()).getFullYear() }, this.mode = "teaser", this.canGenerate = !1, this.suspended = !1, this._recap = null, this._job = null, this._error = "", this._loading = !0, this._pending = !1, this._jobError = "", this._session = 0, this._jobRevision = 0, this._statusEpoch = 0, this._key = "", this._epoch = 0, this._owner = "";
 	}
 	static {
 		this.properties = {
@@ -1732,11 +1762,12 @@ var Je = class extends V {
 			_job: { state: !0 },
 			_error: { state: !0 },
 			_loading: { state: !0 },
-			_pending: { state: !0 }
+			_pending: { state: !0 },
+			_jobError: { state: !0 }
 		};
 	}
 	static {
-		this.styles = [G, o`
+		this.styles = [K, o`
       :host {
         display: block;
       }
@@ -1796,7 +1827,7 @@ var Je = class extends V {
     `];
 	}
 	disconnectedCallback() {
-		super.disconnectedCallback(), this._epoch++, this._closeSubscription(), this._key = "";
+		super.disconnectedCallback(), this._epoch++, this._session++, this._closeSubscription(), this._key = "";
 	}
 	_closeSubscription() {
 		this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._connection = void 0;
@@ -1804,22 +1835,42 @@ var Je = class extends V {
 	willUpdate() {
 		let e = this.hass;
 		if (!e) return;
-		(this._connection !== e.connection || this._owner !== e.user.id) && (this._closeSubscription(), this._connection = e.connection, this._owner = e.user.id, this._unsubscribe = U(e, (e) => {
-			e.scope !== this.scope || !je(e, this.request) || e.scope === "user" && e.user_id !== this.hass?.user.id || (this._job = e, e.state === "ready" && this._load(), e.state === "error" && (this._error = "Generation failed. Try again or check Home Assistant's logs."));
-		}, () => {
-			this._recap = null, this._job = null, this._load();
-		}), this._unsubscribe.catch((e) => {
-			this.isConnected && (this._error = W(e));
-		}));
+		if (this._connection !== e.connection || this._owner !== e.user.id) {
+			this._session++, this._key = "", this._closeSubscription(), this._connection = e.connection, this._owner = e.user.id;
+			let t = e.user.id, n = () => this.isConnected && this.hass?.connection === e.connection && this.hass.user.id === t;
+			this._unsubscribe = H(e, (e) => {
+				n() && e.scope === this.scope && Ne(e, this.request) && (e.scope !== "user" || e.user_id === this.hass?.user.id) && (this._jobRevision++, this._job = U(this._job, e), e.state === "ready" && this._load(), e.state === "error" && (this._error = "Generation failed. Try again or check Home Assistant's logs."));
+			}, () => {
+				n() && (this._recap = null, this._job = null, this._load());
+			}), this._unsubscribe.catch((e) => {
+				n() && (this._error = W(e));
+			});
+		}
 		let t = `${e.user.id}:${this.scope}:${JSON.stringify(this.request)}`;
-		t !== this._key && (this._key = t, this._recap = null, this._job = null, this._load());
+		t !== this._key && (this._session++, this._key = t, this._recap = null, this._job = null, this._pending = !1, this._jobError = "", this._load(), this._refreshJob());
+	}
+	async _refreshJob() {
+		let e = this.hass;
+		if (!e) return;
+		let t = this._session, n = this._jobRevision, r = e.user.id, i = ++this._statusEpoch, a = () => this.isConnected && this._session === t && this.hass?.user.id === r && this._statusEpoch === i && this.hass.connection === e.connection;
+		try {
+			let t = await Me(e);
+			if (!a()) return;
+			if (n === this._jobRevision) {
+				let e = t.jobs.find((e) => e.scope === this.scope && Ne(e, this.request) && (e.scope === "home" || e.user_id === this.hass?.user.id));
+				this._job = e ? U(this._job, e) : null;
+			}
+			this._jobError = "";
+		} catch {
+			a() && (this._jobError = "Generation status could not be loaded. Try again.");
+		}
 	}
 	async _load() {
 		if (!this.hass) return;
 		let e = ++this._epoch;
 		this._loading = !0;
 		try {
-			let t = await Te(this.hass, this.scope, this.request);
+			let t = await Ee(this.hass, this.scope, this.request);
 			if (e !== this._epoch || !this.isConnected) return;
 			this._recap = t, this._error = "", this.dispatchEvent(new CustomEvent("recap-loaded", {
 				detail: t,
@@ -1835,15 +1886,15 @@ var Je = class extends V {
 	async _generate() {
 		if (!this.hass || this._pending) return;
 		this._pending = !0, this._error = "";
-		let e = this._key;
+		let e = this._session, t = this._jobRevision;
 		try {
-			let t = await Ee(this.hass, this.scope, this.request);
-			if (e !== this._key) return;
-			this._job = t, t.state === "ready" && await this._load();
+			let n = await De(this.hass, this.scope, this.request);
+			if (e !== this._session || !this.isConnected) return;
+			(t === this._jobRevision || this._job?.job_id === n.job_id) && (this._job = U(this._job, n)), n.state === "ready" && await this._load();
 		} catch (t) {
-			e === this._key && (this._error = W(t));
+			e === this._session && (this._error = W(t));
 		} finally {
-			this._pending = !1;
+			e === this._session && (this._pending = !1);
 		}
 	}
 	render() {
@@ -1866,7 +1917,7 @@ var Je = class extends V {
                 <h2>
                   ${this.scope === "home" ? "Home Wrapped" : "My Wrapped"}
                 </h2>
-                <p>${Me(this.request, this.hass?.language)}</p>
+                <p>${G(this.request, this.hass?.language)}</p>
                 ${n ? k`<p>${n.headline}</p>
                         <p class="top">
                           ${X(n, this.hass?.language)}
@@ -1885,10 +1936,28 @@ var Je = class extends V {
               >
                 ${e ? "Regenerate recap" : "Generate recap"}
               </button>` : M}
-        ${t ? k`<label>Generating <progress max="1" value=${this._job?.progress ?? 0}></progress></label>` : M}
-      </div>`;
+        ${this._pending && !this._job ? k`<p role="status">Starting generation…</p>` : M}
+      </div>
+      <ha-wrapped-job-controls
+        .hass=${this.hass}
+        .job=${this._job}
+        .canStop=${this.canGenerate}
+        @refresh-job=${() => {
+			this._refreshJob();
+		}}
+      ></ha-wrapped-job-controls>
+      ${this._jobError ? k`<p class="error" role="alert">
+              ${this._jobError}
+              <button
+                @click=${() => {
+			this._refreshJob();
+		}}
+              >
+                Retry generation status
+              </button>
+            </p>` : M}`;
 	}
-}, Ye = class extends V {
+}, Ze = class extends B {
 	constructor(...e) {
 		super(...e), this.cards = [], this.language = "en", this.reducedMotion = !1, this.suspended = !1, this._index = 0, this._playing = !1, this._systemReduced = !1, this._held = !1, this._resume = !1, this._motionChanged = (e) => {
 			this._systemReduced = e.matches;
@@ -1909,7 +1978,7 @@ var Je = class extends V {
 		};
 	}
 	static {
-		this.styles = [G, o`
+		this.styles = [K, o`
       :host {
         display: block;
         color: var(--wrapped-cream);
@@ -2277,7 +2346,7 @@ var Je = class extends V {
 		}}
       >
         <h2>${e.headline}</h2>
-        ${qe(e, this.cards, this.language, (e) => {
+        ${Ye(e, this.cards, this.language, (e) => {
 			this._index = Math.max(0, this.cards.findIndex((t) => t.id === e));
 		})}
         ${e.subline && !e.fact ? k`<p class="copy">${e.subline}</p>` : M}
@@ -2324,10 +2393,131 @@ var Je = class extends V {
         >
       </nav>`;
 	}
+}, Qe = class extends B {
+	constructor(...e) {
+		super(...e), this.job = null, this.canStop = !1, this._pending = !1, this._accepted = !1, this._stale = !1, this._error = "", this._key = "", this._epoch = 0;
+	}
+	static {
+		this.properties = {
+			hass: { attribute: !1 },
+			job: { attribute: !1 },
+			canStop: {
+				type: Boolean,
+				attribute: !1
+			},
+			_pending: { state: !0 },
+			_accepted: { state: !0 },
+			_stale: { state: !0 },
+			_error: { state: !0 }
+		};
+	}
+	static {
+		this.styles = [K, o`
+      :host {
+        display: block;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      p {
+        margin: 10px 0;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+      progress {
+        accent-color: var(--wrapped-knot);
+        max-width: 100%;
+      }
+      button {
+        font: inherit;
+        color: var(--primary-text-color, #14213d);
+        background: var(--card-background-color, #fff);
+        border: 1px solid var(--divider-color, #a1a7b2);
+        border-radius: 8px;
+        padding: 11px 16px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--primary-text-color, #14213d);
+      }
+      button:focus-visible {
+        outline: 3px solid var(--wrapped-knot);
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: progress;
+      }
+      .error {
+        color: var(--error-color, #b00020);
+      }
+    `];
+	}
+	disconnectedCallback() {
+		super.disconnectedCallback(), this._epoch++, this._connection = void 0;
+	}
+	willUpdate() {
+		let e = `${this.hass?.user.id ?? ""}:${this.job?.job_id ?? ""}`;
+		(e !== this._key || this._connection !== this.hass?.connection) && (this._key = e, this._connection = this.hass?.connection, this._epoch++, this._pending = !1, this._accepted = !1, this._stale = !1, this._error = "");
+	}
+	_refresh() {
+		this.dispatchEvent(new CustomEvent("refresh-job", {
+			bubbles: !0,
+			composed: !0
+		}));
+	}
+	async _stop() {
+		let e = this.hass, t = this.job;
+		if (!e || !t || !this.canStop || this._pending) return;
+		let n = this._epoch, r = e.user.id, i = () => this.isConnected && this._epoch === n && this.hass?.user.id === r && this.hass.connection === e.connection && this.job?.job_id === t.job_id;
+		this._pending = !0, this._error = "";
+		try {
+			let n = await Oe(e, t);
+			if (!i()) return;
+			this._accepted = n, this._stale = !n, this._refresh();
+		} catch (e) {
+			i() && (this._error = W(e));
+		} finally {
+			i() && (this._pending = !1);
+		}
+	}
+	render() {
+		let e = this.job;
+		if (!e) return k`${M}`;
+		let t = e.state === "generating", n = e.cancel_requested || this._accepted, r = this._pending ? "Saving stop request…" : t ? n ? "Stopping generation. Waiting for current work to finish." : e.can_cancel ? this._stale ? "This attempt has changed. Refresh its status." : e.resumed ? "Resumed generation after restart." : "Generating recap." : "Finishing and saving the recap. Stopping is unavailable." : e.state === "cancelled" ? "Generation stopped." : e.state === "ready" ? "Recap ready." : "Generation failed. Try generating again.", i = !!this._error && e.state === "cancelled";
+		return k`<p role="status">${r}</p>
+      <div class="controls">
+        ${t ? k`<label
+                >Generation progress
+                <progress max="1" value=${e.progress}></progress>
+                ${new Intl.NumberFormat(this.hass?.language ?? "en", { style: "percent" }).format(e.progress)}
+              </label>` : M}
+        ${this.canStop && (e.can_cancel || this._pending || n && t || i) ? k`<button
+                ?disabled=${this._pending || n && !i || this._stale}
+                @click=${() => {
+			this._stop();
+		}}
+              >
+                ${i ? "Retry saving stop" : "Stop generation"}
+              </button>` : M}
+        ${this._stale && t && e.can_cancel ? k`<button
+                @click=${() => {
+			this._refresh();
+		}}
+              >
+                Refresh generation status
+              </button>` : M}
+      </div>
+      ${this._error ? k`<p class="error" role="alert">${this._error}</p>` : M}`;
+	}
 }, $ = (e, t) => {
 	customElements.get(e) || customElements.define(e, t);
 };
-$("ha-wrapped-tile", Je), $("ha-wrapped-panel", He), $("ha-wrapped-card", Ne), $("ha-wrapped-card-editor", Pe), $("ha-wrapped-story", Ye), window.customCards ??= [], window.customCards.some((e) => e.type === "ha-wrapped-card") || window.customCards.push({
+$("ha-wrapped-tile", Xe), $("ha-wrapped-panel", Ue), $("ha-wrapped-card", Pe), $("ha-wrapped-card-editor", Fe), $("ha-wrapped-story", Ze), $("ha-wrapped-job-controls", Qe), window.customCards ??= [], window.customCards.some((e) => e.type === "ha-wrapped-card") || window.customCards.push({
 	type: "ha-wrapped-card",
 	name: "HA Wrapped",
 	description: "Your Wrapped recap, with a link to the full story.",

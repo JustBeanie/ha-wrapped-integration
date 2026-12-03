@@ -3,6 +3,8 @@ import {
   errorMessage,
   generate,
   getRecap,
+  getStatus,
+  latestJob,
   periodLabel,
   samePeriod,
   subscribeJobs,
@@ -31,6 +33,7 @@ export class WrappedTile extends LitElement {
     _error: { state: true },
     _loading: { state: true },
     _pending: { state: true },
+    _jobError: { state: true },
   };
   static override styles = [
     brand,
@@ -104,6 +107,10 @@ export class WrappedTile extends LitElement {
   private _error = "";
   private _loading = true;
   private _pending = false;
+  private _jobError = "";
+  private _session = 0;
+  private _jobRevision = 0;
+  private _statusEpoch = 0;
   private _key = "";
   private _epoch = 0;
   private _connection: HomeAssistant["connection"] | undefined;
@@ -112,6 +119,7 @@ export class WrappedTile extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._epoch++;
+    this._session++;
     this._closeSubscription();
     this._key = "";
   }
@@ -124,40 +132,86 @@ export class WrappedTile extends LitElement {
     const hass = this.hass;
     if (!hass) return;
     if (this._connection !== hass.connection || this._owner !== hass.user.id) {
+      this._session++;
+      this._key = "";
       this._closeSubscription();
       this._connection = hass.connection;
       this._owner = hass.user.id;
+      const owner = hass.user.id;
+      const current = (): boolean =>
+        this.isConnected &&
+        this.hass?.connection === hass.connection &&
+        this.hass.user.id === owner;
       this._unsubscribe = subscribeJobs(
         hass,
         (job) => {
           if (
+            !current() ||
             job.scope !== this.scope ||
             !samePeriod(job, this.request) ||
             (job.scope === "user" && job.user_id !== this.hass?.user.id)
           )
             return;
-          this._job = job;
+          this._jobRevision++;
+          this._job = latestJob(this._job, job);
           if (job.state === "ready") void this._load();
           if (job.state === "error")
             this._error =
               "Generation failed. Try again or check Home Assistant's logs.";
         },
         () => {
+          if (!current()) return;
           this._recap = null;
           this._job = null;
           void this._load();
         },
       );
       this._unsubscribe.catch((err: unknown) => {
-        if (this.isConnected) this._error = errorMessage(err);
+        if (current()) this._error = errorMessage(err);
       });
     }
     const key = `${hass.user.id}:${this.scope}:${JSON.stringify(this.request)}`;
     if (key !== this._key) {
+      this._session++;
       this._key = key;
       this._recap = null;
       this._job = null;
+      this._pending = false;
+      this._jobError = "";
       void this._load();
+      void this._refreshJob();
+    }
+  }
+  private async _refreshJob(): Promise<void> {
+    const hass = this.hass;
+    if (!hass) return;
+    const session = this._session,
+      revision = this._jobRevision;
+    const owner = hass.user.id;
+    const epoch = ++this._statusEpoch;
+    const current = (): boolean =>
+      this.isConnected &&
+      this._session === session &&
+      this.hass?.user.id === owner &&
+      this._statusEpoch === epoch &&
+      this.hass.connection === hass.connection;
+    try {
+      const status = await getStatus(hass);
+      if (!current()) return;
+      if (revision === this._jobRevision) {
+        const job = status.jobs.find(
+          (candidate) =>
+            candidate.scope === this.scope &&
+            samePeriod(candidate, this.request) &&
+            (candidate.scope === "home" ||
+              candidate.user_id === this.hass?.user.id),
+        );
+        this._job = job ? latestJob(this._job, job) : null;
+      }
+      this._jobError = "";
+    } catch {
+      if (current())
+        this._jobError = "Generation status could not be loaded. Try again.";
     }
   }
   private async _load(): Promise<void> {
@@ -186,16 +240,18 @@ export class WrappedTile extends LitElement {
     if (!this.hass || this._pending) return;
     this._pending = true;
     this._error = "";
-    const key = this._key;
+    const session = this._session,
+      revision = this._jobRevision;
     try {
       const job = await generate(this.hass, this.scope, this.request);
-      if (key !== this._key) return;
-      this._job = job;
+      if (session !== this._session || !this.isConnected) return;
+      if (revision === this._jobRevision || this._job?.job_id === job.job_id)
+        this._job = latestJob(this._job, job);
       if (job.state === "ready") await this._load();
     } catch (err) {
-      if (key === this._key) this._error = errorMessage(err);
+      if (session === this._session) this._error = errorMessage(err);
     } finally {
-      this._pending = false;
+      if (session === this._session) this._pending = false;
     }
   }
   protected override render(): TemplateResult {
@@ -257,7 +313,29 @@ export class WrappedTile extends LitElement {
               </button>`
             : nothing
         }
-        ${busy ? html`<label>Generating <progress max="1" value=${this._job?.progress ?? 0}></progress></label>` : nothing}
-      </div>`;
+        ${this._pending && !this._job ? html`<p role="status">Starting generation…</p>` : nothing}
+      </div>
+      <ha-wrapped-job-controls
+        .hass=${this.hass}
+        .job=${this._job}
+        .canStop=${this.canGenerate}
+        @refresh-job=${() => {
+          void this._refreshJob();
+        }}
+      ></ha-wrapped-job-controls>
+      ${
+        this._jobError
+          ? html`<p class="error" role="alert">
+              ${this._jobError}
+              <button
+                @click=${() => {
+                  void this._refreshJob();
+                }}
+              >
+                Retry generation status
+              </button>
+            </p>`
+          : nothing
+      }`;
   }
 }

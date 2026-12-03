@@ -230,7 +230,19 @@ Generates a recap. Only one runs at a time.
 
 It returns the job (`scope`, `year`, `state`, `progress`, …) if you ask for a response.
 Jobs also include an attempt ID and cancellation availability. The permission-checked WebSocket
-stop API is documented in [GENERATION.md](GENERATION.md); a panel stop control is still pending.
+stop API is documented in [GENERATION.md](GENERATION.md).
+
+While generating, **Stop generation** appears beside the progress in the story, dashboard card
+and administrator Generation status view. It stops that exact attempt and period. Your saved
+recap stays visible and unchanged. **Saving stop request…** means Wrapped is recording the stop;
+**Stopping generation** means current work is still finishing. Wait for **Generation stopped**
+before starting another generation.
+
+If the stop cannot be saved, use **Retry saving stop**, even if the worker has already stopped.
+Until that retry succeeds, an interrupted request may still be recovered after a restart.
+During final publication the control explains that stopping is unavailable; the saved result
+then becomes ready. Reopening the story restores live job status, including resumed generation,
+without requiring you to start another job.
 
 ```yaml
 action: ha_wrapped.generate
