@@ -37,6 +37,8 @@ def check_view(user: User, settings: Settings, key: RecapKey) -> None:
         if not can_view_home(user, settings):
             raise PermissionDeniedError("home_admin_only")
         return
+    if key.user_id in settings.excluded_users:
+        raise PermissionDeniedError("user_excluded")
     if key.user_id == user.id:
         return
     if user.is_admin and settings.admins_can_view_user_wrapped:

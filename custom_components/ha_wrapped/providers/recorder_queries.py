@@ -1,0 +1,220 @@
+"""Schema-53 SELECT-only aggregates; called exclusively on the recorder executor."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Sequence
+from datetime import datetime
+from typing import Any
+
+from homeassistant.components.recorder.db_schema import (
+    EventData,
+    Events,
+    EventTypes,
+    States,
+    StatesMeta,
+)
+from homeassistant.components.recorder.util import session_scope
+from homeassistant.core import HomeAssistant
+from sqlalchemy import JSON, Integer, Select, case, cast, func, or_, select, type_coerce, union_all
+from sqlalchemy.orm import aliased
+from sqlalchemy.sql.elements import ColumnElement
+
+from .attribution import ContextNode, merge_node
+
+CONTEXT_BATCH = 400
+ROW_BATCH = 512
+INVALID = ("unknown", "unavailable", "")
+EVENT_TYPES = ("automation_triggered", "script_started", "homeassistant_start")
+
+
+def attribution_condition() -> ColumnElement[bool]:
+    """Keep parentless automation contexts distinct from physical device changes."""
+    automation = (
+        select(Events.event_id)
+        .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
+        .where(
+            Events.context_id_bin == States.context_id_bin,
+            EventTypes.event_type == "automation_triggered",
+        )
+        .correlate(States)
+        .exists()
+    )
+    return or_(
+        States.context_user_id_bin.is_not(None),
+        States.context_parent_id_bin.is_not(None),
+        automation,
+    )
+
+
+def event_statement(start: datetime, end: datetime, dialect: str) -> Select[Any]:
+    """Count allowlisted event types without selecting JSON payloads or call_service."""
+    data = (
+        cast(EventData.shared_data, JSON)
+        if dialect == "postgresql"
+        else type_coerce(EventData.shared_data, JSON)
+    )
+    entity_id = data["entity_id"].as_string()
+    return (
+        select(
+            EventTypes.event_type,
+            entity_id.label("entity_id"),
+            Events.context_user_id_bin,
+            func.count().label("runs"),
+        )
+        .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
+        .outerjoin(EventData, Events.data_id == EventData.data_id)
+        .where(
+            Events.time_fired_ts >= start.timestamp(),
+            Events.time_fired_ts < end.timestamp(),
+            EventTypes.event_type.in_(EVENT_TYPES),
+        )
+        .group_by(EventTypes.event_type, entity_id, Events.context_user_id_bin)
+    )
+
+
+def changes_statement(start: datetime, end: datetime) -> Select[Any]:
+    """Count real transitions, not attribute updates, restarts or initial readings."""
+    old = aliased(States)
+    # Device-originated rows share a null grouping key instead of one group per context.
+    context = case(
+        (
+            attribution_condition(),
+            States.context_id_bin,
+        ),
+        else_=None,
+    )
+    hour = cast(func.floor(States.last_updated_ts / 3600), Integer)
+    opened = case((States.state == "on", 1), else_=0)
+    return (
+        select(
+            StatesMeta.entity_id,
+            hour.label("hour"),
+            context.label("context"),
+            States.context_user_id_bin,
+            States.context_parent_id_bin,
+            func.count().label("changes"),
+            func.sum(opened).label("opened"),
+        )
+        .join(StatesMeta, States.metadata_id == StatesMeta.metadata_id)
+        .join(old, States.old_state_id == old.state_id)
+        .where(
+            States.last_updated_ts >= start.timestamp(),
+            States.last_updated_ts < end.timestamp(),
+            States.state != old.state,
+            States.state.not_in(INVALID),
+            old.state.not_in(INVALID),
+        )
+        .group_by(
+            StatesMeta.entity_id,
+            hour,
+            context,
+            States.context_user_id_bin,
+            States.context_parent_id_bin,
+        )
+    )
+
+
+def duration_statement(start: datetime, end: datetime, entity_ids: list[str]) -> Select[Any]:
+    """Integrate known state intervals, including the retained boundary state once."""
+    previous_id = (
+        select(States.state_id)
+        .where(
+            States.metadata_id == StatesMeta.metadata_id, States.last_updated_ts < start.timestamp()
+        )
+        .order_by(States.last_updated_ts.desc(), States.state_id.desc())
+        .limit(1)
+        .correlate(StatesMeta)
+        .scalar_subquery()
+    )
+    prior = (
+        select(StatesMeta.entity_id, States.state_id, States.state, States.last_updated_ts)
+        .join(States, States.state_id == previous_id)
+        .where(StatesMeta.entity_id.in_(entity_ids))
+    )
+    current = (
+        select(StatesMeta.entity_id, States.state_id, States.state, States.last_updated_ts)
+        .join(States, States.metadata_id == StatesMeta.metadata_id)
+        .where(
+            StatesMeta.entity_id.in_(entity_ids),
+            States.last_updated_ts >= start.timestamp(),
+            States.last_updated_ts < end.timestamp(),
+        )
+    )
+    points = union_all(prior, current).subquery()
+    intervals = select(
+        points.c.entity_id,
+        points.c.state,
+        case(
+            (points.c.last_updated_ts < start.timestamp(), start.timestamp()),
+            else_=points.c.last_updated_ts,
+        ).label("start"),
+        func.coalesce(
+            func.lead(points.c.last_updated_ts).over(
+                partition_by=points.c.entity_id,
+                order_by=(points.c.last_updated_ts, points.c.state_id),
+            ),
+            end.timestamp(),
+        ).label("end"),
+    ).subquery()
+    return (
+        select(
+            intervals.c.entity_id,
+            intervals.c.state,
+            func.sum(intervals.c.end - intervals.c.start).label("seconds"),
+        )
+        .where(intervals.c.state.not_in(INVALID), intervals.c.end > intervals.c.start)
+        .group_by(intervals.c.entity_id, intervals.c.state)
+    )
+
+
+def context_nodes(hass: HomeAssistant, ids: set[str]) -> dict[str, ContextNode]:
+    """Use indexed context lookups; never load event payloads or state attributes."""
+    found: dict[str, ContextNode] = {}
+    ordered = sorted(ids)
+    with session_scope(hass=hass, read_only=True) as session:
+        for offset in range(0, len(ordered), CONTEXT_BATCH):
+            keys = [bytes.fromhex(key) for key in ordered[offset : offset + CONTEXT_BATCH]]
+            states = (
+                select(
+                    States.context_id_bin, States.context_user_id_bin, States.context_parent_id_bin
+                )
+                .where(States.context_id_bin.in_(keys))
+                .distinct()
+            )
+            for context, user, parent in session.execute(states):
+                key = context.hex()
+                found[key] = merge_node(
+                    found.get(key),
+                    ContextNode(
+                        user.hex() if user else None,
+                        parent.hex() if parent else None,
+                    ),
+                )
+            events = (
+                select(
+                    Events.context_id_bin,
+                    Events.context_user_id_bin,
+                    Events.context_parent_id_bin,
+                    EventTypes.event_type,
+                )
+                .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
+                .where(Events.context_id_bin.in_(keys))
+                .distinct()
+            )
+            for context, user, parent, event_type in session.execute(events):
+                key = context.hex()
+                found[key] = merge_node(
+                    found.get(key),
+                    ContextNode(
+                        user.hex() if user else None,
+                        parent.hex() if parent else None,
+                        event_type == "automation_triggered",
+                    ),
+                )
+    return found
+
+
+def aggregate_rows(hass: HomeAssistant, statement: Select[Any]) -> Iterator[Sequence[Any]]:
+    """Stream small aggregate partitions; callers reduce each before fetching more."""
+    with session_scope(hass=hass, read_only=True) as session:
+        yield from session.execute(statement.execution_options(yield_per=ROW_BATCH)).partitions()

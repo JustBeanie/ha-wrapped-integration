@@ -42,7 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
         ir.async_delete_issue(hass, DOMAIN, ISSUE_UNSUPPORTED_SCHEMA)
     else:
         _LOGGER.warning(
-            "Recorder schema %s has not been tested with HA Wrapped; detailed counting is off",
+            "Recorder schema %s has not been tested with HA Wrapped; using history helper fallback",
             schema_version,
         )
         ir.async_create_issue(

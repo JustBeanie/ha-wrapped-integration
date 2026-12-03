@@ -1,0 +1,376 @@
+"""S3/S4: bounded recorder aggregates, with conservative history-helper fallback."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from functools import partial
+from zoneinfo import ZoneInfo
+
+from homeassistant.components.recorder import get_instance, history
+from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from custom_components.ha_wrapped.const import SUPPORTED_SCHEMA_VERSIONS
+from custom_components.ha_wrapped.engine.types import (
+    Capability,
+    Coverage,
+    EntityActivity,
+    PeriodContext,
+)
+from custom_components.ha_wrapped.permissions import PermissionDeniedError
+
+from .access import SourcePolicy
+from .attribution import UNKNOWN, ContextResolver
+
+ENTITY_BATCH = 128
+HELPER_BATCH = 32
+HELPER_WINDOW = timedelta(minutes=30)
+DURATION_DOMAINS = frozenset({"light", "switch", "binary_sensor", "media_player", "person"})
+INVALID = frozenset({"unknown", "unavailable", ""})
+MAX_CONTEXTS = 4096
+
+
+def day_end(start: datetime, timezone: str) -> datetime:
+    """Next local midnight, including 23- and 25-hour days."""
+    local = start.astimezone(ZoneInfo(timezone))
+    return (
+        (local + timedelta(days=1))
+        .replace(hour=0, minute=0, second=0, microsecond=0)
+        .astimezone(UTC)
+    )
+
+
+class ActivityProvider:
+    """Reduce each day on the recorder executor, yielding between every query chunk."""
+
+    id = "S3/S4"
+
+    def __init__(
+        self, hass: HomeAssistant, policy: SourcePolicy | None = None, *, prefer_sql: bool = True
+    ) -> None:
+        """Bind the generation policy; schema gating is checked again at collection."""
+        self.hass = hass
+        self.policy = policy or SourcePolicy()
+        self.prefer_sql = prefer_sql
+        self.names: dict[str, str] = {}
+        self.classes: dict[str, str] = {}
+
+    async def collect(self, ctx: PeriodContext) -> None:
+        """Never issue our SQL against an untested recorder schema."""
+        if (ctx.scope, ctx.user_id) != (self.policy.scope, self.policy.user_id):
+            raise PermissionDeniedError("other_user")
+        recorder = get_instance(self.hass)
+        registry = er.async_get(self.hass)
+        self._prepare_names()
+        use_sql = self.prefer_sql and recorder.schema_version in SUPPORTED_SCHEMA_VERSIONS
+        if use_sql:
+            oldest, newest, ids = await recorder.async_add_executor_job(self._sql_metadata)
+        else:
+            oldest, newest = recorder.states_manager.oldest_ts, dt_util.utcnow().timestamp()
+            ids = sorted(set(registry.entities) | set(self.hass.states.async_entity_ids()))
+            ctx.inputs.unavailable["S4.attribution"] = (
+                "History helpers do not expose recorder context ancestry; personal action "
+                "attribution is unavailable on the fallback path."
+            )
+        ids = [entity_id for entity_id in ids if self.policy.allows(entity_id)]
+        if oldest is None or newest is None:
+            ctx.inputs.unavailable[self.id] = "No retained recorder history."
+            return
+        start = max(ctx.period.start, dt_util.utc_from_timestamp(oldest))
+        end = min(
+            ctx.period.end,
+            dt_util.utcnow(),
+            dt_util.utc_from_timestamp(newest) + timedelta(microseconds=1),
+        )
+        if end <= start:
+            ctx.inputs.unavailable[self.id] = "The requested period is outside retained history."
+            return
+        ctx.inputs.activity_coverage = Coverage(
+            start,
+            end,
+            None,
+            "Observed recorder bounds; gaps and downtime are not verified. Counts are not "
+            "extrapolated to a full year."
+            + (
+                " Fallback covers current entity IDs; removed entities and context attribution "
+                "may be unavailable."
+                if not use_sql
+                else ""
+            ),
+        )
+        ctx.inputs.activity_sources = ("S3",) if use_sql else ("S3.history",)
+        ctx.inputs.event_sources = ("S4",) if use_sql else ("S4.logbook",)
+        cursor = start
+        while cursor < end:
+            stop = min(day_end(cursor, ctx.period.timezone), end)
+            if use_sql:
+                for offset in range(0, len(ids), ENTITY_BATCH):
+                    batch = ids[offset : offset + ENTITY_BATCH]
+                    await recorder.async_add_executor_job(
+                        self._sql_changes, ctx, batch, cursor, stop
+                    )
+                    await asyncio.sleep(0)
+                if self.policy.scope == "home":
+                    await recorder.async_add_executor_job(self._sql_events, ctx, cursor, stop)
+            else:
+                await self._collect_helpers(ctx, ids, cursor, stop)
+            await asyncio.sleep(0)
+            cursor = stop
+        if ctx.inputs.activity or ctx.inputs.events:
+            ctx.inputs.capabilities.add(Capability.ACTIVITY)
+        else:
+            ctx.inputs.unavailable[self.id] = (
+                "No eligible changes, durations or events in this period."
+            )
+
+    def _entity(self, ctx: PeriodContext, entity_id: str) -> EntityActivity:
+        return ctx.inputs.activity.setdefault(
+            entity_id,
+            EntityActivity(
+                entity_id,
+                self.names.get(entity_id, entity_id),
+                device_class=self.classes.get(entity_id, ""),
+            ),
+        )
+
+    def _prepare_names(self) -> None:
+        registry = er.async_get(self.hass)
+        self.names = {
+            entity.entity_id: entity.name or entity.original_name or entity.entity_id
+            for entity in registry.entities.values()
+        }
+        self.classes = {
+            entity.entity_id: str(entity.device_class or entity.original_device_class or "")
+            for entity in registry.entities.values()
+        }
+        for state in self.hass.states.async_all():
+            self.classes.setdefault(state.entity_id, str(state.attributes.get("device_class", "")))
+
+    def _sql_metadata(self) -> tuple[float | None, float | None, list[str]]:
+        from homeassistant.components.recorder.db_schema import Events, States, StatesMeta  # noqa: PLC0415
+        from homeassistant.components.recorder.util import session_scope  # noqa: PLC0415
+        from sqlalchemy import func, select  # noqa: PLC0415
+
+        with session_scope(hass=self.hass, read_only=True) as session:
+            oldest, newest = session.execute(
+                select(func.min(States.last_updated_ts), func.max(States.last_updated_ts))
+            ).one()
+            event_first, event_last = session.execute(
+                select(func.min(Events.time_fired_ts), func.max(Events.time_fired_ts))
+            ).one()
+            earliest = [value for value in (oldest, event_first) if value is not None]
+            latest = [value for value in (newest, event_last) if value is not None]
+            oldest, newest = min(earliest, default=None), max(latest, default=None)
+            ids = [
+                entity_id
+                for entity_id in session.scalars(select(StatesMeta.entity_id))
+                if entity_id
+            ]
+        return oldest, newest, ids
+
+    def _sql_changes(
+        self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime
+    ) -> None:
+        from homeassistant.components.recorder.db_schema import States, StatesMeta  # noqa: PLC0415
+        from homeassistant.components.recorder.util import session_scope  # noqa: PLC0415
+        from sqlalchemy import or_, select  # noqa: PLC0415
+
+        from .recorder_queries import (  # noqa: PLC0415
+            aggregate_rows,
+            attribution_condition,
+            changes_statement,
+            context_nodes,
+            duration_statement,
+        )
+
+        with session_scope(hass=self.hass, read_only=True) as session:
+            contexts = list(
+                session.scalars(
+                    select(States.context_id_bin)
+                    .join(StatesMeta)
+                    .where(
+                        StatesMeta.entity_id.in_(ids),
+                        States.last_updated_ts >= start.timestamp(),
+                        States.last_updated_ts < end.timestamp(),
+                        States.context_id_bin.is_not(None),
+                        attribution_condition(),
+                    )
+                    .distinct()
+                    .limit(MAX_CONTEXTS + 1)
+                )
+            )
+        if len(contexts) > MAX_CONTEXTS and end - start > timedelta(seconds=1):
+            middle = start + (end - start) / 2
+            self._sql_changes(ctx, ids, start, middle)
+            self._sql_changes(ctx, ids, middle, end)
+            return
+        resolver = ContextResolver(partial(context_nodes, self.hass))
+        resolver.prime(context.hex() for context in contexts[:MAX_CONTEXTS] if context)
+        if len(contexts) > MAX_CONTEXTS:
+            ctx.inputs.unavailable["S4.attribution"] = (
+                "More than 4096 attributed contexts within one second; "
+                "excess contexts remain unknown."
+            )
+        statement = changes_statement(start, end).where(StatesMeta.entity_id.in_(ids))
+        if self.policy.scope == "user":
+            statement = statement.where(
+                or_(
+                    States.context_user_id_bin == bytes.fromhex(self.policy.user_id or ""),
+                    States.context_parent_id_bin.is_not(None),
+                )
+            )
+        for rows in aggregate_rows(self.hass, statement):
+            for row in rows:
+                attribution = (
+                    UNKNOWN
+                    if row.context and row.context.hex() not in resolver.nodes
+                    else resolver.resolve(
+                        row.context.hex() if row.context else None,
+                        row.context_user_id_bin.hex() if row.context_user_id_bin else None,
+                        row.context_parent_id_bin.hex() if row.context_parent_id_bin else None,
+                    )
+                )
+                if not self.policy.permits_cause(attribution.user_id):
+                    continue
+                local = dt_util.utc_from_timestamp(row.hour * 3600).astimezone(
+                    ZoneInfo(ctx.period.timezone)
+                )
+                self._entity(ctx, row.entity_id).add(
+                    attribution.cause, row.changes, local.hour, local.date().isoformat(), row.opened
+                )
+        # Personal duration sources require proven ownership. Ordinary entities supply actions only.
+        duration_ids = [
+            entity_id
+            for entity_id in ids
+            if entity_id.partition(".")[0] in DURATION_DOMAINS
+            and (
+                self.policy.scope == "home"
+                or self.policy.owners.get(entity_id) == self.policy.user_id
+            )
+        ]
+        if duration_ids:
+            for rows in aggregate_rows(self.hass, duration_statement(start, end, duration_ids)):
+                for entity_id, state, seconds in rows:
+                    item = self._entity(ctx, entity_id)
+                    item.seconds[state] = item.seconds.get(state, 0.0) + seconds
+
+    def _sql_events(self, ctx: PeriodContext, start: datetime, end: datetime) -> None:
+        from .recorder_queries import aggregate_rows, event_statement  # noqa: PLC0415
+
+        dialect = get_instance(self.hass).dialect_name
+        for rows in aggregate_rows(self.hass, event_statement(start, end, str(dialect))):
+            for event_type, event_entity_id, user, count in rows:
+                if not self.policy.permits_cause(user.hex() if user else None):
+                    continue
+                entity_id = (
+                    "homeassistant" if event_type == "homeassistant_start" else event_entity_id
+                )
+                if not isinstance(entity_id, str) or (
+                    entity_id != "homeassistant" and not self.policy.allows(entity_id)
+                ):
+                    continue
+                counts = ctx.inputs.events.setdefault(event_type, {})
+                counts[entity_id] = counts.get(entity_id, 0) + count
+
+    async def _collect_helpers(
+        self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime
+    ) -> None:
+        recorder = get_instance(self.hass)
+        cursor = start
+        while cursor < end:
+            stop = min(cursor + HELPER_WINDOW, end)
+            for offset in range(0, len(ids), HELPER_BATCH):
+                await recorder.async_add_executor_job(
+                    self._history, ctx, ids[offset : offset + HELPER_BATCH], cursor, stop
+                )
+                await asyncio.sleep(0)
+            if self.policy.scope == "home":
+                await recorder.async_add_executor_job(self._logbook, ctx, cursor, stop)
+            await asyncio.sleep(0)
+            cursor = stop
+
+    def _history(self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime) -> None:
+        values = history.get_significant_states(
+            self.hass,
+            start - timedelta(microseconds=1),
+            end,
+            ids,
+            include_start_time_state=True,
+            significant_changes_only=False,
+            minimal_response=False,
+            no_attributes=True,
+        )
+        for entity_id, states in values.items():
+            previous: State | None = None
+            for value in states:
+                if not isinstance(value, State):
+                    continue
+                if (
+                    previous is not None
+                    and value.state != previous.state
+                    and value.state not in INVALID
+                    and previous.state not in INVALID
+                    and start <= value.last_updated < end
+                    and self.policy.scope == "home"
+                ):
+                    local = value.last_updated.astimezone(ZoneInfo(ctx.period.timezone))
+                    self._entity(ctx, entity_id).add(
+                        "unknown", 1, local.hour, local.date().isoformat(), int(value.state == "on")
+                    )
+                if previous is not None:
+                    self._duration(
+                        ctx,
+                        previous,
+                        max(start, previous.last_updated),
+                        min(value.last_updated, end),
+                    )
+                previous = value
+            if previous is not None:
+                self._duration(ctx, previous, max(start, previous.last_updated), end)
+
+    def _duration(self, ctx: PeriodContext, state: State, start: datetime, end: datetime) -> None:
+        if (
+            end <= start
+            or state.state in INVALID
+            or state.entity_id.partition(".")[0] not in DURATION_DOMAINS
+            or (
+                self.policy.scope == "user"
+                and self.policy.owners.get(state.entity_id) != self.policy.user_id
+            )
+        ):
+            return
+        item = self._entity(ctx, state.entity_id)
+        item.seconds[state.state] = (
+            item.seconds.get(state.state, 0.0) + (end - start).total_seconds()
+        )
+
+    def _logbook(self, ctx: PeriodContext, start: datetime, end: datetime) -> None:
+        if "logbook" not in self.hass.config.components:
+            ctx.inputs.unavailable["S4.logbook"] = (
+                "Logbook is not loaded; fallback event counts are unavailable."
+            )
+            return
+        from homeassistant.components.logbook.processor import EventProcessor  # noqa: PLC0415
+
+        records = EventProcessor(
+            self.hass, ("automation_triggered", "script_started"), timestamp=True
+        ).get_events(start - timedelta(microseconds=1), end)
+        for record in records:
+            entity_id = record.get("entity_id")
+            domain = record.get("domain")
+            when = record.get("when")
+            if (
+                domain not in {"automation", "script"}
+                or "state" in record
+                or not isinstance(when, (int, float))
+                or not start.timestamp() <= when < end.timestamp()
+                or not isinstance(entity_id, str)
+                or not self.policy.allows(entity_id)
+                or not self.policy.permits_cause(record.get("context_user_id"))
+            ):
+                continue
+            event_type = "automation_triggered" if domain == "automation" else "script_started"
+            counts = ctx.inputs.events.setdefault(event_type, {})
+            counts[entity_id] = counts.get(entity_id, 0) + 1

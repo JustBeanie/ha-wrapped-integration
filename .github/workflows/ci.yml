@@ -62,6 +62,42 @@ jobs:
       - name: Pytest (coverage >= 95 %)
         run: python -m pytest -q
 
+  recorder-databases:
+    name: Recorder (MariaDB and PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: wrapped_test
+          MARIADB_DATABASE: ha_wrapped_fixture
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: wrapped_test
+          POSTGRES_DB: ha_wrapped_fixture
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U postgres -d ha_wrapped_fixture"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14"
+          activate-environment: true
+      - name: Install
+        run: uv pip install pytest-homeassistant-custom-component==0.13.375 pytest-cov pymysql psycopg2-binary
+      - name: Execute production recorder SELECTs on both databases
+        env:
+          WRAPPED_TEST_MARIADB_URL: mysql+pymysql://root:wrapped_test@127.0.0.1:3306/ha_wrapped_fixture
+          WRAPPED_TEST_POSTGRESQL_URL: postgresql+psycopg2://postgres:wrapped_test@127.0.0.1:5432/ha_wrapped_fixture
+        run: python -m pytest tests/test_recorder_backends.py --no-cov -q
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest

@@ -17,6 +17,7 @@ class Capability(StrEnum):
     USERS = "users"
     SYSTEM = "system"
     BACKUPS = "backups"
+    ACTIVITY = "activity"
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +123,11 @@ class Inputs:
     user_count: int = 0
     core_version: str = ""
     unavailable: dict[str, str] = field(default_factory=dict)
+    activity: dict[str, EntityActivity] = field(default_factory=dict)
+    activity_coverage: Coverage | None = None
+    activity_sources: tuple[str, ...] = ()
+    events: dict[str, dict[str, int]] = field(default_factory=dict)
+    event_sources: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +137,30 @@ class PeriodContext:
     period: Period
     inputs: Inputs
     scope: Literal["home", "user"] = "home"
+    user_id: str | None = None
+
+
+@dataclass(slots=True)
+class EntityActivity:
+    """Small reductions of genuine changes; never states, coordinates or contexts."""
+
+    entity_id: str
+    name: str
+    changes: int = 0
+    opened: int = 0
+    causes: dict[str, int] = field(default_factory=dict)
+    hours: dict[int, int] = field(default_factory=dict)
+    days: dict[str, int] = field(default_factory=dict)
+    seconds: dict[str, float] = field(default_factory=dict)
+    device_class: str = ""
+
+    def add(self, cause: str, count: int, hour: int, day: str, opened: int = 0) -> None:
+        """Accumulate aggregate rows from either source without keeping raw history."""
+        self.changes += count
+        self.opened += opened
+        self.causes[cause] = self.causes.get(cause, 0) + count
+        self.hours[hour] = self.hours.get(hour, 0) + count
+        self.days[day] = self.days.get(day, 0) + count
 
 
 class Provider(Protocol):

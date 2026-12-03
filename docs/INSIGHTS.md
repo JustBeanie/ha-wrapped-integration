@@ -38,6 +38,59 @@ available energy total. Ties use a stable hash seeded by period and scope. It se
 state. The story has an intro, ranked insights, a supported archetype when available, a summary
 and an outro. M2 supports Gadget Collector when at least five retained devices were added.
 
+## Retained recorder detail (M4 foundation)
+
+The Home provider also reduces retained history into these ten insight plugins. They describe
+the observed window, including partial years; the integration never multiplies ten days of
+history into an annual estimate. My Wrapped and nightly retention roll-ups remain M4 work.
+
+| Insight ID | Calculation | Sources | Limits |
+| --- | --- | --- | --- |
+| `total_changes` | Count genuine state transitions with a retained preceding state | S3 | Attribute updates, initial readings, and transitions to/from unknown or unavailable are excluded |
+| `busiest_day` | Most changes on an observed local calendar day | S3 | Ties choose the earlier date; missing days are not treated as quiet days |
+| `busiest_hour` | Most changes at a local clock hour | S3 | The repeated hour when DST ends is combined |
+| `most_toggled` | Top five lights and switches by transition count | S3 | Measures changes, not turn-on service calls |
+| `doors_opened` | Top five opening-class binary sensors by transitions to on | S3 | Door/window/opening/garage-door classes only; no motion heuristic |
+| `media_played` | Sum of playing intervals, including a retained boundary state | S3 | Paused, unknown and unavailable intervals are excluded; no app/source inference |
+| `attribution_share` | Automation-attributed changes / all observed changes | S3, S4 | People, devices and unknown ancestry are shown alongside automations; unavailable if all causes are unknown |
+| `automation_runs` | Retained `automation_triggered` events, with top five entities | S4 | A trigger does not prove successful completion |
+| `script_runs` | Retained `script_started` events, with top five entities | S4 | Does not depend on `call_service` being recorded |
+| `core_starts` | Retained `homeassistant_start` events | S4 | Includes cold starts and restarts; does not establish uptime |
+
+Queries use the recorder's connection and executor, and issue only SELECT statements. The
+integration does not ask for database credentials. SQL aggregation is enabled only for tested
+schema 53. Entity batches contain at most 128 IDs, days follow the home's timezone, aggregate
+results stream in partitions of 512, and missing ancestors are fetched in batches of 400.
+Attribution preloads at most 4,096 contexts per window, subdividing busy windows before querying
+their aggregates. More than 4,096 contexts within one second leaves excess ancestry unknown
+with an explicit source limitation. A chunk walks at most 16 ancestors. Missing, cyclic,
+conflicting or deeper ancestry stays unknown; it is never credited to a user. Automation
+contexts take precedence over user contexts, including automations with no parent context.
+
+On an unknown schema, the provider calls HA's history helpers over 30-minute windows and
+batches of 32 current entity IDs, plus logbook's event helper when logbook is loaded. Removed
+entities may be missing on this fallback. History helpers omit context ancestry, so fallback
+state changes remain unattributed; personal action totals cannot be reconstructed from them.
+Core starts are unavailable on the logbook fallback. Both paths use half-open boundaries and
+avoid duplicate counts at chunk edges. SQL date bounds come from retained state/event rows;
+fallback bounds start at the helper's oldest retained state. Coverage fractions remain unknown
+because bounds alone cannot prove continuous recording or absence of downtime. The insight's
+note states that limitation. Durations integrate known retained states and stop at the
+observed boundary; no coordinates, event payloads or state attributes enter the reductions.
+
+Source policies exclude configured actors before publishing reductions and keep personal
+actions separate from household durations. Person and mobile-app ownership is resolved from
+HA metadata; personal permission checks require current entity IDs. The in-panel opt-out,
+complete provider-wide exclusions and invalidation of previously generated Home recaps are
+still part of the remaining M4 privacy work. Excluding a user already revokes access to cached
+personal recaps, including an administrator's own recap.
+
+`tests/test_activity.py` checks numeric timelines through the actual recorder and history and
+logbook helpers. `tests/test_recorder_backends.py` runs the production queries on isolated
+MariaDB and PostgreSQL databases in CI, verifies the same counts and durations, and asserts
+SELECT-only access. These synthetic checks do not replace the real-instance logbook comparison
+or the large-instance performance measurements required by M0/M4/M5.
+
 Every completed recap version is saved with Home Assistant `Store` before readiness is published.
 Files are separated by config entry and year, loaded on demand, included in normal HA backups,
 and removed when the integration entry is deleted. Regeneration keeps older versions.

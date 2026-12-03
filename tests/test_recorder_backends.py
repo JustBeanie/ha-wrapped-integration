@@ -1,0 +1,63 @@
+"""Execute production SELECTs on isolated MariaDB and PostgreSQL fixture databases."""
+
+from __future__ import annotations
+
+import os
+from unittest.mock import patch
+
+from homeassistant.components.recorder import Recorder
+from homeassistant.components.recorder.db_schema import Base
+from homeassistant.core import HomeAssistant
+import pytest
+from sqlalchemy import create_engine, event, inspect
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import sessionmaker
+
+from custom_components.ha_wrapped.providers.activity import ActivityProvider
+
+from .test_activity import activity_context, seed_activity
+
+
+@pytest.mark.parametrize("backend", ["MARIADB", "POSTGRESQL"])
+async def test_live_database_queries(
+    backend: str, hass: HomeAssistant, recorder_mock: Recorder, socket_enabled: None
+) -> None:
+    """Check arithmetic, JSON extraction, ancestry and SELECT-only access on each engine."""
+    raw_url = os.environ.get(f"WRAPPED_TEST_{backend}_URL")
+    if not raw_url:
+        pytest.skip(f"No isolated {backend} fixture server configured")
+    url = make_url(raw_url)
+    # Never create or drop tables in an arbitrary configured database.
+    assert url.database == "ha_wrapped_fixture"
+    assert url.host in {"127.0.0.1", "localhost"}
+    engine = create_engine(url)
+    assert not inspect(engine).get_table_names(), "Fixture database must be empty"
+    Base.metadata.create_all(engine)
+    try:
+        seed_activity(engine)
+        statements: list[str] = []
+
+        def capture(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
+            statements.append(statement)
+
+        event.listen(engine, "before_cursor_execute", capture)
+        ctx = activity_context()
+        with (
+            patch.object(recorder_mock, "get_session", sessionmaker(bind=engine)),
+            patch.object(recorder_mock, "dialect_name", engine.dialect.name),
+        ):
+            await ActivityProvider(hass).collect(ctx)
+        event.remove(engine, "before_cursor_execute", capture)
+        light = ctx.inputs.activity["light.kitchen"]
+        assert light.changes == 6
+        assert light.causes == {"user": 3, "automation": 1, "device": 1, "unknown": 1}
+        assert light.seconds == {"on": 14400, "off": 10800}
+        assert light.hours == {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 7: 1}
+        assert ctx.inputs.activity["sensor.counter"].hours == {0: 1}
+        assert ctx.inputs.events["automation_triggered"] == {"automation.motion": 1}
+        assert ctx.inputs.events["homeassistant_start"] == {"homeassistant": 2}
+        assert statements
+        assert all(query.lstrip().upper().startswith("SELECT") for query in statements)
+    finally:
+        Base.metadata.drop_all(engine)
+        engine.dispose()

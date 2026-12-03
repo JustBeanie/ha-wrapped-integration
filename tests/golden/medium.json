@@ -612,7 +612,17 @@
     "top_consumer": "Missing capabilities: energy",
     "devices_added": "Missing capabilities: registries",
     "integrations_added": "Missing capabilities: registries",
-    "backups_taken": "Missing capabilities: backups"
+    "backups_taken": "Missing capabilities: backups",
+    "total_changes": "Missing capabilities: activity",
+    "busiest_day": "Missing capabilities: activity",
+    "busiest_hour": "Missing capabilities: activity",
+    "most_toggled": "Missing capabilities: activity",
+    "doors_opened": "Missing capabilities: activity",
+    "media_played": "Missing capabilities: activity",
+    "attribution_share": "Missing capabilities: activity",
+    "automation_runs": "Missing capabilities: activity",
+    "script_runs": "Missing capabilities: activity",
+    "core_starts": "Missing capabilities: activity"
   },
   "capabilities": [
     "statistics"
