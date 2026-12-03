@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.const import SUPPORTED_SCHEMA_VERSIONS
 from custom_components.ha_wrapped.engine.types import (
+    ActorActivity,
     Capability,
     Coverage,
     EntityActivity,
@@ -54,14 +55,25 @@ class ActivityProvider:
         *,
         prefer_sql: bool = True,
         manual_only: bool = False,
+        capture: bool = False,
     ) -> None:
         """Bind the generation policy; schema gating is checked again at collection."""
         self.hass = hass
         self.policy = policy or SourcePolicy()
         self.prefer_sql = prefer_sql
         self.manual_only = manual_only
+        self.capture = capture
         self.names: dict[str, str] = {}
         self.classes: dict[str, str] = {}
+
+    async def async_oldest(self) -> datetime | None:
+        """Find the retained start through the same schema gate as collection."""
+        recorder = get_instance(self.hass)
+        if self.prefer_sql and recorder.schema_version in SUPPORTED_SCHEMA_VERSIONS:
+            oldest, _newest, _ids = await recorder.async_add_executor_job(self._sql_metadata)
+        else:
+            oldest = recorder.states_manager.oldest_ts
+        return dt_util.utc_from_timestamp(oldest) if oldest is not None else None
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Never issue our SQL against an untested recorder schema."""
@@ -272,19 +284,32 @@ class ActivityProvider:
                         "Changes with unresolved actors are omitted while user exclusions apply."
                     )
                     continue
-                local = dt_util.utc_from_timestamp(row.hour * 3600).astimezone(
+                # MariaDB returns SUM(integer CASE) as Decimal; keep all facts/storage JSON-safe.
+                changes, opened = int(row.changes), int(row.opened)
+                first, last = float(row.first), float(row.last)
+                local = dt_util.utc_from_timestamp(float(row.hour) * 3600).astimezone(
                     ZoneInfo(ctx.period.timezone)
                 )
                 self._entity(ctx, row.entity_id).add(
-                    attribution.cause, row.changes, local.hour, local.date().isoformat(), row.opened
+                    attribution.cause, changes, local.hour, local.date().isoformat(), opened
                 )
                 self._record_actor(
                     ctx,
                     attribution.user_id,
-                    row.changes,
+                    changes,
                     day=local.date().isoformat(),
-                    first_at=row.first,
-                    last_at=row.last,
+                    first_at=first,
+                    last_at=last,
+                )
+                self._capture_change(
+                    ctx,
+                    row.entity_id,
+                    attribution,
+                    hour=local.hour,
+                    count=changes,
+                    opened=opened,
+                    first=first,
+                    last=last,
                 )
         # Personal duration sources require proven ownership. Ordinary entities supply actions only.
         duration_ids = [
@@ -301,11 +326,43 @@ class ActivityProvider:
             for rows in aggregate_rows(self.hass, duration_statement(start, end, duration_ids)):
                 for entity_id, state, seconds in rows:
                     item = self._entity(ctx, entity_id)
-                    item.seconds[state] = item.seconds.get(state, 0.0) + seconds
+                    item.seconds[state] = item.seconds.get(state, 0.0) + float(seconds)
 
     def _check_manual_actor(self, ctx: PeriodContext, attribution: Attribution) -> None:
-        if self.manual_only and attribution == UNKNOWN:
+        if (self.manual_only or self.capture) and attribution == UNKNOWN:
             ctx.inputs.unavailable["S4.attribution"] = "Some manual actors could not be resolved."
+
+    def _capture_change(
+        self,
+        ctx: PeriodContext,
+        entity_id: str,
+        attribution: Attribution,
+        *,
+        hour: int,
+        count: int,
+        opened: int,
+        first: float,
+        last: float,
+    ) -> None:
+        if self.capture:
+            bucket = ctx.inputs.rollup_changes.setdefault(
+                (entity_id, attribution.cause, attribution.user_id), ActorActivity()
+            )
+            bucket.add(hour, count, opened, first, last)
+
+    def _capture_event(
+        self,
+        ctx: PeriodContext,
+        event_type: str,
+        entity_id: str,
+        *,
+        direct_user: str | None,
+        attribution: Attribution,
+        count: int,
+    ) -> None:
+        if self.capture:
+            key = (event_type, entity_id, direct_user, attribution.user_id, attribution.cause)
+            ctx.inputs.rollup_events[key] = ctx.inputs.rollup_events.get(key, 0) + count
 
     def _record_actor(
         self,
@@ -384,7 +441,15 @@ class ActivityProvider:
                 ):
                     continue
                 counts = ctx.inputs.events.setdefault(event_type, {})
-                counts[entity_id] = counts.get(entity_id, 0) + count
+                counts[entity_id] = counts.get(entity_id, 0) + int(count)
+                self._capture_event(
+                    ctx,
+                    event_type,
+                    entity_id,
+                    direct_user=user.hex() if user else None,
+                    attribution=attribution,
+                    count=int(count),
+                )
 
     async def _collect_helpers(
         self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime
@@ -431,6 +496,16 @@ class ActivityProvider:
                     local = value.last_updated.astimezone(ZoneInfo(ctx.period.timezone))
                     self._entity(ctx, entity_id).add(
                         "unknown", 1, local.hour, local.date().isoformat(), int(value.state == "on")
+                    )
+                    self._capture_change(
+                        ctx,
+                        entity_id,
+                        UNKNOWN,
+                        hour=local.hour,
+                        count=1,
+                        opened=int(value.state == "on"),
+                        first=value.last_updated.timestamp(),
+                        last=value.last_updated.timestamp(),
                     )
                 if self.policy.has_user_exclusions:
                     ctx.inputs.unavailable["S3.privacy"] = (
@@ -501,3 +576,16 @@ class ActivityProvider:
             event_type = "automation_triggered" if domain == "automation" else "script_started"
             counts = ctx.inputs.events.setdefault(event_type, {})
             counts[entity_id] = counts.get(entity_id, 0) + 1
+            user = record.get("context_user_id")
+            self._capture_event(
+                ctx,
+                event_type,
+                entity_id,
+                direct_user=user,
+                attribution=Attribution("automation")
+                if domain == "automation"
+                else Attribution("user", user)
+                if user
+                else UNKNOWN,
+                count=1,
+            )

@@ -1,0 +1,184 @@
+"""Nightly completed-day rollups, retained-history backfill and startup catch-up."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from datetime import UTC, date, datetime, time, timedelta
+import logging
+from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.util import dt as dt_util
+
+from .engine.types import Inputs, Period, PeriodContext
+from .permissions import PermissionDeniedError, eligible_user
+from .providers.access import SourcePolicy, async_source_policy
+from .providers.activity import ActivityProvider
+from .providers.personal import PhoneActivityProvider, PresenceProvider
+from .rollup_data import encode, encode_presence
+
+if TYPE_CHECKING:
+    from .models import JobManager, WrappedConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def day_period(day: date, timezone: str) -> Period:
+    """Keep midnight boundaries in the configured zone, including DST transitions."""
+    zone = ZoneInfo(timezone)
+    return Period(
+        datetime.combine(day, time.min, zone).astimezone(UTC),
+        datetime.combine(day + timedelta(days=1), time.min, zone).astimezone(UTC),
+        timezone,
+    )
+
+
+class RollupCoordinator:
+    """One scheduled task; no periodic polling, and at most one day on the recorder at a time."""
+
+    def __init__(self, hass: HomeAssistant, entry: WrappedConfigEntry, jobs: JobManager) -> None:
+        """Use the job manager's storage, consent and shared recorder-work lock."""
+        self.hass, self.entry, self.jobs = hass, entry, jobs
+        self.storage = jobs.rollup_storage
+        self._remove_timer: Callable[[], None] | None = None
+        self._task: asyncio.Task[None] | None = None
+        self.last_day: str | None = None
+        self.error: str | None = None
+        self.backfilled = 0
+
+    @property
+    def running(self) -> bool:
+        """Report only a live task, not a stale persisted running flag."""
+        return self._task is not None and not self._task.done()
+
+    @property
+    def status(self) -> dict[str, Any]:
+        """Expose dates and health only, without source IDs or other users' metadata."""
+        return {
+            "enabled": self.jobs.settings.rollups_enabled,
+            "running": self.running,
+            "last_day": self.last_day,
+            "days_saved_this_run": self.backfilled,
+            "error": self.error,
+        }
+
+    @callback
+    def async_configure(self) -> None:
+        """Apply the collection option immediately, keeping existing saved history."""
+        if not self.jobs.settings.rollups_enabled:
+            self.async_stop()
+            return
+        if self._remove_timer is None:
+            self._remove_timer = async_track_time_change(
+                self.hass, self._scheduled, hour=0, minute=5, second=0
+            )
+            self.async_request()
+
+    @callback
+    def _scheduled(self, _now: datetime) -> None:
+        self.async_request()
+
+    @callback
+    def async_request(self) -> None:
+        """Coalesce overlapping startup/nightly requests instead of spawning duplicate backfills."""
+        if self.running or not self.jobs.settings.rollups_enabled:
+            return
+        self._task = self.entry.async_create_background_task(
+            self.hass, self.async_run(), "ha_wrapped daily rollups"
+        )
+
+    @callback
+    def async_stop(self) -> None:
+        """Remove the timer and cancel pending work on disable or unload."""
+        if self._remove_timer is not None:
+            self._remove_timer()
+            self._remove_timer = None
+        if self._task is not None:
+            self._task.cancel()
+
+    async def async_run(self) -> None:
+        """Replace completed days idempotently; a failed day remains retryable on the next run."""
+        self.error, self.backfilled = None, 0
+        try:
+            await self._run()
+        except PermissionDeniedError:
+            self.error = "Privacy settings changed; interrupted rollup work will be retried."
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001 - never log raw source error payloads
+            self.error = "Daily rollups could not be saved. The next run will retry."
+            _LOGGER.error(  # noqa: TRY400 - source exceptions can contain private payloads
+                "Daily rollups failed (%s); the next startup or nightly run will retry",
+                type(err).__name__,
+            )
+
+    async def _policy(self, user_id: str | None = None) -> SourcePolicy:
+        settings = self.jobs.settings
+        return await async_source_policy(
+            self.hass,
+            "user" if user_id else "home",
+            user_id,
+            excluded_users=settings.excluded_users,
+            excluded_entities=settings.excluded_entities,
+            excluded_areas=settings.excluded_areas,
+        )
+
+    async def _run(self) -> None:
+        timezone = self.hass.config.time_zone
+        policy = await self._policy()
+        oldest = await ActivityProvider(self.hass, policy).async_oldest()
+        dates = await self.storage.dates()
+        for saved_day in sorted(dates, reverse=True):
+            if await self.storage.get(saved_day, timezone) is not None:
+                self.last_day = saved_day
+                break
+        if oldest is None:
+            return
+        today = dt_util.utcnow().astimezone(ZoneInfo(timezone)).date()
+        cursor = oldest.astimezone(ZoneInfo(timezone)).date()
+        while cursor < today and self.jobs.settings.rollups_enabled:
+            day = cursor.isoformat()
+            # Refresh yesterday for delayed recorder commits; older completed days are immutable.
+            if cursor == today - timedelta(days=1) or await self.storage.get(day, timezone) is None:
+                async with self.jobs.work_lock:
+                    await self._capture(cursor, timezone)
+                self.backfilled += 1
+            self.last_day = day
+            cursor += timedelta(days=1)
+            await asyncio.sleep(0)
+
+    async def _capture(self, day: date, timezone: str) -> None:
+        settings = self.jobs.settings
+        snapshot = settings.privacy_token(0)
+        policy = await self._policy()
+        ctx = PeriodContext(day_period(day, timezone), Inputs())
+        await ActivityProvider(self.hass, policy, capture=True).collect(ctx)
+        data = await self.hass.async_add_executor_job(encode, ctx, policy)
+        for user in await self.hass.auth.async_get_users():
+            if not eligible_user(user) or user.id in settings.excluded_users:
+                continue
+            personal_policy = await self._policy(user.id)
+            personal = PeriodContext(ctx.period, Inputs(), "user", user.id)
+            await PresenceProvider(self.hass, personal_policy).collect(personal)
+            await PhoneActivityProvider(self.hass, personal_policy).collect(personal)
+            if personal.inputs.presence is not None:
+                data["presence"][user.id] = encode_presence(personal.inputs.presence)
+            data["phone"][user.id] = {
+                entity_id: encode_presence(value)
+                for entity_id, value in personal.inputs.phone_activity.items()
+            }
+        # Opt-out cleanup cannot finish before this publication finishes or is rejected.
+        async with self.jobs.publication_lock:
+            self._check_policy(snapshot, timezone)
+            await self.storage.put(day.isoformat(), data)
+            self._check_policy(snapshot, timezone)
+
+    def _check_policy(self, snapshot: str, timezone: str) -> None:
+        if (
+            snapshot != self.jobs.settings.privacy_token(0)
+            or timezone != self.hass.config.time_zone
+        ):
+            raise PermissionDeniedError("privacy_changed")

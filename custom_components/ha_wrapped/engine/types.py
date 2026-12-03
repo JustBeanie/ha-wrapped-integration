@@ -143,6 +143,29 @@ class Inputs:
     phone_activity: dict[str, Presence] = field(default_factory=dict)
     user_action_counts: dict[str, int] = field(default_factory=dict)
     source_names: dict[str, str] = field(default_factory=dict)
+    presence_sources: tuple[str, ...] = ()
+    phone_sources: tuple[str, ...] = ()
+    rollup_changes: dict[tuple[str, str, str | None], ActorActivity] = field(default_factory=dict)
+    rollup_events: dict[tuple[str, str, str | None, str | None, str], int] = field(
+        default_factory=dict
+    )
+
+
+@dataclass(slots=True)
+class ActorActivity:
+    """Daily per-entity actor aggregates; no raw states or context identifiers."""
+
+    hours: dict[int, int] = field(default_factory=dict)
+    opened: int = 0
+    first: float | None = None
+    last: float | None = None
+
+    def add(self, hour: int, count: int, opened: int, first: float, last: float) -> None:
+        """Reduce query chunks before a daily record reaches storage."""
+        self.hours[hour] = self.hours.get(hour, 0) + count
+        self.opened += opened
+        self.first = min(self.first, first) if self.first is not None else first
+        self.last = max(self.last, last) if self.last is not None else last
 
 
 @dataclass(slots=True)
@@ -156,6 +179,10 @@ class Presence:
     longest_away: float = 0
     away_stretch: float = 0
     coverage: Coverage | None = None
+    away_prefix: float = 0
+    prefix_open: bool = True
+    observed_until: datetime | None = None
+    entity_ids: set[str] = field(default_factory=set)
 
 
 @dataclass(frozen=True, slots=True)

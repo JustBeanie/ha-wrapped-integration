@@ -13,14 +13,15 @@
   "options": {
     "step": {
       "init": {
-        "title": "Who sees what",
+        "title": "Privacy and history",
         "data": {
           "home_wrapped_visibility": "Who can see Home Wrapped",
           "admins_can_view_user_wrapped": "Admins can see other users' Wrapped",
           "excluded_users": "Leave these users out",
           "excluded_entities": "Leave these entities out",
           "excluded_areas": "Leave these areas out",
-          "excluded_entity_patterns": "Entity ID patterns to leave out"
+          "excluded_entity_patterns": "Entity ID patterns to leave out",
+          "rollups": "Keep nightly rollups"
         },
         "data_description": {
           "home_wrapped_visibility": "Home Wrapped covers the whole house: energy, devices, automations.",
@@ -28,7 +29,8 @@
           "excluded_users": "These users get no My Wrapped. Their owned person and phone data and attributed actions are excluded from new recaps.",
           "excluded_entities": "Applies to statistics, history and inventory. Recaps need regeneration after privacy changes.",
           "excluded_areas": "Entities inherit their device's area unless they have their own area.",
-          "excluded_entity_patterns": "Use * for any characters and ? for one character, for example sensor.phone_*."
+          "excluded_entity_patterns": "Use * for any characters and ? for one character, for example sensor.phone_*.",
+          "rollups": "Save daily activity and owned presence for future recaps beyond recorder retention. Off stops collection; saved history stays available until the integration is removed."
         }
       }
     }

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
@@ -30,10 +30,17 @@ from custom_components.ha_wrapped.providers.personal import (
     PhoneActivityProvider,
     PresenceProvider,
 )
+from custom_components.ha_wrapped.providers.rollups import (
+    SavedActivityProvider,
+    SavedPersonalProvider,
+)
 from custom_components.ha_wrapped.providers.statistics import StatisticsProvider
 
 from .story import Candidate, assemble
 from .types import Inputs, Insight, Period, PeriodContext, Provider
+
+if TYPE_CHECKING:
+    from custom_components.ha_wrapped.rollup_storage import RollupStorage
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +78,7 @@ async def generate(
     user_id: str | None = None,
     personal_sources: PersonalSources | None = None,
     comparison_consent: frozenset[str] = frozenset(),
+    rollup_storage: RollupStorage | None = None,
 ) -> Story:
     """Compute only facts eligible for this scope and the sources actually available."""
     if scope == "user" and not user_id:
@@ -89,6 +97,21 @@ async def generate(
         excluded_entities=excluded_entities,
         excluded_areas=excluded_areas,
     )
+    activity: Provider = (
+        SavedActivityProvider(hass, policy, rollup_storage)
+        if rollup_storage is not None
+        else ActivityProvider(hass, policy)
+    )
+    presence: Provider = (
+        SavedPersonalProvider(hass, policy, rollup_storage, "presence")
+        if rollup_storage is not None
+        else PresenceProvider(hass, policy)
+    )
+    phone: Provider = (
+        SavedPersonalProvider(hass, policy, rollup_storage, "phone")
+        if rollup_storage is not None
+        else PhoneActivityProvider(hass, policy)
+    )
     sources = (
         providers
         if providers is not None
@@ -98,16 +121,16 @@ async def generate(
             UserProvider(hass, policy),
             SystemProvider(hass),
             StatisticsProvider(hass, policy),
-            ActivityProvider(hass, policy),
+            activity,
         )
         if scope == "home"
         else (
-            ActivityProvider(hass, policy),
-            PresenceProvider(hass, policy),
+            activity,
+            presence,
             StatisticsProvider(hass, policy),
-            PhoneActivityProvider(hass, policy),
+            phone,
             PersonalInventoryProvider(hass, policy, personal_sources or PersonalSources()),
-            ManualShareProvider(hass, policy, comparison_consent),
+            ManualShareProvider(hass, policy, comparison_consent, rollup_storage),
         )
     )
     if scope == "user":

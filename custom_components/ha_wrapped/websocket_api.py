@@ -331,6 +331,7 @@ def ws_status(
         "running": data.jobs.running is not None,
     }
     if connection.user.is_admin:
+        result["rollups"] = data.rollups.status if data.rollups is not None else None
         result["recorder"] = {
             "dialect": data.dialect,
             "schema_version": data.schema_version,

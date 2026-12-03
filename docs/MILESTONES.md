@@ -99,7 +99,10 @@ privacy-aware cache invalidation and publication checks are implemented. Owned p
 sources, selected calendar/to-do inventories, 17 personal insight plugins and evidence-threshold
 archetypes are implemented on the personal-recaps branch. Calendars count scheduled starts,
 not attendance; Assist counts are unavailable because no supported per-user hook was found.
-Nightly roll-ups and the remaining Home catalogue are still pending. The real-instance
+Nightly roll-ups are implemented on the rollup branch: completed local days, startup backfill,
+downtime catch-up, idempotent daily files, current-policy filtering and opt-out cleanup. Saved
+counts and owned presence feed recaps without overlapping raw history. The remaining Home
+catalogue is still pending. The real-instance
 logbook comparison and M0/M5 performance measurements remain separate exit checks.
 
 ## M5: Scale + polish

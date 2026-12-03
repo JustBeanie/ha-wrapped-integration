@@ -15,6 +15,8 @@ from .const import DOMAIN, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
 from .models import JobManager, WrappedConfigEntry, WrappedData
 from .panel import async_register_frontend, async_register_static, async_unregister_frontend
 from .privacy import SIGNAL_PRIVACY_CHANGED, PrivacyPreferences
+from .rollup import RollupCoordinator
+from .rollup_storage import RollupStorage
 from .services import async_setup_services
 from .storage import RecapStorage
 from .websocket_api import async_register as async_register_websocket
@@ -71,20 +73,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
         bundle_url=bundle_url,
     )
     await entry.runtime_data.jobs.privacy.async_load()
+    rollups = RollupCoordinator(hass, entry, entry.runtime_data.jobs)
+    entry.runtime_data.rollups = rollups
+    entry.async_on_unload(rollups.async_stop)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await async_register_frontend(hass, bundle_url)
+    rollups.async_configure()
     return True
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
     """Refresh connected clients without restarting or losing their running job."""
     entry.runtime_data.jobs.recaps.clear()
+    if entry.runtime_data.rollups is not None:
+        entry.runtime_data.rollups.async_configure()
     async_dispatcher_send(hass, SIGNAL_PRIVACY_CHANGED)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> bool:
     """Unload a config entry: stop the job and remove the panel."""
     entry.runtime_data.jobs.async_cancel()
+    if entry.runtime_data.rollups is not None:
+        entry.runtime_data.rollups.async_stop()
     async_unregister_frontend(hass, entry.runtime_data.bundle_url)
     return True
 
@@ -94,3 +104,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     ir.async_delete_issue(hass, DOMAIN, ISSUE_UNSUPPORTED_SCHEMA)
     await RecapStorage(hass, entry.entry_id).remove()
     await PrivacyPreferences(hass, entry.entry_id).async_remove()
+    await RollupStorage(hass, entry.entry_id).remove()

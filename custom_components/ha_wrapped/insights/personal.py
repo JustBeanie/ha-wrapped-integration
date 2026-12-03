@@ -22,7 +22,7 @@ def _fact(
     label: str,
     *,
     coverage: Coverage | None = None,
-    sources: tuple[str, ...] = ("S3", "S4"),
+    sources: tuple[str, ...] | None = None,
     subject: str | None = None,
     allow_zero: bool = False,
     **details: Any,
@@ -36,7 +36,19 @@ def _fact(
         or (value == 0 and not allow_zero)
     ):
         return []
-    return [Fact(insight_id, value, unit, subject, label, ctx.period, sources, coverage, details)]
+    return [
+        Fact(
+            insight_id,
+            value,
+            unit,
+            subject,
+            label,
+            ctx.period,
+            sources or ctx.inputs.activity_sources or ("S3", "S4"),
+            coverage,
+            details,
+        )
+    ]
 
 
 def my_actions(ctx: PeriodContext) -> list[Fact]:
@@ -170,8 +182,9 @@ def _presence(
         "days" if days else "hours",
         label,
         coverage=data.coverage,
-        sources=("S3.history",),
-        subject=data.entity_id,
+        sources=ctx.inputs.presence_sources or ("S3.history",),
+        subject=data.entity_id if len(data.entity_ids) <= 1 else None,
+        source_entities=sorted(data.entity_ids or {data.entity_id}),
         note="A day may include both home and away presence.",
         known_hours=sum(data.seconds.values()) / 3600,
     )
@@ -217,8 +230,9 @@ def my_zones(ctx: PeriodContext) -> list[Fact]:
         "hours",
         "Your recorded time in named zones",
         coverage=data.coverage,
-        sources=("S3.history",),
-        subject=data.entity_id,
+        sources=ctx.inputs.presence_sources or ("S3.history",),
+        subject=data.entity_id if len(data.entity_ids) <= 1 else None,
+        source_entities=sorted(data.entity_ids or {data.entity_id}),
         ranking=[{"label": name, "value": value} for name, value in zones],
     )
 
@@ -236,8 +250,9 @@ def my_longest_away(ctx: PeriodContext) -> list[Fact]:
             "hours",
             "Your longest recorded stretch away",
             coverage=data.coverage,
-            sources=("S3.history",),
-            subject=data.entity_id,
+            sources=ctx.inputs.presence_sources or ("S3.history",),
+            subject=data.entity_id if len(data.entity_ids) <= 1 else None,
+            source_entities=sorted(data.entity_ids or {data.entity_id}),
         )
     )
 
@@ -276,7 +291,7 @@ def my_phone_activity(ctx: PeriodContext) -> list[Fact]:
             "hours",
             f"Phone activity reported by {ctx.inputs.source_names.get(entity_id, entity_id)}",
             coverage=data.coverage,
-            sources=("S10", "S3.history"),
+            sources=ctx.inputs.phone_sources or ("S10", "S3.history"),
             subject=entity_id,
             ranking=[
                 {"label": name.replace("_", " ").capitalize(), "value": seconds / 3600}

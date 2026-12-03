@@ -10,7 +10,7 @@ from enum import StrEnum
 import hashlib
 import json
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry
@@ -25,11 +25,15 @@ from .const import (
     CONF_EXCLUDED_PATTERNS,
     CONF_EXCLUDED_USERS,
     CONF_HOME_VISIBILITY,
+    CONF_ROLLUPS,
     DEFAULT_OPTIONS,
     VISIBILITY_EVERYONE,
 )
 from .engine.types import Period
 from .privacy import SIGNAL_PRIVACY_CHANGED, PersonalSources, PrivacyPreferences
+
+if TYPE_CHECKING:
+    from .rollup import RollupCoordinator
 
 MONTHS_IN_YEAR = 12
 
@@ -47,6 +51,7 @@ class Settings:
     excluded_users: frozenset[str]
     excluded_entities: tuple[str, ...] = ()
     excluded_areas: frozenset[str] = frozenset()
+    rollups_enabled: bool = True
 
     @classmethod
     def from_options(cls, options: Mapping[str, Any]) -> Settings:
@@ -60,6 +65,7 @@ class Settings:
                 sorted(set(merged[CONF_EXCLUDED_ENTITIES]) | set(merged[CONF_EXCLUDED_PATTERNS]))
             ),
             excluded_areas=frozenset(merged[CONF_EXCLUDED_AREAS]),
+            rollups_enabled=bool(merged[CONF_ROLLUPS]),
         )
 
     def privacy_token(self, revision: int) -> str:
@@ -191,6 +197,7 @@ class JobManager:
 
     def __init__(self, hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
         """Initialise the manager."""
+        from .rollup_storage import RollupStorage  # noqa: PLC0415
         from .storage import RecapStorage  # noqa: PLC0415
 
         self._hass = hass
@@ -201,7 +208,9 @@ class JobManager:
         self._running: Job | None = None
         self._storage = RecapStorage(hass, entry.entry_id)
         self.privacy = PrivacyPreferences(hass, entry.entry_id)
-        self._publication_lock = asyncio.Lock()
+        self.publication_lock = asyncio.Lock()
+        self.work_lock = asyncio.Lock()
+        self.rollup_storage = RollupStorage(hass, entry.entry_id)
 
     @property
     def settings(self) -> Settings:
@@ -219,6 +228,7 @@ class JobManager:
         from .providers.access import async_source_policy  # noqa: PLC0415
 
         settings, base = self.settings, self.privacy_token
+        timezone = self._hass.config.time_zone
         policy = await async_source_policy(
             self._hass,
             key.scope,
@@ -227,7 +237,7 @@ class JobManager:
             excluded_entities=settings.excluded_entities,
             excluded_areas=settings.excluded_areas,
         )
-        if base != self.privacy_token:
+        if base != self.privacy_token or timezone != self._hass.config.time_zone:
             raise PermissionDeniedError("privacy_changed")
         topology = [
             sorted(policy.owners.items()),
@@ -239,11 +249,7 @@ class JobManager:
         ]
         if key.scope == "user":
             topology.append(sorted(policy.known_entities or ()))
-        return (
-            hashlib.sha256(json.dumps([base, topology]).encode()).hexdigest()
-            if base or any(topology)
-            else ""
-        )
+        return hashlib.sha256(json.dumps([base, topology, timezone]).encode()).hexdigest()
 
     def _check_target(self, key: RecapKey) -> None:
         from .permissions import PermissionDeniedError  # noqa: PLC0415
@@ -257,8 +263,9 @@ class JobManager:
         self.recaps.clear()
         async_dispatcher_send(self._hass, SIGNAL_PRIVACY_CHANGED)
         if opted_out:
-            async with self._publication_lock:
+            async with self.publication_lock:
                 await self._storage.purge_user(user_id)
+                await self.rollup_storage.purge_user(user_id)
 
     async def async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
         """Persist selections before invalidating stories generated with previous consent."""
@@ -324,9 +331,10 @@ class JobManager:
         try:
             await self.privacy.async_load()
             self._check_target(job.key)
-            token = await self._async_privacy_token(job.key)
-            recap = await self._async_build(job)
-            async with self._publication_lock:
+            async with self.work_lock:
+                token = await self._async_privacy_token(job.key)
+                recap = await self._async_build(job)
+            async with self.publication_lock:
                 await self._async_check_privacy(job.key, token)
                 recap = replace(recap, privacy_token=token)
                 await self._storage.save(recap)
@@ -377,6 +385,7 @@ class JobManager:
                 for user_id, value in self.privacy.sources.items()
                 if value.share_manual_actions
             ),
+            rollup_storage=self.rollup_storage,
         )
         return Recap(
             key=job.key,
@@ -408,6 +417,7 @@ class WrappedData:
     schema_supported: bool
     dialect: str | None
     bundle_url: str
+    rollups: RollupCoordinator | None = None
 
     @property
     def settings(self) -> Settings:
