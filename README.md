@@ -9,6 +9,8 @@
 
 <p align="center">
   <a href="docs/MILESTONES.md"><img src="https://img.shields.io/badge/status-planning-FFB627?style=flat-square" alt="Status: planning"></a>
+  <a href="https://developers.home-assistant.io/docs/core/integration-quality-scale/"><img src="https://img.shields.io/badge/quality-platinum-8E9AAF?style=flat-square&logo=homeassistant&logoColor=white" alt="Quality scale target: Platinum"></a>
+  <img src="https://img.shields.io/badge/HACS-custom-41BDF5?style=flat-square" alt="HACS: custom">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-14213D?style=flat-square" alt="License: MIT"></a>
   <a href="CHILL.md"><img src="https://img.shields.io/badge/cortisol-low-6B8F71?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTQgMjFjLS42LTYgMi4yLTExLjYgOS0xNC41IDMtMS4zIDUuOC0xLjYgNy0xLjUuNCA0LjgtMS4yIDkuNi01IDEyLjQtMi43IDItNiAyLjYtOC42IDIuMUw0IDIxem0yLjItMi4zYzIuNi0zLjggNi02LjcgMTAuMy04LjgtNC42IDEuMy04LjQgNC4zLTEwLjMgOC44eiIvPjwvc3ZnPg%3D%3D" alt="cortisol: low"></a>
 </p>
@@ -33,22 +35,29 @@ each person who lives there.
 - **Uses everything you have.** Long-term statistics, recorder history, the logbook, the Energy
   dashboard, people and zones, devices and integrations. Got years of statistics? It uses them.
   Fresh install? You still get a recap, and it gets richer every year.
-- **Optional AI touch.** Let an AI you've already set up in Home Assistant reword the cards. It only
-  sees the facts you allow, and you can preview exactly what it will be sent.
+- **Optional AI touch.** Pick one of your Home Assistant AI Task entities and it rewords the cards.
+  No extra keys or accounts: it uses whatever AI you already set up, cloud or local. It only sees
+  the facts you allow, and you can preview exactly what it will be sent.
+- **Sidebar and dashboards.** Watch the full story from the **Wrapped** sidebar panel, or put a
+  Wrapped card on any dashboard.
 - **Shareable.** Save any card as an image, with names hidden unless you choose to show them.
+- **Built to a high bar.** It's written to Home Assistant's Platinum integration quality level:
+  fully typed, fully tested, translated, with diagnostics and repairs.
 
 ## How it works
 
-1. Install HA Wrapped from the app store in Home Assistant (**Settings → Apps**).
-2. Open **HA Wrapped** in the sidebar. Each person sees their own recap.
-3. Your recap builds in the background and is ready to watch, swipe and share.
+1. Install **HA Wrapped** with HACS and restart Home Assistant.
+2. Add the integration under **Settings → Devices & services**.
+3. Open **Wrapped** in the sidebar, or add the Wrapped card to a dashboard. Each person sees their own recap.
 
-Everything runs on your Home Assistant. Nothing leaves your home unless you turn on an AI
-provider, and then only the facts you've previewed.
+It works on every kind of Home Assistant install: OS, Container, Core or Supervised. Everything
+runs inside your Home Assistant. Nothing leaves your home unless you pick an AI Task entity that
+uses a cloud service, and then only the facts you've previewed.
 
 ## Privacy
 
-- It **only reads** your Home Assistant data. It never changes your setup.
+- It **only reads** your Home Assistant data. It never changes your setup; it only keeps its own
+  recaps and a small daily summary.
 - Each person sees **only their own** recap. Admins can't read other people's unless you allow it.
 - Leave out any person, room or entity you like.
 - No tracking, no accounts, no cloud.
@@ -59,13 +68,13 @@ provider, and then only the facts you've previewed.
 | Milestone | What it brings |
 |---|---|
 | [M0 Data spike](https://github.com/JustBeanie/ha-wrapped/milestone/1) | Check what data a real home actually has |
-| [M1 App skeleton](https://github.com/JustBeanie/ha-wrapped/milestone/2) | An installable app that knows who you are |
+| [M1 Integration skeleton](https://github.com/JustBeanie/ha-wrapped/milestone/2) | An installable integration, sidebar panel and card that know who you are |
 | [M2 Home Wrapped](https://github.com/JustBeanie/ha-wrapped/milestone/3) | The first recap, from long-term statistics |
-| [M3 Story player](https://github.com/JustBeanie/ha-wrapped/milestone/4) | The swipeable story on desktop and phone |
+| [M3 Story player](https://github.com/JustBeanie/ha-wrapped/milestone/4) | The swipeable story in the sidebar, on dashboards and on your phone |
 | [M4 My Wrapped](https://github.com/JustBeanie/ha-wrapped/milestone/5) | A recap for every person |
 | [M5 Polish](https://github.com/JustBeanie/ha-wrapped/milestone/6) | Faster on big homes, share images, schedules |
-| [M6 AI narration](https://github.com/JustBeanie/ha-wrapped/milestone/7) | Optional reworded cards |
-| [M7 Release](https://github.com/JustBeanie/ha-wrapped/milestone/8) | 1.0 for everyone |
+| [M6 AI narration](https://github.com/JustBeanie/ha-wrapped/milestone/7) | Optional reworded cards through AI Task |
+| [M7 Release](https://github.com/JustBeanie/ha-wrapped/milestone/8) | 1.0 on HACS for everyone |
 
 The full design is in the [spec](docs/SPEC.md).
 

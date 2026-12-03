@@ -9,5 +9,7 @@
 ## Checklist
 
 - [ ] No real household data (entity IDs, names, locations, tokens) in code, tests or screenshots
-- [ ] Docs updated where this changes behaviour (README, SPEC, DOCS.md)
+- [ ] `ruff`, `mypy --strict` and tests pass; coverage still ≥ 95 %
+- [ ] `quality_scale.yaml` has no `todo` rules; new strings and icons are translated
+- [ ] Docs updated where this changes behaviour (README, SPEC, docs pages)
 - [ ] `CHANGELOG.md` has an entry, if a user would notice the change

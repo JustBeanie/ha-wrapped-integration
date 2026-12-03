@@ -1,10 +1,14 @@
 # HA Wrapped: specification
 
-Status: **draft v0.2** (2026-12-02). Private until the first public release (see [MILESTONES.md](MILESTONES.md), M7).
+Status: **draft v0.3** (2026-12-02). Private until the first public release (see [MILESTONES.md](MILESTONES.md), M7).
+
+> **v0.3 change:** HA Wrapped is now a **custom integration** (installed with HACS) that ships its
+> own sidebar panel and a dashboard card. It is no longer a Supervisor app. All AI features go through
+> Home Assistant's own **AI Task** (`ai_task.generate_data`). See §13 for the reasoning.
 
 ## 1. What it is
 
-HA Wrapped is a Home Assistant **app** (Supervisor add-on) that turns a home's history into a
+HA Wrapped is a Home Assistant **custom integration** that turns a home's history into a
 year-in-review story: a sequence of full-screen, swipeable cards ("you turned the kitchen lights on
 4,812 times", "your busiest day was 14 March", "you're a Night Owl"), in the spirit of the
 year-end recaps music and fitness services publish.
@@ -16,161 +20,185 @@ It produces two kinds of recap from the same engine:
 | **Home Wrapped** (instance) | Admins (optionally everyone) | Everything the instance recorded: all entities, automations, energy, climate, devices, uptime |
 | **My Wrapped** (per user) | Each HA user sees only their own | Actions attributed to that user (`context.user_id`), their `person` entity, their zones, their phone's sensors, their Assist use |
 
-Every number is computed **deterministically** from the data. An LLM is **optional** and only
-rewrites and orders facts that the engine already computed (§7).
+Every number is computed **deterministically** from the data. AI is **optional** and only
+rewrites and orders facts that the engine already computed, through an AI Task entity the user has
+already set up in Home Assistant (§7).
 
 ### Goals
 
 - Use *any and all* available data: long-term statistics, recorder states and events, logbook,
   registries, energy preferences, person and zone data. Degrade gracefully when a source is missing.
-- Work on any HA install with default settings (SQLite, 10-day `purge_keep_days`) and get better with
-  more history: long-term statistics alone must be enough for a meaningful Home Wrapped.
-- Privacy first: nothing leaves the box unless the user turns on an LLM provider, and then only the
-  allowlisted fact sheet, which the user can preview.
-- Fast enough on large databases (multi-GB, 1,000+ entities): generation runs in the background with
-  progress and caches its intermediate results.
+- Work on **every install type** (OS, Supervised, Container, Core), with default settings (SQLite,
+  10-day `purge_keep_days`), and get better with more history: long-term statistics alone must be
+  enough for a meaningful Home Wrapped.
+- **Never hurt Home Assistant.** It runs inside Core, so it must not block the event loop, starve the
+  recorder, or spike memory. Heavy work is chunked, throttled and runs off the loop (§9).
+- Privacy first: nothing leaves the box unless the user picks an AI Task entity that uses a cloud
+  service, and then only the allowlisted fact sheet, which the user can preview.
 - Shareable: each card exports as an image with names redacted by default.
 
 ### Non-goals (v1)
 
 - A live dashboard or continuous analytics. It's a periodic recap, not Grafana.
-- Writing to Home Assistant config. The app reads only; the single exception is an optional
-  "your Wrapped is ready" notification.
+- Changing the user's setup. The integration reads; it only writes its own storage, its own few
+  entities, and an optional "your Wrapped is ready" notification.
+- Its own AI provider settings, API keys or model choices. That is AI Task's job.
 - Cloud hosting or cross-home leaderboards.
 - Recreating any third-party product's branding, look or copy.
 
 ## 2. Users and access
 
-- **Ingress only.** The UI is served through Supervisor ingress (sidebar panel). Supervisor injects
-  `X-Remote-User-Id`, `X-Remote-User-Name` and `X-Remote-User-Display-Name`; the app trusts those
-  headers only on the ingress interface, never on a published port.
+- **Identity comes from Home Assistant.** The panel and card talk to the integration over the
+  authenticated WebSocket API, so every request carries `connection.user`. No headers to trust, no
+  separate login.
 - **Who sees what**
   - Any user: their own My Wrapped.
-  - Admins (`is_admin` via `config/auth/list`): Home Wrapped, plus a generation/status page.
+  - Admins (`user.is_admin`): Home Wrapped, plus the status view.
   - Option `home_wrapped_visibility: admins | everyone` (default `admins`).
   - Option `admins_can_view_user_wrapped: false` (default). Even admins don't read other people's
     recaps unless this is turned on.
+  - Every WebSocket command checks permissions on the server. The frontend hiding a button is never
+    the protection.
 - **User to person mapping.** `person.*` entities carry `user_id`. A user without a person still
-  gets a My Wrapped built from attributed actions only. System users (`system_generated`) and
-  integration/service users are excluded.
-- **Opt-out.** Per-user option list `excluded_users` and an in-app "don't generate mine" toggle stored
-  in `/data`.
+  gets a My Wrapped built from attributed actions only. System-generated users are excluded.
+- **Opt-out.** Options list `excluded_users`, and an in-panel "don't generate mine" switch stored per
+  user.
 
 ## 3. Data sources
 
 Every source is a **provider** with a capability probe. The engine asks providers what they can
-answer for the chosen period and only schedules insights whose inputs exist.
+answer for the chosen period and only schedules insights whose inputs exist. Running inside Core,
+providers call Home Assistant's Python APIs directly instead of going over the network.
 
-| # | Source | Access | Gives us | Retention / caveat |
+| # | Source | Access in Core | Gives us | Retention / caveat |
 |---|---|---|---|---|
-| S1 | Long-term statistics | WS `recorder/statistics_during_period`, `recorder/list_statistic_ids` | Hourly mean/min/max (measurement) and sum/state (total, total_increasing) **forever**. Energy, temperatures, humidity, CO₂, power, water, gas, any `state_class` sensor | Only entities with `state_class`; starts when the entity first had one |
-| S2 | Short-term statistics | same WS, `period: 5minute` | 5-min resolution for fine-grained peaks | ~10 days |
-| S3 | Recorder states | WS `history/history_during_period`, **or** read-only SQL (§5.2) | Every state change: toggles, open/close counts, on-time, media playing time, person home/away | `purge_keep_days` (default 10). Usually the limiting factor |
-| S4 | Recorder events + context | Logbook WS `logbook/get_events`, or SQL on `events` / `states.context_user_id_bin` | Automation and script runs, who caused a change (user attribution), HA start/stop, Assist/intent events | Same purge window. `call_service` recording varies by version; M0 verifies |
-| S5 | Registries | WS `config/entity_registry/list`, `device_registry`, `area_registry`, `floor_registry`, `label_registry`, `config_entries` | Names, areas, floors, labels, integrations, **`created_at` / `modified_at`** (devices and entities added this year) | Current state only, no history of deletions |
-| S6 | Energy config | WS `energy/get_prefs` | Which statistics are grid import/export, solar, battery, gas, water, individual devices | Only if the Energy dashboard is set up |
-| S7 | Auth | WS `config/auth/list` | Users, admin flag, display names | Admin-only call; the app runs with Supervisor's `homeassistant_api` role |
-| S8 | Supervisor | Supervisor API | Core/OS version, installed apps, backups list (count, sizes, dates) | Backups only as far back as kept |
-| S9 | Repairs and updates | WS `repairs/list_issues`, `update.*` entity history | Updates installed this year (via S3/S1), open repairs | Update history only within purge window unless snapshotted (§5.4) |
-| S10 | Mobile app sensors | Entities from `mobile_app` per device, mapped to user via device registry | Steps, battery, activity, connection type (only if recorded) | Per-device opt-in on the phone side |
-| S11 | Calendar and to-do | `calendar.get_events`, `todo.get_items` | Events and chores completed (if the user's to-do lists keep completed items) | Provider dependent |
-| S12 | **Own snapshots** | `/data/snapshots/*.jsonl` written by the app | Daily roll-ups of S3/S4 so next year's recap isn't limited by the purge window | Only from the day the app was installed (§5.4) |
+| S1 | Long-term statistics | `recorder.statistics.statistics_during_period`, `list_statistic_ids` on the recorder executor | Hourly mean/min/max (measurement) and sum/state (total, total_increasing) **forever**. Energy, temperatures, humidity, CO₂, power, water, gas, any `state_class` sensor | Only entities with `state_class`; starts when the entity first had one |
+| S2 | Short-term statistics | same, `period="5minute"` | 5-min resolution for fine-grained peaks | ~10 days |
+| S3 | Recorder states | Read-only recorder session (§5.2), or `recorder.history` helpers | Every state change: toggles, open/close counts, on-time, media playing time, person home/away | `purge_keep_days` (default 10). Usually the limiting factor |
+| S4 | Recorder events + context | Read-only recorder session on `events`, `states.context_user_id_bin`, `context_parent_id_bin` | Automation and script runs, who caused a change (user attribution), HA start/stop, Assist/intent events | Same purge window. Which event types are recorded varies by version; M0 verifies |
+| S5 | Registries | `entity_registry`, `device_registry`, `area_registry`, `floor_registry`, `label_registry`, config entries | Names, areas, floors, labels, integrations, **`created_at` / `modified_at`** (devices and entities added this year) | Current state only, no history of deletions |
+| S6 | Energy config | `energy.data.async_get_manager(hass)` | Which statistics are grid import/export, solar, battery, gas, water, individual devices | Only if the Energy dashboard is set up |
+| S7 | Users | `hass.auth.async_get_users()` | Users, admin flag, display names | — |
+| S8 | System | `hass.config`, `homeassistant_start` events, `hassio` helpers **only when present** | Core version, restarts, backups (count, sizes, dates) where available | Backup and Supervisor data only on OS/Supervised installs |
+| S9 | Repairs and updates | Issue registry, `update.*` entity history | Updates installed this year (via S3/S1), open repairs | Update history only within purge window unless rolled up (§5.4) |
+| S10 | Mobile app sensors | Entities from `mobile_app` devices, mapped to users via device registry | Steps, battery, activity, connection type (only if recorded) | Per-device opt-in on the phone side |
+| S11 | Calendar and to-do | `calendar.get_events`, `todo.get_items` services | Events and chores completed (if the to-do lists keep completed items) | Provider dependent |
+| S12 | **Own roll-ups** | The integration's own storage (§5.4) | Daily roll-ups of S3/S4 so next year's recap isn't limited by the purge window | Only from the day the integration was installed |
 
 **Coverage reporting.** For every recap the engine records, per insight, which sources and date range
-it actually used. The UI shows a "based on 47 days of detailed history and 3 years of statistics"
-footnote, and the status page lists what was unavailable and why.
+it actually used. The panel shows a "based on 47 days of detailed history and 3 years of statistics"
+footnote, and the status view lists what was unavailable and why.
 
 ## 4. Architecture
 
 ```
-┌────────────────────── HA app container ──────────────────────┐
-│                                                               │
-│  web (aiohttp)  ── ingress ──►  SPA (story player, status)    │
-│      │                                                         │
-│  job runner  ──►  providers (WS / SQL / Supervisor / snapshot) │
-│      │                 │                                       │
-│      │            cache (/data/cache, per source+entity+month) │
-│      ▼                                                         │
-│  insight engine ──► fact sheet (JSON) ──► ranker ──► story     │
-│                                   │                            │
-│                                   └─► optional LLM narrator    │
-│                                                               │
-│  snapshotter (daily roll-up of states/events → /data)         │
-└───────────────────────────────────────────────────────────────┘
+┌──────────────────────── Home Assistant Core ────────────────────────┐
+│                                                                      │
+│  custom_components/ha_wrapped                                        │
+│   ├─ config flow + options flow                                      │
+│   ├─ websocket_api  ◄──── panel (sidebar) and card (dashboards)      │
+│   ├─ job runner (one job at a time, cancellable, progress events)    │
+│   │     │                                                            │
+│   │     ▼                                                            │
+│   ├─ providers ──► recorder executor / registries / energy / auth    │
+│   │     │                                                            │
+│   │     ▼                                                            │
+│   ├─ insight engine ──► fact sheet ──► ranker ──► story (JSON)       │
+│   │                          └──► ai_task.generate_data (optional)   │
+│   ├─ storage (helpers.storage.Store + per-year files)                │
+│   ├─ nightly roll-up (async_track_time_change)                       │
+│   └─ static files: ha-wrapped.js (panel + card bundle)               │
+│                                                                      │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Backend:** Python 3.13, aiohttp, one process, asyncio. HA access over the Supervisor WS proxy
-  (`ws://supervisor/core/websocket`, `SUPERVISOR_TOKEN`).
-- **Frontend:** TypeScript + Lit (matches HA's own stack, themable via HA CSS variables), built with
-  Vite into static assets served by the backend. Works inside the companion apps' webview.
-- **Share images:** rendered client-side (DOM → canvas → PNG). No headless browser in the image.
-- **Storage (`/data`):** `options.json` (Supervisor), `recaps/<period>/<scope>.json` (immutable
-  generated recaps), `cache/`, `snapshots/`, `prefs.json` (per-user opt-outs).
-- **Arches:** `amd64`, `aarch64`. Base image: HA's official Python base.
-- **Min HA version:** decided in M0 (target: current stable minus 6 months).
+- **Integration:** Python, async, `config_flow: true`, single config entry, `iot_class: calculated`.
+  Distributed through HACS as an *integration* repository (`hacs.json`, `custom_components/ha_wrapped/`).
+- **Frontend:** TypeScript + Lit (Home Assistant's own stack), built with Vite into **one** JS bundle
+  that the integration serves from its own folder with `hass.http.async_register_static_paths`.
+  - **Panel:** registered with `panel_custom` as a sidebar entry ("Wrapped"), full-screen story
+    player plus the status view. This is the main experience.
+  - **Card:** `custom:ha-wrapped-card`, loaded with `frontend.add_extra_js_url` so users don't add a
+    resource by hand. It shows a "Your 2026 Wrapped is ready" teaser that opens the panel, or plays a
+    compact story inline. Has a visual editor.
+  - One HACS install gives the integration, the panel and the card. No separate frontend repo.
+- **Share images:** rendered in the browser (DOM → canvas → PNG). Nothing server-side.
+- **Storage:** `.storage/ha_wrapped` (settings, per-user opt-outs, recap index) via `Store`;
+  larger data (recaps, roll-ups, caches) in `.storage/ha_wrapped/` per year so a year is loaded only
+  when needed. All of it is included in normal HA backups.
+- **Min HA version:** at least the release that added AI Task (2025.8); the final floor is decided in
+  M0 from the recorder APIs we depend on.
 
-### 4.1 App config (`config.yaml` options)
+### 4.1 Entities
 
-```yaml
-period_default: year          # year | month | custom
-auto_generate: true           # build last year's recap on 1 Dec (preview) and 1 Jan (final)
-home_wrapped_visibility: admins
-admins_can_view_user_wrapped: false
-excluded_users: []
-excluded_entities: []         # globs, e.g. "sensor.*_rssi"
-excluded_areas: []
-data_access: api              # api | api+sql
-database_url: ""              # only for api+sql with MariaDB/Postgres; SQLite is found automatically
-snapshots: true               # daily roll-ups so next year covers the full year
-llm:
-  mode: off                   # off | ha_ai_task | ollama | openai_compatible
-  ai_task_entity: ""          # e.g. ai_task.openai
-  endpoint: ""
-  model: ""
-  api_key: ""                 # stored by Supervisor, never logged, never in recaps
-notify_when_ready: false
-notify_targets: []            # notify.* services, per user mapping
-```
+Kept deliberately small:
+
+| Entity | Purpose |
+|---|---|
+| `sensor.ha_wrapped_status` | `idle` / `generating` / `ready` / `error`, with progress and last-generated attributes |
+| `button.ha_wrapped_generate` | Starts a Home Wrapped generation for the default period (admin) |
+| `event.ha_wrapped` | Fires `recap_ready` with period and scope, for user automations ("tell me when it's ready") |
+
+Plus a service `ha_wrapped.generate` (`period`, `scope`, `user_id`) for automations and scripts.
+
+### 4.2 Options (options flow)
+
+| Option | Default | Notes |
+|---|---|---|
+| `period_default` | `year` | `year`, `month` or `custom` |
+| `auto_generate` | on | Preview recap on 1 Dec, final on 1 Jan |
+| `home_wrapped_visibility` | `admins` | `admins` or `everyone` |
+| `admins_can_view_user_wrapped` | off | |
+| `excluded_users` | none | User picker |
+| `excluded_entities` / `excluded_areas` | none | Entity and area selectors, plus glob patterns |
+| `rollups` | on | Nightly roll-ups so next year covers the full year (§5.4) |
+| `ai_task_entity` | none | AI Task entity selector. Empty = AI off. "Use default" uses the user's preferred AI Task entity |
+| `ai_include_names` | off | Send real names instead of placeholders (§7) |
+| `ai_tone` | `warm` | `warm`, `dry`, `playful` |
+| `notify_when_ready` | off | Per-user notify targets |
 
 ## 5. Data access strategy
 
-### 5.1 API first
+### 5.1 Use Home Assistant's own helpers first
 
-The WS API is the supported, schema-stable path and is the default. Statistics (S1/S2) are always
-fetched through the API: one call per statistic id, `period: month` for the overview and `day` or
-`hour` only where an insight needs it.
+Statistics always go through the recorder's statistics functions, run on the **recorder's executor**
+(`get_instance(hass).async_add_executor_job`), never on the event loop. Registries, energy
+preferences and users come straight from their in-memory managers.
 
-### 5.2 Optional read-only SQL fast path
+### 5.2 Read-only recorder session for counting
 
-Counting state changes per entity across a year through `history_during_period` is slow and
-memory-heavy on large instances. With `data_access: api+sql` the app reads the recorder DB directly:
+Counting a year of state changes per entity through history helpers loads every row into memory.
+Instead, providers run **aggregate** SQL (`COUNT`, `GROUP BY metadata_id, day`) through the
+recorder's own read-only session (`session_scope(..., read_only=True)`). This works on SQLite,
+MariaDB and PostgreSQL with no extra credentials, because the recorder already has the connection.
 
-- SQLite: `homeassistant_config:ro` map, opened with `?mode=ro&immutable=0`, `PRAGMA query_only`.
-  Never holds a write lock; queries run in short time-boxed chunks (per month) so the recorder never
-  waits on us.
-- MariaDB/Postgres: `database_url` with a read-only user (documented grant).
-- **Schema gate:** read `schema_changes` / `recorder_runs` for the schema version. Unknown version:
-  fall back to the API and say so on the status page. Supported versions live in one table in code.
-- Only aggregate queries (`COUNT`, `GROUP BY metadata_id, date`), never `SELECT *` into memory.
+- **Schema gate:** read the recorder schema version at start-up. Unknown version → disable the SQL
+  path, fall back to history helpers over shorter windows, and say so in the status view.
+- Queries run in **per-day or per-week chunks** with a pause between them, so the recorder's own
+  writes never queue behind us.
+- Only aggregates come back into Python, never whole rows.
+- Recorder internals are not a stable API. CI runs the test suite against the minimum supported HA
+  version and the current beta (§11).
 
 ### 5.3 Attribution
 
 My Wrapped depends on knowing who did what:
 
-- `states.context_user_id_bin` / event `context.user_id` → the user who caused a change from the UI,
-  the app, or a voice command tied to that user.
-- `context.parent_id` chains → changes caused by an automation (credited to the automation, not
+- `context_user_id` → the user who caused a change from the UI, the app, or a voice command tied to
+  that user.
+- `context_parent_id` chains → changes caused by an automation (credited to the automation, not
   the user).
 - No user and no parent → physical/device-originated (wall switch, sensor). Shown in Home Wrapped as
   "the house did it itself".
 
-### 5.4 Snapshots (making next year complete)
+### 5.4 Nightly roll-ups (making next year complete)
 
-With default retention the detailed data covers only ~10 days. The snapshotter runs nightly and
-appends one roll-up line per day: per-entity change counts, on-durations for binary-like domains,
-per-user attributed action counts, automation run counts, HA starts. These are tiny (KB/day) and let
-the next recap cover a full year of detail without raising `purge_keep_days`. First run backfills
-whatever the recorder still has.
+With default retention the detailed data covers only ~10 days. Shortly after midnight the
+integration rolls up the previous day: per-entity change counts, on-durations for binary-like
+domains, per-user attributed action counts, automation run counts, HA starts. These are tiny
+(KB/day) and let the next recap cover a full year without raising `purge_keep_days`. The first run
+backfills whatever the recorder still holds. If HA was down at midnight, the next start catches up
+on missed days.
 
 ## 6. Insight engine
 
@@ -192,17 +220,17 @@ class Insight:
 
 A **Fact** is structured and typed: `{insight_id, value, unit, subject (entity/area/user), period,
 comparison (prior period / household median), sources[], coverage}`. Facts are the only thing the
-renderer, the ranker and the LLM ever see.
+renderer, the ranker and the AI ever see.
 
 ### 6.2 Ranking and story assembly
 
-1. Compute every eligible insight (parallel, cached).
+1. Compute every eligible insight (bounded concurrency, cached).
 2. Score: rarity (how unusual vs. this home's own baseline), magnitude, change vs. prior period,
    coverage confidence (facts based on 9 days of data score lower than 365-day ones), and diversity
    (penalise a second card from the same category or entity).
 3. Fixed story shape: intro → 8 to 14 ranked cards → archetype → summary grid → outro. Some
    cards are "pinned" if available (totals, archetype).
-4. Same data in, same story out. Ranking is seeded by period+scope so it's reproducible.
+4. Same data in, same story out. Ranking is seeded by period and scope so it's reproducible.
 
 ### 6.3 Archetypes
 
@@ -227,7 +255,7 @@ attributed actions after 22:00), *Automator* (share of changes caused by automat
 | comfort | Hottest/coldest indoor day and room; outdoor extremes; humidity range; CO₂ peaks | S1 |
 | devices | Devices and integrations added this year; areas created; total entity count change | S5 |
 | devices | Batteries replaced (battery % jumps up ≥ 40) | S1/S3 |
-| system | Uptime, restarts, Core versions upgraded through, backups taken | S4/S8/S9 |
+| system | Uptime, restarts, Core versions upgraded through, backups taken (where available) | S4/S8/S9 |
 | presence | Days someone was home; empty-house hours | S3 |
 | fun | Robot vacuum area / runs; doorbell rings; coffee machine cycles (by domain/device_class heuristics) | S1/S3 |
 
@@ -241,104 +269,198 @@ attributed actions after 22:00), *Automator* (share of changes caused by automat
 | health | Steps / activity totals if the phone reports them | S10 / S1 |
 | assist | Voice / Assist commands sent, top intent | S4 |
 | chores | To-do items completed, calendar events attended | S11 |
-| social | Your share of the household's manual actions (only if more than one user and the user opts in) | S4 |
+| social | Your share of the household's manual actions (only if every user involved opts in) | S4 |
 
-The catalogue lives in `docs/INSIGHTS.md` once M2 starts; every new insight must declare its sources
+The catalogue moves to `docs/INSIGHTS.md` once M2 starts; every new insight must declare its sources
 and a test fixture.
 
-## 7. Optional LLM narration
+## 7. AI narration with AI Task
 
-- **Off by default.** The deterministic copy is the product; the LLM is a polish layer.
-- **Input:** only the ranked fact sheet JSON after redaction. Never raw states, entity IDs,
-  attributes, or tokens. Entity names pass through only when `llm_include_names: true`; otherwise
-  they become `<light 1>` placeholders and are substituted back after the response.
-- **Preview:** the status page shows exactly what will be sent before the first call.
-- **Providers**
-  1. `ha_ai_task` (preferred): call `ai_task.generate_data` on an AI Task entity the user already
-     configured in HA (OpenAI, Anthropic, Google, Ollama...). No extra credentials in the app.
-  2. `ollama`: local endpoint.
-  3. `openai_compatible`: any OpenAI-style endpoint + key.
-- **Tasks the LLM may do:** rewrite each card's headline/subline in a chosen tone (warm / dry /
-  playful), write the intro and outro, suggest an order among the top-scored cards.
-- **Guardrails:** structured JSON output; every number in the output must match a number in the input
-  facts (validator rejects otherwise and falls back to template copy per card); length limits per
-  field; the deterministic version is always stored alongside so the user can toggle between them.
+- **Off until the user picks an AI Task entity** in the options. The deterministic copy is the
+  product; AI is a polish layer.
+- **One path only:** the `ai_task.generate_data` action, with `task_name`, `instructions`, the
+  chosen `entity_id` (or the user's default AI Task entity), and a `structure` describing the fields
+  we want back. Whichever provider the user configured (cloud or local, e.g. Ollama) does the work.
+  The integration stores no API keys and has no provider code.
+- **Input:** only the ranked fact sheet after redaction, embedded in `instructions`. Never raw states,
+  entity IDs, attributes or tokens. Names pass through only with `ai_include_names`; otherwise they
+  become `<light 1>` placeholders and are substituted back after the response.
+- **Preview:** the status view shows exactly what will be sent before the first call.
+- **What the AI may do:** rewrite each card's headline and subline in the chosen tone, write the
+  intro and outro, and suggest an order among the top-scored cards.
+- **Requested structure** (per card): `card_id` (must match an input id), `headline`, `subline`;
+  plus `intro`, `outro`, `order` (list of card ids).
+- **Guardrails:**
+  - Every number in the output must appear in the input facts. Otherwise that card falls back to
+    template copy.
+  - Unknown `card_id`s are dropped; length limits per field.
+  - A timeout, an error, or a missing AI Task entity never fails the recap; it just stays
+    deterministic.
+  - Both versions are stored, so the user can switch between "AI" and "plain" in the panel.
 
 ## 8. UI
 
-- **Story player:** full-screen vertical cards, tap/swipe to advance, keyboard arrows, pause on hold,
+### 8.1 Panel (sidebar)
+
+- **Story player:** full-screen vertical cards, tap/swipe to advance, keyboard arrows, hold to pause,
   progress bar. Respects `prefers-reduced-motion` (no auto-advance, no animation).
+- **Picker:** Home Wrapped / My Wrapped, period (year, month, custom). Recaps are cached per period.
+- **Status view (admins):** generation progress (live via WebSocket subscription), coverage per
+  source, skipped insights with reasons, regenerate button, AI preview, data-access diagnostics.
+- Works inside the iOS and Android companion apps.
+
+### 8.2 Card (dashboards)
+
+- `type: custom:ha-wrapped-card` with `scope: home | me`, `period`, `mode: teaser | story`.
+- Teaser: the year, the top fact, and an "Open your Wrapped" button to the panel.
+- Story: a compact inline player of the same cards.
+- Visual card editor; respects the same permissions (a user can't put someone else's recap on a
+  dashboard).
+
+### 8.3 Look
+
 - **Card visual types:** big number, ranked list (top 5), small chart (monthly bars / heat strip /
-  24-hour clock), comparison (this year vs last), map-free zone list, archetype badge, summary grid.
-- **Theme:** follows the HA theme (light/dark) via CSS variables; a bolder "story" palette inside cards
-  that still meets WCAG AA contrast.
+  24-hour clock), comparison (this year vs last), zone list, archetype badge, summary grid.
+- **Theme:** the frame follows the HA theme (light/dark) via CSS variables; cards use the brand
+  palette in [`brand/BRAND.md`](../brand/BRAND.md) at WCAG AA contrast.
 - **Share:** per-card PNG and a summary-grid PNG; names redacted by default ("a light in the
   kitchen"), toggle to show names. Nothing is uploaded anywhere.
-- **Status page (admins):** generation progress, coverage per source, skipped insights with reasons,
-  regenerate button, LLM preview, data-access diagnostics.
-- **Period picker:** year (default), month, custom range. Recaps are cached per period.
 
-## 9. Generation lifecycle
+## 9. Generation lifecycle and performance
 
-1. Triggered by schedule (`auto_generate`), the status page, or the first open of a missing recap.
-2. Job runs in the background; progress streamed to the UI over SSE.
-3. Provider probes → insight computation (bounded concurrency, per-month chunks) → ranking →
-   optional LLM pass → recap JSON written atomically.
-4. Optional notification per user when their recap is ready (tap URL = the ingress panel).
+1. Triggered by the schedule (`auto_generate`), the panel, the button entity, the
+   `ha_wrapped.generate` action, or the first open of a missing recap.
+2. **One job at a time**, cancellable, with progress pushed to subscribers and mirrored on
+   `sensor.ha_wrapped_status`.
+3. Provider probes → insight computation (bounded concurrency, chunked) → ranking → optional AI pass
+   → recap written atomically → `event.ha_wrapped` fires `recap_ready`.
+4. Optional per-user notification; the tap URL opens the panel.
 5. A recap is immutable once written; "regenerate" writes a new version and keeps the previous one.
+6. Jobs survive nothing: if HA restarts mid-job, the job restarts from cached chunks on next start.
 
-Budget targets (M0 measures, M5 enforces): Home Wrapped for a year on a 1,000-entity / 5 GB DB in
-under 10 minutes with `api+sql`, under 30 minutes API-only; app RAM below 300 MB peak; recorder
-never blocked more than 1 s by our queries.
+**Budgets** (M0 measures, M5 enforces), because this runs inside Core:
+
+| Budget | Target |
+|---|---|
+| Event-loop blocking | No single call over 50 ms on the loop |
+| Recorder impact | Our queries never delay a recorder commit by more than 1 s |
+| Memory | Peak increase under 150 MB during generation, back to baseline after |
+| Speed | Home Wrapped for a year on a 1,000-entity / 5 GB DB in under 15 minutes |
+| Idle cost | Nothing running between the nightly roll-up and generations |
 
 ## 10. Privacy and security
 
-- Read-only access to HA except the optional notify call.
-- Per-user recaps are only readable by their owner (plus admins if explicitly enabled).
-- No telemetry. No outbound network except the configured LLM endpoint.
-- `api_key` / `database_url` never logged and never written to recaps or exports.
+- Reads Home Assistant data; writes only its own storage, its own entities and optional notifications.
+- Per-user recaps are only returned to their owner (plus admins if explicitly enabled), enforced in
+  every WebSocket command.
+- No telemetry. No network calls of its own. The only data that can leave the house is the redacted
+  fact sheet, and only through the AI Task entity the user chose.
 - Excluded entities/areas/users are filtered at the provider layer, before any computation.
-- Location: zone names only; never coordinates in facts, cards, exports or LLM input.
+- Location: zone names only; never coordinates in facts, cards, exports or AI input.
 
-## 11. Testing
+## 11. Code quality and testing
 
-- **Fixture databases:** generated SQLite recorder DBs (small, medium, "5 GB-shaped" synthetic) built by a
-  script from a seed so tests are reproducible; one per supported schema version.
+### 11.1 Quality scale: Platinum
+
+HA Wrapped is held to Home Assistant's
+[integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+at **Platinum**, the same bar as the best core integrations, from the first line of code.
+
+- `custom_components/ha_wrapped/quality_scale.yaml` lists **every** Bronze, Silver, Gold and Platinum
+  rule as `done` or `exempt` (with a written reason). No rule is ever `todo` on `master`.
+- CI fails on any regression: hassfest, HACS validation, `mypy --strict`, ruff with Home Assistant's
+  rule set, and **test coverage ≥ 95 %** for the whole integration (100 % for the config and options
+  flows).
+- Each PR that adds a feature says which rules it touches.
+
+How the rules land for this integration:
+
+| Tier | Rule | Plan |
+|---|---|---|
+| Bronze | `config-flow`, `config-flow-test-coverage`, `unique-config-entry`, `test-before-configure`, `test-before-setup` | Single-entry UI flow; setup checks the recorder is loaded and the schema is supported, else raises `ConfigEntryNotReady` |
+| Bronze | `runtime-data`, `entity-unique-id`, `has-entity-name`, `entity-event-setup`, `action-setup`, `common-modules`, `dependency-transparency` | `entry.runtime_data` holds the engine; actions registered in `async_setup`; no third-party Python dependencies |
+| Bronze | `appropriate-polling` | No polling: entities update from job events |
+| Bronze | `brands` | Icon and logo from `brand/`; local `brand/` folder in the integration and a `home-assistant/brands` PR at release |
+| Bronze | `docs-*` (high-level description, installation, removal, actions) | `docs/` pages, linked from `manifest.json` `documentation` |
+| Silver | `config-entry-unloading`, `action-exceptions`, `entity-unavailable`, `log-when-unavailable`, `parallel-updates`, `integration-owner`, `test-coverage` | Clean unload cancels jobs and listeners; actions raise `ServiceValidationError` / `HomeAssistantError`; `PARALLEL_UPDATES = 0` |
+| Silver | `docs-configuration-parameters`, `docs-installation-parameters` | Options documented field by field |
+| Silver | `reauthentication-flow` | **Exempt:** no credentials |
+| Gold | `diagnostics` | Config-entry diagnostics: options, capability probe, coverage, last job timings. Names, user ids and entity ids redacted |
+| Gold | `devices`, `entity-category`, `entity-device-class`, `entity-disabled-by-default`, `entity-translations`, `icon-translations`, `exception-translations` | One service device "HA Wrapped"; status sensor is diagnostic; all strings and icons translated |
+| Gold | `repair-issues` | Repairs for: unsupported recorder schema, chosen AI Task entity removed, roll-ups behind by more than 7 days |
+| Gold | `reconfiguration-flow` | Reconfigure step for the few setup-time choices; everything else is options |
+| Gold | `discovery`, `discovery-update-info`, `stale-devices`, `dynamic-devices` | **Exempt:** no discoverable or dynamic hardware |
+| Gold | `docs-data-update`, `docs-examples`, `docs-known-limitations`, `docs-supported-functions`, `docs-troubleshooting`, `docs-use-cases`, `docs-supported-devices` | `docs/` pages; supported-devices exempt (no devices) |
+| Platinum | `strict-typing` | Fully typed, `mypy --strict` clean, `py.typed` |
+| Platinum | `async-dependency`, `inject-websession` | **Exempt:** no external library and no HTTP client of our own |
+
+Two honest caveats, written into `quality_scale.yaml` comments:
+
+- Reading the recorder through its read-only session (§5.2) is something core integrations avoid. It
+  is kept behind the schema gate, covered by the version matrix, and can be switched off.
+- The quality scale is formally awarded only to core integrations. For a custom integration it is a
+  self-held standard, so CI is what keeps us honest.
+
+The frontend bundle is held to the same spirit: TypeScript `strict`, ESLint with no warnings, and
+component tests for the player and card.
+
+### 11.2 Testing
+
+- **`pytest-homeassistant-custom-component`** for config flow, options, services, WebSocket
+  permissions (a non-admin can't fetch Home Wrapped or another user's recap), entities and events.
+- **Fixture recorders:** a script builds SQLite recorder databases (small, medium, "5 GB-shaped"
+  synthetic) from a seed; one per supported schema version.
 - **Insight unit tests:** each insight against fixtures with expected facts.
 - **Golden stories:** snapshot the ranked story for each fixture; diffs reviewed in PRs.
-- **LLM validator tests:** canned responses with invented numbers must be rejected.
-- **Integration:** run the app against a dev HA container in CI (`hass` dev image) with demo
-  integrations, check ingress headers handling and WS calls.
-- **Manual:** dogfood on Josh's instance (multi-year statistics, multi-GB DB) before every release.
+- **AI tests:** a fake AI Task entity returns canned responses; invented numbers and unknown card ids
+  must be rejected.
+- **Version matrix:** CI runs against the minimum supported HA version and the latest release/beta.
+- **Frontend:** lint, type-check, and component tests for the player and card; manual check in the
+  companion apps.
+- **HACS:** `hacs/action` and `hassfest` validation in CI.
+- **Dogfood:** run on Josh's instance (multi-year statistics, multi-GB DB) before every release,
+  watching the §9 budgets.
 
 ## 12. Repository layout (planned)
 
 ```
 ha-wrapped/
-├─ ha_wrapped/                # the app (Supervisor add-on folder)
-│  ├─ config.yaml  Dockerfile  build.yaml  CHANGELOG.md  DOCS.md  icon.png  logo.png
-│  ├─ translations/en.yaml
-│  └─ rootfs/…
-├─ backend/                   # Python package: providers, insights, ranker, llm, web
-├─ frontend/                  # Lit + Vite SPA
-├─ tools/fixtures/            # fixture DB generator
+├─ custom_components/ha_wrapped/
+│  ├─ manifest.json  __init__.py  config_flow.py  const.py
+│  ├─ websocket_api.py  services.yaml  strings.json  translations/en.json
+│  ├─ sensor.py  button.py  event.py  diagnostics.py  repairs.py
+│  ├─ quality_scale.yaml  icons.json  py.typed
+│  ├─ engine/  providers/  insights/  ai.py  storage.py  rollup.py
+│  └─ frontend/ha-wrapped.js        # built bundle, committed for HACS
+├─ frontend/                        # Lit + Vite source for the panel and card
+├─ tests/                           # pytest-homeassistant-custom-component
+├─ tools/fixtures/                  # fixture recorder generator
+├─ brand/                           # logo, banner, icons
 ├─ docs/  SPEC.md  MILESTONES.md  INSIGHTS.md
-├─ repository.yaml            # lets the repo itself be added as an app repository
-└─ .github/workflows/         # lint, test, build multi-arch images
+├─ hacs.json
+└─ .github/workflows/               # hassfest, HACS validation, tests, frontend build
 ```
 
-The repo is its own app repository for now. It is **not** added to `JustBeanie/ha-addons` until
-the public release decision (M7).
+Until the public release, test installs use HACS's *custom repository* option (needs a GitHub token
+in HACS for a private repo) or a copy of `custom_components/ha_wrapped` dropped into the config folder.
 
 ## 13. Decisions
 
 Decided 2026-12-02:
 
 1. **Name:** keep **HA Wrapped**. "Wrapped" is the common name for year-in-review recaps
-   in other projects too; the app's look and copy stay our own (§1 non-goals).
-2. **One HA app** produces both the per-user recaps and the instance recap. No separate per-user app.
-3. **Licence:** MIT.
-4. **Comparing users:** off by default, opt-in by every user involved (§6.4 "social" card).
+   in other projects too; the look and copy stay our own (§1 non-goals).
+2. **Licence:** MIT.
+3. **Comparing users:** off by default, opt-in by every user involved (§6.4 "social" card).
+4. **Custom integration + panel + card, not a Supervisor app** (v0.3):
+   - Runs on every install type, not only OS/Supervised.
+   - Per-user identity comes free with the WebSocket connection.
+   - Direct, credential-free access to the recorder, statistics and registries.
+   - One HACS install delivers the integration, panel and card.
+   - Trade-off: it runs inside Core, so §9's budgets and the version matrix in §11 are mandatory.
+5. **AI only through AI Task** (`ai_task.generate_data`): the user picks the provider in Home
+   Assistant; the integration holds no keys and has no provider code.
+6. **Code quality: Platinum** on Home Assistant's integration quality scale, enforced in CI from M1
+   (§11.1).
 
-Still open: minimum HA version (decided in M0), and whether to support non-Supervisor installs later
-(a standalone container with a long-lived token would reuse everything except ingress auth).
+Still open: the exact minimum HA version (decided in M0).

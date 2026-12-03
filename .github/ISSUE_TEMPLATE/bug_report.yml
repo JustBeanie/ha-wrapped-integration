@@ -36,9 +36,23 @@ body:
         - MariaDB
         - PostgreSQL
         - Not sure
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation type
+      options:
+        - Home Assistant OS
+        - Container
+        - Core
+        - Supervised
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Settings → Devices & services → HA Wrapped → ⋮ → Download diagnostics. Attach the file; it's already redacted.
   - type: textarea
     id: logs
     attributes:
-      label: App log
-      description: From Settings → Apps → HA Wrapped → Log. Trim it to the relevant part.
+      label: Log lines
+      description: From Settings → System → Logs, filtered to ha_wrapped. Trim it to the relevant part.
       render: text
