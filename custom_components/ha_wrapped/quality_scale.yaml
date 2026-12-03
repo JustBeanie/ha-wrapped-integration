@@ -7,8 +7,6 @@
 #   matrix in CI tests it, and an unknown schema turns it off with a repair issue.
 # - The quality scale is formally awarded only to core integrations. For a custom integration it
 #   is a standard we hold ourselves to; CI is what enforces it.
-# - Entity rules are exempt until M5 adds the status sensor, button and event entity (#44); they
-#   flip to `done` in that PR.
 rules:
   # Bronze
   action-setup: done
@@ -26,15 +24,9 @@ rules:
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
-  entity-event-setup:
-    status: exempt
-    comment: No entities yet (M5, #44).
-  entity-unique-id:
-    status: exempt
-    comment: No entities yet (M5, #44).
-  has-entity-name:
-    status: exempt
-    comment: No entities yet (M5, #44).
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
   runtime-data: done
   test-before-configure: done
   test-before-setup: done
@@ -47,25 +39,19 @@ rules:
   docs-installation-parameters:
     status: exempt
     comment: Setup asks for nothing; everything is an option.
-  entity-unavailable:
-    status: exempt
-    comment: No entities yet (M5, #44).
+  entity-unavailable: done
   integration-owner: done
   log-when-unavailable:
     status: exempt
     comment: Nothing external can become unavailable; the recorder is a dependency.
-  parallel-updates:
-    status: exempt
-    comment: No entity platforms yet (M5, #44).
+  parallel-updates: done
   reauthentication-flow:
     status: exempt
     comment: No credentials.
   test-coverage: done
 
   # Gold
-  devices:
-    status: exempt
-    comment: No entities yet; M5 adds one service device for them (#44).
+  devices: done
   diagnostics: done
   discovery-update-info:
     status: exempt
@@ -76,27 +62,17 @@ rules:
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done
-  docs-supported-devices:
-    status: exempt
-    comment: No devices.
+  docs-supported-devices: done
   docs-supported-functions: done
   docs-troubleshooting: done
   docs-use-cases: done
   dynamic-devices:
     status: exempt
-    comment: No devices.
-  entity-category:
-    status: exempt
-    comment: No entities yet (M5, #44).
-  entity-device-class:
-    status: exempt
-    comment: No entities yet (M5, #44).
-  entity-disabled-by-default:
-    status: exempt
-    comment: No entities yet (M5, #44).
-  entity-translations:
-    status: exempt
-    comment: No entities yet (M5, #44).
+    comment: One fixed service device, created with its three entities; no discovered devices.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations: done
   exception-translations: done
   icon-translations: done
   reconfiguration-flow:
@@ -105,7 +81,7 @@ rules:
   repair-issues: done
   stale-devices:
     status: exempt
-    comment: No devices.
+    comment: The service device exists for the config entry lifetime and is removed with it.
 
   # Platinum
   async-dependency:

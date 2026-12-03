@@ -3,5 +3,27 @@
     "generate": {
       "service": "mdi:gift-outline"
     }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "default": "mdi:gift-outline",
+        "state": {
+          "generating": "mdi:progress-clock",
+          "ready": "mdi:gift-open-outline",
+          "error": "mdi:alert-circle-outline"
+        }
+      }
+    },
+    "button": {
+      "generate": {
+        "default": "mdi:gift-outline"
+      }
+    },
+    "event": {
+      "recap": {
+        "default": "mdi:gift-open-outline"
+      }
+    }
   }
 }

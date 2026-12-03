@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.recorder import get_instance
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
@@ -28,6 +28,7 @@ from .storage import RecapStorage
 from .websocket_api import async_register as async_register_websocket
 
 _LOGGER = logging.getLogger(__name__)
+PLATFORMS = (Platform.SENSOR, Platform.BUTTON, Platform.EVENT)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -93,6 +94,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
     entry.async_on_unload(rollups.async_stop)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await async_register_frontend(hass, bundle_url)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await observations.async_configure()
     rollups.async_configure()
     entry.async_on_unload(async_at_started(hass, entry.runtime_data.jobs.async_restore))
@@ -118,6 +120,8 @@ async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry)
 async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> bool:
     """Unload a config entry: stop the job and remove the panel."""
     runtime = entry.runtime_data
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
     await _async_stop_runtime(runtime)
     async_unregister_frontend(hass, runtime.bundle_url)
     return True

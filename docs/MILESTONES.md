@@ -145,7 +145,15 @@ durable request clearing; already committed versions are not regenerated. Setup 
 recovery metadata, invalid requests are discarded, and administrator status omits stored identities.
 Reload joins in-flight privacy/source/Stop operations before a replacement runtime loads their state.
 Issue #29 remains open for the other source/entity/month caches and SQL time budgets. Scheduling,
-share images, entities, repairs and the large-instance performance exit check remain pending.
+share images, repairs and the large-instance performance exit check remain pending.
+
+Native generation controls (#44) provide a diagnostic enum status sensor with fractional progress
+and a restored last-completion timestamp, an authenticated Home Wrapped generate button, and one
+`recap_ready` event per durably committed recap. All three have stable IDs, translations/icons and
+one service device. Shared state contains operational metadata only: the ready event carries scope
+and exact period without owner IDs or story content. Listeners follow entity lifecycle, cancellation
+returns to idle, and reload does not replay a completion or restore stale running state. Normal CI
+runs lifecycle, permissions, publication/failure and privacy regressions on both supported HA versions.
 
 Storage fault injection also exposed false success when HA Store logged and suppressed a disk
 write failure. All Wrapped stores now verify readback before publishing ready, acknowledging

@@ -40,7 +40,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         caller = None
         if call.context.user_id is not None:
             caller = await hass.auth.async_get_user(call.context.user_id)
-            if caller is None:
+            if caller is None or not caller.is_active:
                 raise Unauthorized(context=call.context)
         try:
             key = await async_resolve_key(
