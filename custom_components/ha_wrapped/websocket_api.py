@@ -9,6 +9,7 @@ from typing import Any
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from ._compat import vol
 from .const import SCOPES
@@ -21,11 +22,13 @@ from .permissions import (
     check_view,
     eligible_user,
 )
+from .privacy import SIGNAL_PRIVACY_CHANGED
 
 ERR_NOT_LOADED = "not_loaded"
 ERR_ALREADY_RUNNING = "already_running"
 
 MESSAGES = {
+    "privacy_changed": "The privacy settings changed. Refresh and try again.",
     "invalid_period": "Choose a valid month or up to one year of dates through today.",
     "home_admin_only": "Home Wrapped is only available to administrators.",
     "other_user": "You can only see your own Wrapped.",
@@ -53,6 +56,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_generate)
     websocket_api.async_register_command(hass, ws_status)
     websocket_api.async_register_command(hass, ws_subscribe)
+    websocket_api.async_register_command(hass, ws_privacy_set)
 
 
 def _entry_or_error(
@@ -92,6 +96,10 @@ def ws_info(
             "can_generate_home": user.is_admin,
             "has_user_wrapped": eligible_user(user) and user.id not in settings.excluded_users,
             "is_admin": user.is_admin,
+            "user_opted_out": user.id in entry.runtime_data.jobs.privacy.opted_out,
+            "privacy_revision": entry.runtime_data.jobs.privacy.revision,
+            "can_set_privacy": eligible_user(user),
+            "user_excluded_by_admin": user.id in entry.options.get("excluded_users", []),
         },
     )
 
@@ -123,8 +131,43 @@ async def ws_recap_get(
     except PermissionDeniedError as err:
         connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
         return
-    recap = await entry.runtime_data.jobs.async_get_recap(key)
+    try:
+        recap = await entry.runtime_data.jobs.async_get_recap(key)
+        check_view(user, entry.runtime_data.settings, key)
+    except PermissionDeniedError as err:
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
+        return
     connection.send_result(msg["id"], {"recap": recap.as_dict() if recap else None})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_wrapped/privacy/set",
+        vol.Required("opted_out"): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_privacy_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Only the authenticated user can change their own consent, including administrators."""
+    if (entry := _entry_or_error(hass, connection, msg["id"])) is None:
+        return
+    if not eligible_user(connection.user):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES["unknown_user"])
+        return
+    try:
+        await entry.runtime_data.jobs.async_set_opt_out(connection.user.id, msg["opted_out"])
+    except OSError:
+        connection.send_error(
+            msg["id"],
+            "storage_error",
+            "The preference could not be fully saved. Refresh and try again.",
+        )
+        return
+    connection.send_result(
+        msg["id"], {"opted_out": connection.user.id in entry.runtime_data.jobs.privacy.opted_out}
+    )
 
 
 @websocket_api.websocket_command({vol.Required("type"): "ha_wrapped/generate", **KEY_SCHEMA})
@@ -201,5 +244,18 @@ def ws_subscribe(
         if _job_visible(entry, connection, job):
             connection.send_message(websocket_api.event_message(msg["id"], {"job": job.as_dict()}))
 
-    connection.subscriptions[msg["id"]] = entry.runtime_data.jobs.async_subscribe(_forward)
+    stop_jobs = entry.runtime_data.jobs.async_subscribe(_forward)
+
+    @callback
+    def _privacy_changed() -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], {"privacy_changed": True}))
+
+    stop_privacy = async_dispatcher_connect(hass, SIGNAL_PRIVACY_CHANGED, _privacy_changed)
+
+    @callback
+    def _unsubscribe() -> None:
+        stop_jobs()
+        stop_privacy()
+
+    connection.subscriptions[msg["id"]] = _unsubscribe
     connection.send_result(msg["id"])

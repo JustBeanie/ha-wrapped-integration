@@ -7,10 +7,21 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_EXCLUDED_USERS
+from .const import (
+    CONF_EXCLUDED_AREAS,
+    CONF_EXCLUDED_ENTITIES,
+    CONF_EXCLUDED_PATTERNS,
+    CONF_EXCLUDED_USERS,
+)
 from .models import WrappedConfigEntry
 
-TO_REDACT = {CONF_EXCLUDED_USERS, "user_id"}
+TO_REDACT = {
+    CONF_EXCLUDED_USERS,
+    CONF_EXCLUDED_ENTITIES,
+    CONF_EXCLUDED_AREAS,
+    CONF_EXCLUDED_PATTERNS,
+    "user_id",
+}
 
 
 async def async_get_config_entry_diagnostics(

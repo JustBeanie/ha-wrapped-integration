@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -22,6 +23,7 @@ class RecapStorage:
         self._stores: dict[int, Store[list[dict[str, Any]]]] = {}
         self._years: dict[int, list[dict[str, Any]]] = {}
         self._index: Store[list[int]] = Store(hass, 1, f"{DOMAIN}/{entry_id}/index")
+        self._lock = asyncio.Lock()
 
     async def _load_year(self, year: int) -> list[dict[str, Any]]:
         if year not in self._years:
@@ -34,6 +36,10 @@ class RecapStorage:
 
     async def get(self, key: RecapKey) -> Recap | None:
         """Return the latest saved version for this exact scope and owner."""
+        async with self._lock:
+            return await self._get(key)
+
+    async def _get(self, key: RecapKey) -> Recap | None:
         items = await self._load_year(key.year)
         matching = [
             item
@@ -55,20 +61,43 @@ class RecapStorage:
             item.get("skipped", {}),
             tuple(item.get("capabilities", [])),
             item.get("unavailable", {}),
+            item.get("_privacy_token", ""),
         )
 
     async def save(self, recap: Recap) -> None:
         """Commit storage before publishing readiness; a failed write preserves prior data."""
+        async with self._lock:
+            await self._save(recap)
+
+    async def _save(self, recap: Recap) -> None:
         items = await self._load_year(recap.key.year)
         years = await self._index.async_load() or []
         if recap.key.year not in years:
             await self._index.async_save(sorted([*years, recap.key.year]))
-        updated = [*items, recap.as_dict()]
+        updated = [*items, {**recap.as_dict(), "_privacy_token": recap.privacy_token}]
         await self._stores[recap.key.year].async_save(updated)
         self._years[recap.key.year] = updated
 
+    async def purge_user(self, user_id: str) -> None:
+        """Remove every saved period and version belonging to an opted-out user."""
+        async with self._lock:
+            for year in await self._index.async_load() or []:
+                items = await self._load_year(year)
+                updated = [
+                    item
+                    for item in items
+                    if not (item.get("scope") == "user" and item.get("user_id") == user_id)
+                ]
+                if updated != items:
+                    await self._stores[year].async_save(updated)
+                    self._years[year] = updated
+
     async def remove(self) -> None:
         """Remove only this integration entry's recap files when it is deleted."""
+        async with self._lock:
+            await self._remove()
+
+    async def _remove(self) -> None:
         for year in await self._index.async_load() or []:
             await self._load_year(year)
             await self._stores[year].async_remove()

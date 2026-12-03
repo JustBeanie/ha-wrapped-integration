@@ -14,6 +14,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.engine.types import Capability, PeriodContext, Statistic
+from custom_components.ha_wrapped.permissions import PermissionDeniedError
+
+from .access import SourcePolicy
 
 BATCH_SIZE = 32
 CHUNK_DAYS = 7
@@ -48,21 +51,37 @@ class StatisticsProvider:
 
     id = "S1"
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, policy: SourcePolicy | None = None) -> None:
         """Bind to the home's recorder and registries."""
         self.hass = hass
+        self.policy = policy or SourcePolicy()
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Probe metadata, then reduce batches off the event loop."""
+        if (ctx.scope, ctx.user_id) != (self.policy.scope, self.policy.user_id):
+            raise PermissionDeniedError("other_user")
         recorder = get_instance(self.hass)
         metadata = await recorder.async_add_executor_job(
             recorder_statistics.list_statistic_ids, self.hass
         )
         registry = er.async_get(self.hass)
         selected: dict[str, Statistic] = {}
+        configured_energy = {
+            statistic_id for ids in ctx.inputs.energy.values() for statistic_id in ids
+        }
         for meta in sorted(metadata, key=lambda item: item["statistic_id"]):
             sid = str(meta["statistic_id"])
+            if not self.policy.allows(sid):
+                continue
+            if self.policy.scope == "user" and self.policy.owners.get(sid) != self.policy.user_id:
+                continue
             entity = registry.async_get(sid)
+            if self.policy.has_user_exclusions and entity is None and sid not in configured_energy:
+                ctx.inputs.unavailable["S1.privacy"] = (
+                    "Historical statistics without current ownership metadata are omitted "
+                    "while user exclusions apply, except configured household energy meters."
+                )
+                continue
             unit = str(meta.get("statistics_unit_of_measurement") or "")
             kind = statistic_kind(
                 unit,

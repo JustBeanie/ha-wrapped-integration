@@ -2,26 +2,34 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
+import hashlib
+import json
 import logging
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ADMINS_VIEW_USERS,
+    CONF_EXCLUDED_AREAS,
+    CONF_EXCLUDED_ENTITIES,
+    CONF_EXCLUDED_PATTERNS,
     CONF_EXCLUDED_USERS,
     CONF_HOME_VISIBILITY,
     DEFAULT_OPTIONS,
     VISIBILITY_EVERYONE,
 )
 from .engine.types import Period
+from .privacy import SIGNAL_PRIVACY_CHANGED, PrivacyPreferences
 
 MONTHS_IN_YEAR = 12
 
@@ -37,6 +45,8 @@ class Settings:
     home_visible_to_everyone: bool
     admins_can_view_user_wrapped: bool
     excluded_users: frozenset[str]
+    excluded_entities: tuple[str, ...] = ()
+    excluded_areas: frozenset[str] = frozenset()
 
     @classmethod
     def from_options(cls, options: Mapping[str, Any]) -> Settings:
@@ -46,7 +56,25 @@ class Settings:
             home_visible_to_everyone=merged[CONF_HOME_VISIBILITY] == VISIBILITY_EVERYONE,
             admins_can_view_user_wrapped=bool(merged[CONF_ADMINS_VIEW_USERS]),
             excluded_users=frozenset(merged[CONF_EXCLUDED_USERS]),
+            excluded_entities=tuple(
+                sorted(set(merged[CONF_EXCLUDED_ENTITIES]) | set(merged[CONF_EXCLUDED_PATTERNS]))
+            ),
+            excluded_areas=frozenset(merged[CONF_EXCLUDED_AREAS]),
         )
+
+    def privacy_token(self, revision: int) -> str:
+        """Invalidate cached data when exclusions or personal consent change."""
+        if not (revision or self.excluded_users or self.excluded_entities or self.excluded_areas):
+            return ""
+        raw = json.dumps(
+            [
+                revision,
+                sorted(self.excluded_users),
+                sorted(self.excluded_entities),
+                sorted(self.excluded_areas),
+            ]
+        )
+        return hashlib.sha256(raw.encode()).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +160,7 @@ class Recap:
     skipped: dict[str, str] = field(default_factory=dict)
     capabilities: tuple[str, ...] = ()
     unavailable: dict[str, str] = field(default_factory=dict)
+    privacy_token: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict."""
@@ -171,12 +200,77 @@ class JobManager:
         self.recaps: dict[RecapKey, Recap] = {}
         self._running: Job | None = None
         self._storage = RecapStorage(hass, entry.entry_id)
+        self.privacy = PrivacyPreferences(hass, entry.entry_id)
+        self._publication_lock = asyncio.Lock()
+
+    @property
+    def settings(self) -> Settings:
+        """Combine administrator exclusions with persistent personal opt-outs."""
+        settings = Settings.from_options(self._entry.options)
+        return replace(settings, excluded_users=settings.excluded_users | self.privacy.opted_out)
+
+    @property
+    def privacy_token(self) -> str:
+        """Return the privacy snapshot required by every published recap."""
+        return self.settings.privacy_token(self.privacy.revision)
+
+    async def _async_privacy_token(self, key: RecapKey) -> str:
+        from .permissions import PermissionDeniedError  # noqa: PLC0415
+        from .providers.access import async_source_policy  # noqa: PLC0415
+
+        settings, base = self.settings, self.privacy_token
+        policy = await async_source_policy(
+            self._hass,
+            key.scope,
+            key.user_id,
+            excluded_users=settings.excluded_users,
+            excluded_entities=settings.excluded_entities,
+            excluded_areas=settings.excluded_areas,
+        )
+        if base != self.privacy_token:
+            raise PermissionDeniedError("privacy_changed")
+        topology = [
+            sorted(policy.owners.items()),
+            sorted(policy.blocked),
+            sorted(policy.blocked_devices),
+            sorted(policy.blocked_entries),
+            sorted(policy.unreadable),
+            sorted(policy.excluded_users),
+        ]
+        if key.scope == "user":
+            topology.append(sorted(policy.known_entities or ()))
+        return (
+            hashlib.sha256(json.dumps([base, topology]).encode()).hexdigest()
+            if base or any(topology)
+            else ""
+        )
+
+    def _check_target(self, key: RecapKey) -> None:
+        from .permissions import PermissionDeniedError  # noqa: PLC0415
+
+        if key.scope == "user" and key.user_id in self.settings.excluded_users:
+            raise PermissionDeniedError("user_excluded")
+
+    async def async_set_opt_out(self, user_id: str, opted_out: bool) -> None:
+        """Revoke reads first, then serialize deletion against a job's publication."""
+        await self.privacy.async_set(user_id, opted_out)
+        self.recaps.clear()
+        async_dispatcher_send(self._hass, SIGNAL_PRIVACY_CHANGED)
+        if opted_out:
+            async with self._publication_lock:
+                await self._storage.purge_user(user_id)
 
     async def async_get_recap(self, key: RecapKey) -> Recap | None:
         """Load only the requested year, preserving scope and owner separation."""
+        await self.privacy.async_load()
+        self._check_target(key)
         if key not in self.recaps and (recap := await self._storage.get(key)) is not None:
             self.recaps[key] = recap
-        return self.recaps.get(key)
+        self._check_target(key)
+        recap = self.recaps.get(key)
+        return (
+            recap if recap and recap.privacy_token == await self._async_privacy_token(key) else None
+        )
 
     @property
     def running(self) -> Job | None:
@@ -202,6 +296,7 @@ class JobManager:
     @callback
     def async_start(self, key: RecapKey) -> Job:
         """Start a job for `key`. Raises AlreadyRunningError if one is running."""
+        self._check_target(key)
         if self._running is not None:
             raise AlreadyRunningError
         job = Job(key=key)
@@ -214,9 +309,20 @@ class JobManager:
         return job
 
     async def _async_run(self, job: Job) -> None:
+        from .permissions import PermissionDeniedError  # noqa: PLC0415
+
         try:
+            await self.privacy.async_load()
+            self._check_target(job.key)
+            token = await self._async_privacy_token(job.key)
             recap = await self._async_build(job)
-            await self._storage.save(recap)
+            async with self._publication_lock:
+                await self._async_check_privacy(job.key, token)
+                recap = replace(recap, privacy_token=token)
+                await self._storage.save(recap)
+                await self._async_check_privacy(job.key, token)
+        except PermissionDeniedError:
+            job.state = JobState.CANCELLED
         except Exception:
             _LOGGER.exception("Generating the %s recap for %s failed", job.key.scope, job.key.year)
             job.state = JobState.ERROR
@@ -229,10 +335,16 @@ class JobManager:
             self._running = None
             self._async_notify(job)
 
+    async def _async_check_privacy(self, key: RecapKey, token: str) -> None:
+        from .permissions import PermissionDeniedError  # noqa: PLC0415
+
+        if token != await self._async_privacy_token(key):
+            raise PermissionDeniedError("privacy_changed")
+
     async def _async_build(self, job: Job) -> Recap:
         from .engine.runner import generate  # noqa: PLC0415
 
-        previous = await self.async_get_recap(job.key)
+        previous = await self._storage.get(job.key)
 
         @callback
         def progress(value: float) -> None:
@@ -245,7 +357,9 @@ class JobManager:
             job.key.year,
             progress,
             period=job.key.period(self._hass.config.time_zone),
-            excluded_users=Settings.from_options(self._entry.options).excluded_users,
+            excluded_users=self.settings.excluded_users,
+            excluded_entities=self.settings.excluded_entities,
+            excluded_areas=self.settings.excluded_areas,
         )
         return Recap(
             key=job.key,
@@ -281,4 +395,4 @@ class WrappedData:
     @property
     def settings(self) -> Settings:
         """Return the current settings, read from the entry's options."""
-        return Settings.from_options(self.entry.options)
+        return self.jobs.settings

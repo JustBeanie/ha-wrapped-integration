@@ -8,16 +8,25 @@ from homeassistant.components.recorder import get_instance
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    AreaSelector,
+    AreaSelectorConfig,
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
 )
 
 from ._compat import vol
 from .const import (
     CONF_ADMINS_VIEW_USERS,
+    CONF_EXCLUDED_AREAS,
+    CONF_EXCLUDED_ENTITIES,
+    CONF_EXCLUDED_PATTERNS,
     CONF_EXCLUDED_USERS,
     CONF_HOME_VISIBILITY,
     DEFAULT_OPTIONS,
@@ -85,6 +94,15 @@ class WrappedOptionsFlow(OptionsFlow):
                         options=user_options, multiple=True, mode=SelectSelectorMode.DROPDOWN
                     )
                 ),
+                vol.Optional(
+                    CONF_EXCLUDED_ENTITIES, default=current[CONF_EXCLUDED_ENTITIES]
+                ): EntitySelector(EntitySelectorConfig(multiple=True)),
+                vol.Optional(
+                    CONF_EXCLUDED_AREAS, default=current[CONF_EXCLUDED_AREAS]
+                ): AreaSelector(AreaSelectorConfig(multiple=True)),
+                vol.Optional(
+                    CONF_EXCLUDED_PATTERNS, default=current[CONF_EXCLUDED_PATTERNS]
+                ): TextSelector(TextSelectorConfig(multiple=True)),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

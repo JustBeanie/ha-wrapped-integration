@@ -45,13 +45,24 @@ export const generate = async (
 export const subscribeJobs = (
   hass: HomeAssistant,
   onJob: (job: Job) => void,
+  onPrivacy: () => void = () => undefined,
 ): Promise<() => Promise<void>> =>
-  hass.connection.subscribeMessage<{ job: Job }>(
+  hass.connection.subscribeMessage<{ job?: Job; privacy_changed?: boolean }>(
     (event) => {
-      onJob(event.job);
+      if (event.privacy_changed) onPrivacy();
+      if (event.job) onJob(event.job);
     },
     { type: "ha_wrapped/subscribe" },
   );
+
+export const setOptOut = (
+  hass: HomeAssistant,
+  optedOut: boolean,
+): Promise<{ opted_out: boolean }> =>
+  hass.connection.sendMessagePromise({
+    type: "ha_wrapped/privacy/set",
+    opted_out: optedOut,
+  });
 
 export const errorMessage = (err: unknown): string => {
   if (typeof err === "object" && err !== null && "message" in err) {

@@ -127,19 +127,27 @@ export class WrappedTile extends LitElement {
       this._closeSubscription();
       this._connection = hass.connection;
       this._owner = hass.user.id;
-      this._unsubscribe = subscribeJobs(hass, (job) => {
-        if (
-          job.scope !== this.scope ||
-          !samePeriod(job, this.request) ||
-          (job.scope === "user" && job.user_id !== this.hass?.user.id)
-        )
-          return;
-        this._job = job;
-        if (job.state === "ready") void this._load();
-        if (job.state === "error")
-          this._error =
-            "Generation failed. Try again or check Home Assistant's logs.";
-      });
+      this._unsubscribe = subscribeJobs(
+        hass,
+        (job) => {
+          if (
+            job.scope !== this.scope ||
+            !samePeriod(job, this.request) ||
+            (job.scope === "user" && job.user_id !== this.hass?.user.id)
+          )
+            return;
+          this._job = job;
+          if (job.state === "ready") void this._load();
+          if (job.state === "error")
+            this._error =
+              "Generation failed. Try again or check Home Assistant's logs.";
+        },
+        () => {
+          this._recap = null;
+          this._job = null;
+          void this._load();
+        },
+      );
       this._unsubscribe.catch((err: unknown) => {
         if (this.isConnected) this._error = errorMessage(err);
       });

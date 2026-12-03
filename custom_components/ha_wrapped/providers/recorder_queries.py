@@ -59,6 +59,8 @@ def event_statement(start: datetime, end: datetime, dialect: str) -> Select[Any]
             EventTypes.event_type,
             entity_id.label("entity_id"),
             Events.context_user_id_bin,
+            Events.context_id_bin,
+            Events.context_parent_id_bin,
             func.count().label("runs"),
         )
         .join(EventTypes, Events.event_type_id == EventTypes.event_type_id)
@@ -68,7 +70,13 @@ def event_statement(start: datetime, end: datetime, dialect: str) -> Select[Any]
             Events.time_fired_ts < end.timestamp(),
             EventTypes.event_type.in_(EVENT_TYPES),
         )
-        .group_by(EventTypes.event_type, entity_id, Events.context_user_id_bin)
+        .group_by(
+            EventTypes.event_type,
+            entity_id,
+            Events.context_user_id_bin,
+            Events.context_id_bin,
+            Events.context_parent_id_bin,
+        )
     )
 
 

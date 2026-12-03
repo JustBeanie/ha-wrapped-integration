@@ -80,10 +80,15 @@ observed boundary; no coordinates, event payloads or state attributes enter the 
 
 Source policies exclude configured actors before publishing reductions and keep personal
 actions separate from household durations. Person and mobile-app ownership is resolved from
-HA metadata; personal permission checks require current entity IDs. The in-panel opt-out,
-complete provider-wide exclusions and invalidation of previously generated Home recaps are
-still part of the remaining M4 privacy work. Excluding a user already revokes access to cached
-personal recaps, including an administrator's own recap.
+HA metadata; personal permission checks require current entity IDs. Persistent personal opt-outs,
+user/entity/area/glob exclusions, policy-aware cache invalidation and publication checks now apply
+across these providers. Opt-outs remove every saved personal period/version, including an
+administrator's own recap, and clearing one does not restore deleted copies. Excluded energy
+inputs suppress incomplete composite insights. When user exclusions apply, unmapped historical
+statistics are omitted except configured household energy meters, and unknown actors are omitted
+from counts. Fallback state counts cannot enforce actor exclusions and are therefore unavailable
+under that policy. Source availability explains these omissions. Ownership and permission changes
+also invalidate cached recaps. Nightly roll-ups and personal insight providers remain M4 work.
 
 `tests/test_activity.py` checks numeric timelines through the actual recorder and history and
 logbook helpers. `tests/test_recorder_backends.py` runs the production queries on isolated

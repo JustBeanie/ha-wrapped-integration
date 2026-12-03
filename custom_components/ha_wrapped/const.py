@@ -22,6 +22,9 @@ SUPPORTED_SCHEMA_VERSIONS: Final = frozenset({53})
 CONF_HOME_VISIBILITY: Final = "home_wrapped_visibility"
 CONF_ADMINS_VIEW_USERS: Final = "admins_can_view_user_wrapped"
 CONF_EXCLUDED_USERS: Final = "excluded_users"
+CONF_EXCLUDED_ENTITIES: Final = "excluded_entities"
+CONF_EXCLUDED_AREAS: Final = "excluded_areas"
+CONF_EXCLUDED_PATTERNS: Final = "excluded_entity_patterns"
 
 VISIBILITY_ADMINS: Final = "admins"
 VISIBILITY_EVERYONE: Final = "everyone"
@@ -30,6 +33,9 @@ DEFAULT_OPTIONS: Final[dict[str, object]] = {
     CONF_HOME_VISIBILITY: VISIBILITY_ADMINS,
     CONF_ADMINS_VIEW_USERS: False,
     CONF_EXCLUDED_USERS: [],
+    CONF_EXCLUDED_ENTITIES: [],
+    CONF_EXCLUDED_AREAS: [],
+    CONF_EXCLUDED_PATTERNS: [],
 }
 
 # Recap scopes

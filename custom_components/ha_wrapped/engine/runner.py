@@ -58,22 +58,31 @@ async def generate(
     insights: Sequence[Insight] = (*INSIGHTS, *DETAIL_INSIGHTS),
     period: Period | None = None,
     excluded_users: frozenset[str] = frozenset(),
+    excluded_entities: tuple[str, ...] = (),
+    excluded_areas: frozenset[str] = frozenset(),
 ) -> Story:
     """Compute only facts eligible for this scope and the sources actually available."""
     # M4 adds personal providers. Household data must never enter a personal recap.
     if scope != "home":
         return Story((), {"personal_insights": "Personal insights arrive with M4."}, (), {})
     ctx = PeriodContext(period or year_period(year, hass.config.time_zone), Inputs())
-    policy = await async_source_policy(hass, scope, None, excluded_users=excluded_users)
+    policy = await async_source_policy(
+        hass,
+        scope,
+        None,
+        excluded_users=excluded_users,
+        excluded_entities=excluded_entities,
+        excluded_areas=excluded_areas,
+    )
     sources = (
         providers
         if providers is not None
         else (
-            RegistryProvider(hass),
-            EnergyProvider(hass),
-            UserProvider(hass),
+            RegistryProvider(hass, policy),
+            EnergyProvider(hass, policy),
+            UserProvider(hass, policy),
             SystemProvider(hass),
-            StatisticsProvider(hass),
+            StatisticsProvider(hass, policy),
             ActivityProvider(hass, policy),
         )
     )

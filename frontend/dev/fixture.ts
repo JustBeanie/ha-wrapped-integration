@@ -141,7 +141,14 @@ const cards: StoryCard[] = [
 const params = new URLSearchParams(location.search);
 document.body.classList.toggle("dark", params.has("dark"));
 const calls: Record<string, unknown>[] = [];
-const listeners = new Set<(event: { job: Job }) => void>();
+const listeners = new Set<
+  (event: { job?: Job; privacy_changed?: boolean }) => void
+>();
+const optedOut = new Set<string>();
+let privacyRevision = 0;
+let privacyFailure = false;
+let privacyDelay = 0;
+let staleRecaps = false;
 let sequence = 1;
 const recap: Recap = {
   scope: "home",
@@ -168,24 +175,44 @@ const hass: HomeAssistant = {
           default_year: 2025,
           can_view_home: !params.has("user"),
           can_generate_home: !params.has("user"),
-          has_user_wrapped: true,
+          has_user_wrapped:
+            !optedOut.has(hass.user.id) && !params.has("excluded"),
           is_admin: !params.has("user"),
+          user_opted_out: optedOut.has(hass.user.id),
+          user_excluded_by_admin: params.has("excluded"),
+          can_set_privacy: true,
+          privacy_revision: privacyRevision,
         } as T;
+      if (message.type === "ha_wrapped/privacy/set") {
+        if (privacyDelay)
+          await new Promise((resolve) => setTimeout(resolve, privacyDelay));
+        if (privacyFailure)
+          throw new Error("Your preference could not be saved. Try again.");
+        if (message.opted_out) optedOut.add(hass.user.id);
+        else optedOut.delete(hass.user.id);
+        privacyRevision++;
+        staleRecaps = true;
+        listeners.forEach((listener) => {
+          listener({ privacy_changed: true });
+        });
+        return { opted_out: optedOut.has(hass.user.id) } as T;
+      }
       if (message.type === "ha_wrapped/recap/get") {
         const result = {
-          recap: params.has("empty")
-            ? null
-            : {
-                ...recap,
-                scope: message.scope,
-                year: message.year,
-                user_id: message.scope === "user" ? hass.user.id : null,
-                cards: message.scope === "user" ? [] : cards,
-                ...(message.month ? { month: message.month } : {}),
-                ...(message.start
-                  ? { start: message.start, end: message.end }
-                  : {}),
-              },
+          recap:
+            params.has("empty") || staleRecaps
+              ? null
+              : {
+                  ...recap,
+                  scope: message.scope,
+                  year: message.year,
+                  user_id: message.scope === "user" ? hass.user.id : null,
+                  cards: message.scope === "user" ? [] : cards,
+                  ...(message.month ? { month: message.month } : {}),
+                  ...(message.start
+                    ? { start: message.start, end: message.end }
+                    : {}),
+                },
         };
         if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
         return result as T;
@@ -223,7 +250,10 @@ const hass: HomeAssistant = {
     subscribeMessage<T>(
       callback: (event: T) => void,
     ): Promise<() => Promise<void>> {
-      const listener = (event: { job: Job }): void => {
+      const listener = (event: {
+        job?: Job;
+        privacy_changed?: boolean;
+      }): void => {
         callback(event as T);
       };
       listeners.add(listener);
@@ -267,6 +297,9 @@ declare global {
       listeners: () => number;
       config: (value: CardConfig) => void;
       sequence: () => number;
+      privacyFail: (value: boolean) => void;
+      privacyDelay: (ms: number) => void;
+      privacy: (value: boolean) => Promise<void>;
     };
   }
 }
@@ -285,4 +318,16 @@ window.fixture = {
     if ("setConfig" in element) element.setConfig(value);
   },
   sequence: () => sequence++,
+  privacyFail: (value) => {
+    privacyFailure = value;
+  },
+  privacyDelay: (ms) => {
+    privacyDelay = ms;
+  },
+  privacy: async (value) => {
+    await hass.connection.sendMessagePromise({
+      type: "ha_wrapped/privacy/set",
+      opted_out: value,
+    });
+  },
 };

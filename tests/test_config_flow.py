@@ -74,6 +74,7 @@ async def test_options_flow(
     assert excluded_default == []
 
     new = {
+        **DEFAULT_OPTIONS,
         CONF_HOME_VISIBILITY: "everyone",
         CONF_ADMINS_VIEW_USERS: True,
         CONF_EXCLUDED_USERS: [hass_read_only_user.id],

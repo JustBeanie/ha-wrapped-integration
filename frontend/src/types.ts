@@ -30,6 +30,10 @@ export interface WrappedInfo {
   can_generate_home: boolean;
   has_user_wrapped: boolean;
   is_admin: boolean;
+  user_opted_out: boolean;
+  user_excluded_by_admin: boolean;
+  can_set_privacy: boolean;
+  privacy_revision: number;
 }
 
 export type JobState = "generating" | "ready" | "error" | "cancelled";

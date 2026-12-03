@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from fnmatch import fnmatchcase
 
 from homeassistant.auth.permissions.const import POLICY_READ
@@ -24,6 +25,16 @@ class SourcePolicy:
     owners: dict[str, str | None] = field(default_factory=dict)
     unreadable: frozenset[str] = frozenset()
     known_entities: frozenset[str] | None = None
+    blocked_devices: frozenset[str] = frozenset()
+    blocked_entries: frozenset[str] = frozenset()
+    explicit_exclusions: frozenset[str] | None = None
+
+    @property
+    def has_user_exclusions(self) -> bool:
+        """Only explicit consent exclusions require suppressing unidentified sources."""
+        return bool(
+            self.excluded_users if self.explicit_exclusions is None else self.explicit_exclusions
+        )
 
     def allows(self, entity_id: str) -> bool:
         """Fail closed for private entities with unknown or excluded ownership."""
@@ -40,7 +51,7 @@ class SourcePolicy:
         if any(fnmatchcase(entity_id, pattern) for pattern in self.patterns):
             return False
         if entity_id not in self.owners:
-            return True
+            return not (self.known_entities is not None and entity_id.startswith("person."))
         owner = self.owners[entity_id]
         return (
             bool(owner)
@@ -68,6 +79,10 @@ async def async_source_policy(
     user = await hass.auth.async_get_user(user_id) if user_id else None
     if scope == "user" and (user is None or not eligible_user(user) or user_id in excluded_users):
         raise PermissionDeniedError("user_excluded")
+    explicit_exclusions = excluded_users
+    excluded_users = excluded_users | frozenset(
+        item.id for item in await hass.auth.async_get_users() if not eligible_user(item)
+    )
     registry, devices = er.async_get(hass), dr.async_get(hass)
     owners: dict[str, str | None] = {
         state.entity_id: state.attributes.get("user_id")
@@ -95,7 +110,7 @@ async def async_source_policy(
             owners[entity.entity_id] = owner if isinstance(owner, str) else None
         elif entity.domain == "person":
             owners.setdefault(entity.entity_id, None)
-    return SourcePolicy(
+    policy = SourcePolicy(
         scope,
         user_id,
         excluded_users,
@@ -104,4 +119,34 @@ async def async_source_policy(
         owners,
         frozenset(unreadable),
         frozenset(known_entities),
+        explicit_exclusions=explicit_exclusions,
+    )
+    hidden = {entity_id for entity_id in known_entities if not policy.allows(entity_id)}
+    device_items = (
+        devices.devices.values() if isinstance(devices.devices, Mapping) else devices.devices
+    )
+    blocked_devices = {device.id for device in device_items if device.area_id in excluded_areas}
+    blocked_entries = set()
+    for entry in hass.config_entries.async_entries("mobile_app"):
+        owner = entry.data.get("user_id")
+        if not isinstance(owner, str) or owner in excluded_users:
+            blocked_entries.add(entry.entry_id)
+    device_items = (
+        devices.devices.values() if isinstance(devices.devices, Mapping) else devices.devices
+    )
+    blocked_devices.update(
+        device.id
+        for device in device_items
+        if set(device.config_entries).intersection(blocked_entries)
+    )
+    for entity in registry.entities.values():
+        if entity.entity_id in hidden:
+            if entity.device_id:
+                blocked_devices.add(entity.device_id)
+            if entity.config_entry_id:
+                blocked_entries.add(entity.config_entry_id)
+    return replace(
+        policy,
+        blocked_devices=frozenset(blocked_devices),
+        blocked_entries=frozenset(blocked_entries),
     )

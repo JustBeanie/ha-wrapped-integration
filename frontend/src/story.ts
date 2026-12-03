@@ -36,6 +36,11 @@ export class WrappedStory extends LitElement {
       * {
         box-sizing: border-box;
       }
+      .no-cards {
+        color: var(--primary-text-color, var(--wrapped-ink));
+        font-size: 16px;
+        line-height: 1.5;
+      }
       ::selection {
         background: var(--wrapped-gold);
         color: var(--wrapped-ink);
@@ -68,19 +73,28 @@ export class WrappedStory extends LitElement {
         font-size: 14px;
         color: var(--primary-text-color, #14213d);
       }
-      .position span { flex:0 0 auto; white-space:nowrap; }
+      .position span {
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
       progress {
-        flex:1;
-        width:auto;
+        flex: 1;
+        width: auto;
         height: 5px;
         accent-color: var(--wrapped-knot);
         border: 0;
-        appearance:none;
-        background:var(--divider-color,#a4a9b2);
+        appearance: none;
+        background: var(--divider-color, #a4a9b2);
       }
-      progress::-webkit-progress-bar { background:var(--divider-color,#a4a9b2); }
-      progress::-webkit-progress-value { background:var(--wrapped-knot); }
-      progress::-moz-progress-bar { background:var(--wrapped-knot); }
+      progress::-webkit-progress-bar {
+        background: var(--divider-color, #a4a9b2);
+      }
+      progress::-webkit-progress-value {
+        background: var(--wrapped-knot);
+      }
+      progress::-moz-progress-bar {
+        background: var(--wrapped-knot);
+      }
       h2 {
         font-size: clamp(27px, 4vw, 52px);
         line-height: 1.12;
@@ -435,7 +449,9 @@ export class WrappedStory extends LitElement {
   protected override render(): TemplateResult {
     const card = this.cards[this._index];
     if (!card)
-      return html`<p>No story cards are available for this period.</p>`;
+      return html`<p class="no-cards">
+        No story cards are available for this period.
+      </p>`;
     const fraction = card.fact?.coverage.fraction;
     const tone =
       card.visual === "intro" || card.visual === "outro"
