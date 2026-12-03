@@ -53,6 +53,7 @@ FIRST_YEAR: Final = 2000
 
 # Repair issue ids
 ISSUE_UNSUPPORTED_SCHEMA: Final = "unsupported_recorder_schema"
+ISSUE_STALE_ROLLUPS: Final = "stale_rollups"
 
 # Action
 SERVICE_GENERATE: Final = "generate"

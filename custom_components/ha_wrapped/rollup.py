@@ -10,9 +10,11 @@ from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import dt as dt_util
 
+from .const import DOMAIN, ISSUE_STALE_ROLLUPS
 from .engine.types import Inputs, Period, PeriodContext
 from .permissions import PermissionDeniedError, eligible_user
 from .providers.access import SourcePolicy, async_source_policy
@@ -26,6 +28,7 @@ if TYPE_CHECKING:
     from .models import JobManager, WrappedConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
+STALE_DAYS = 7
 
 
 def day_period(day: date, timezone: str) -> Period:
@@ -50,6 +53,36 @@ class RollupCoordinator:
         self.last_day: str | None = None
         self.error: str | None = None
         self.backfilled = 0
+        self._stopped = False
+
+    def _lag(self) -> int:
+        """Allow a new installation seven completed days before reporting missing collection."""
+        zone = ZoneInfo(self.hass.config.time_zone)
+        yesterday = dt_util.utcnow().astimezone(zone).date() - timedelta(days=1)
+        baseline = (
+            date.fromisoformat(self.last_day)
+            if self.last_day is not None
+            else self.entry.created_at.astimezone(zone).date()
+        )
+        return max(0, (yesterday - baseline).days)
+
+    @callback
+    def _update_repair(self) -> None:
+        if not self.jobs.settings.rollups_enabled:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_STALE_ROLLUPS)
+        elif self._stopped:
+            return
+        elif self._lag() > STALE_DAYS:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                ISSUE_STALE_ROLLUPS,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_STALE_ROLLUPS,
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_STALE_ROLLUPS)
 
     @property
     def running(self) -> bool:
@@ -65,6 +98,8 @@ class RollupCoordinator:
             "last_day": self.last_day,
             "days_saved_this_run": self.backfilled,
             "error": self.error,
+            "days_behind": self._lag() if self.last_day is not None else None,
+            "stale": self.jobs.settings.rollups_enabled and self._lag() > STALE_DAYS,
         }
 
     @callback
@@ -72,7 +107,9 @@ class RollupCoordinator:
         """Apply the collection option immediately, keeping existing saved history."""
         if not self.jobs.settings.rollups_enabled:
             self.async_stop()
+            self._update_repair()
             return
+        self._stopped = False
         if self._remove_timer is None:
             self._remove_timer = async_track_time_change(
                 self.hass, self._scheduled, hour=0, minute=5, second=0
@@ -95,6 +132,7 @@ class RollupCoordinator:
     @callback
     def async_stop(self) -> None:
         """Remove the timer and cancel pending work on disable or unload."""
+        self._stopped = True
         if self._remove_timer is not None:
             self._remove_timer()
             self._remove_timer = None
@@ -110,6 +148,17 @@ class RollupCoordinator:
         """Replace completed days idempotently; a failed day remains retryable on the next run."""
         self.error, self.backfilled = None, 0
         try:
+            self.last_day = None
+            timezone = self.hass.config.time_zone
+            today = dt_util.utcnow().astimezone(ZoneInfo(timezone)).date()
+            for day in sorted(await self.storage.dates(), reverse=True):
+                if (
+                    date.fromisoformat(day) < today
+                    and await self.storage.get(day, timezone) is not None
+                ):
+                    self.last_day = day
+                    break
+            self._update_repair()
             await self._run()
         except PermissionDeniedError:
             self.error = "Privacy settings changed; interrupted rollup work will be retried."
@@ -121,6 +170,8 @@ class RollupCoordinator:
                 "Daily rollups failed (%s); the next startup or nightly run will retry",
                 type(err).__name__,
             )
+        finally:
+            self._update_repair()
 
     async def _policy(self, user_id: str | None = None) -> SourcePolicy:
         settings = self.jobs.settings
@@ -137,11 +188,6 @@ class RollupCoordinator:
         timezone = self.hass.config.time_zone
         policy = await self._policy()
         oldest = await ActivityProvider(self.hass, policy).async_oldest()
-        dates = await self.storage.dates()
-        for saved_day in sorted(dates, reverse=True):
-            if await self.storage.get(saved_day, timezone) is not None:
-                self.last_day = saved_day
-                break
         if oldest is None:
             return
         today = dt_util.utcnow().astimezone(ZoneInfo(timezone)).date()
@@ -153,7 +199,8 @@ class RollupCoordinator:
                 async with self.jobs.work_lock:
                     await self._capture(cursor, timezone)
                 self.backfilled += 1
-            self.last_day = day
+            if self.last_day is None or day > self.last_day:
+                self.last_day = day
             cursor += timedelta(days=1)
             await asyncio.sleep(0)
 

@@ -145,7 +145,12 @@ durable request clearing; already committed versions are not regenerated. Setup 
 recovery metadata, invalid requests are discarded, and administrator status omits stored identities.
 Reload joins in-flight privacy/source/Stop operations before a replacement runtime loads their state.
 Issue #29 remains open for the other source/entity/month caches and SQL time budgets. Scheduling,
-share images, repairs and the large-instance performance exit check remain pending.
+share images, the removed-AI-entity repair and the large-instance performance exit check remain pending.
+Diagnostics now summarize cached capability/coverage evidence and job duration without exporting
+facts or private source metadata. Enabled daily roll-ups raise a repair after more than seven
+completed local days of lag; restoration checks saved day contents and the current timezone.
+The unsupported-recorder-schema repair is also implemented. Issue #45 stays open for the
+removed-AI-entity repair when AI configuration lands in M6.
 
 Native generation controls (#44) provide a diagnostic enum status sensor with fractional progress
 and a restored last-completion timestamp, an authenticated Home Wrapped generate button, and one
