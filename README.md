@@ -20,8 +20,8 @@ recorded and turns it into a short story you swipe through: one for the whole ho
 each person who lives there.
 
 > [!NOTE]
-> **Early preview.** The integration and Home recap engine are available. The story player and
-> personal insights are still being built. See the [user guide](docs/USER-GUIDE.md), and follow the
+> **Early preview.** The integration, Home recap engine and story player are available. Personal
+> insights are still being built. See the [user guide](docs/USER-GUIDE.md), and follow the
 > [milestones](docs/MILESTONES.md) or the [issues](https://github.com/JustBeanie/ha-wrapped-integration/issues)
 > to see where it's at.
 

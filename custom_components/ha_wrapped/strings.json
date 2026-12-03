@@ -65,6 +65,9 @@
     },
     "already_running": {
       "message": "Another recap is being generated. Try again when it has finished."
+    },
+    "invalid_period": {
+      "message": "Choose a valid month or up to one year of dates through today."
     }
   },
   "services": {
@@ -83,6 +86,18 @@
         "user_id": {
           "name": "User ID",
           "description": "For a user recap: whose. Defaults to the user running the action."
+        },
+        "month": {
+          "name": "Month",
+          "description": "Optional calendar month, from 1 to 12. Leave empty for a year recap."
+        },
+        "start": {
+          "name": "From",
+          "description": "Optional first included date for a custom period of at most one year."
+        },
+        "end": {
+          "name": "Until",
+          "description": "Optional end date for a custom period. This date is not included."
         }
       }
     }

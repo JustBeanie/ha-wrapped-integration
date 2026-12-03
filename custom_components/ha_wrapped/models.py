@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 import logging
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -20,6 +21,9 @@ from .const import (
     DEFAULT_OPTIONS,
     VISIBILITY_EVERYONE,
 )
+from .engine.types import Period
+
+MONTHS_IN_YEAR = 12
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,10 +56,39 @@ class RecapKey:
     scope: str
     year: int
     user_id: str | None = None
+    month: int | None = None
+    start: str | None = None
+    end: str | None = None
+
+    def period(self, timezone: str) -> Period:
+        """Resolve calendar boundaries in the home's timezone."""
+        zone = ZoneInfo(timezone)
+        if self.start is not None and self.end is not None:
+            start = datetime.fromisoformat(self.start).replace(tzinfo=zone)
+            end = datetime.fromisoformat(self.end).replace(tzinfo=zone)
+        elif self.month is not None:
+            start = datetime(self.year, self.month, 1, tzinfo=zone)
+            end = datetime(
+                self.year + int(self.month == MONTHS_IN_YEAR),
+                self.month % MONTHS_IN_YEAR + 1,
+                1,
+                tzinfo=zone,
+            )
+        else:
+            start, end = (
+                datetime(self.year, 1, 1, tzinfo=zone),
+                datetime(self.year + 1, 1, 1, tzinfo=zone),
+            )
+        return Period(start.astimezone(UTC), end.astimezone(UTC), timezone)
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict."""
-        return {"scope": self.scope, "year": self.year, "user_id": self.user_id}
+        result: dict[str, Any] = {"scope": self.scope, "year": self.year, "user_id": self.user_id}
+        if self.month is not None:
+            result["month"] = self.month
+        if self.start is not None:
+            result.update(start=self.start, end=self.end)
+        return result
 
 
 class JobState(StrEnum):
@@ -206,7 +239,13 @@ class JobManager:
             job.progress = value
             self._async_notify(job)
 
-        story = await generate(self._hass, job.key.scope, job.key.year, progress)
+        story = await generate(
+            self._hass,
+            job.key.scope,
+            job.key.year,
+            progress,
+            period=job.key.period(self._hass.config.time_zone),
+        )
         return Recap(
             key=job.key,
             generated=dt_util.utcnow(),

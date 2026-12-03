@@ -1,12 +1,8 @@
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { errorMessage, getInfo } from "./api.js";
 import { brand } from "./styles.js";
 import type { CardConfig, HomeAssistant, Scope, WrappedInfo } from "./types.js";
 
-const PANEL_PATH = "/wrapped";
-
-/** `custom:ha-wrapped-card`. M1 shell: a teaser for one recap that opens the panel. */
 export class WrappedCard extends LitElement {
   static override properties = {
     hass: { attribute: false },
@@ -14,85 +10,281 @@ export class WrappedCard extends LitElement {
     _info: { state: true },
     _error: { state: true },
   };
-
   static override styles = [
     brand,
     css`
-      a {
+      :host {
         display: block;
-        margin-top: 8px;
-        text-align: right;
+      }
+      .body {
+        padding: 16px;
+      }
+      a {
+        display: inline-block;
+        padding: 12px 0;
         font-weight: 700;
-        color: var(--primary-color);
-        text-decoration: none;
+        color: var(--primary-color, #14213d);
       }
       a:focus-visible {
-        outline: 2px solid var(--primary-color);
-        outline-offset: 2px;
+        outline: 3px solid var(--wrapped-knot);
+        outline-offset: 3px;
       }
       .error {
+        color: var(--error-color, #b00020);
         padding: 16px;
-        color: var(--error-color);
       }
     `,
   ];
-
   hass?: HomeAssistant;
-  private _config: CardConfig = { type: "custom:ha-wrapped-card" };
+  private _config: CardConfig = {
+    type: "custom:ha-wrapped-card",
+    scope: "me",
+    mode: "teaser",
+  };
   private _info: WrappedInfo | null = null;
   private _error = "";
-
+  private _owner = "";
+  private _connection: HomeAssistant["connection"] | undefined;
   static getStubConfig(): CardConfig {
-    return { type: "custom:ha-wrapped-card", scope: "user" };
+    return { type: "custom:ha-wrapped-card", scope: "me", mode: "teaser" };
   }
-
-  setConfig(config: { type: string; scope?: string }): void {
-    const { scope } = config;
-    if (scope === undefined) {
-      this._config = { type: config.type };
-    } else if (scope === "home" || scope === "user") {
-      this._config = { type: config.type, scope };
-    } else {
-      throw new Error("scope must be 'home' or 'user'");
-    }
+  static getConfigElement(): Promise<HTMLElement> {
+    return Promise.resolve(document.createElement("ha-wrapped-card-editor"));
   }
-
+  setConfig(config: CardConfig): void {
+    if (
+      config.scope !== undefined &&
+      !["home", "me", "user"].includes(config.scope)
+    )
+      throw new Error("Choose scope home or me.");
+    if (config.mode !== undefined && !["teaser", "story"].includes(config.mode))
+      throw new Error("Choose mode teaser or story.");
+    if (
+      config.period &&
+      (!Number.isInteger(config.period.year) || config.period.year < 2000)
+    )
+      throw new Error("Choose a valid period year.");
+    this._config = { ...config };
+  }
   getCardSize(): number {
-    return 3;
+    return this._config.mode === "story" ? 8 : 3;
   }
-
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("hass") && this.hass && !this._info && !this._error) {
-      getInfo(this.hass).then(
-        (info) => (this._info = info),
-        (err: unknown) => (this._error = errorMessage(err)),
-      );
-    }
+  protected override willUpdate(): void {
+    const hass = this.hass;
+    if (
+      !hass ||
+      (this._owner === hass.user.id && this._connection === hass.connection)
+    )
+      return;
+    this._owner = hass.user.id;
+    this._connection = hass.connection;
+    this._info = null;
+    this._error = "";
+    void getInfo(hass)
+      .then((info) => {
+        if (this.hass?.user.id === hass.user.id && this.isConnected)
+          this._info = info;
+      })
+      .catch((err: unknown) => {
+        if (this.hass?.user.id === hass.user.id)
+          this._error = errorMessage(err);
+      });
   }
-
-  private _open(ev: Event): void {
-    ev.preventDefault();
-    history.pushState(null, "", PANEL_PATH);
-    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
-  }
-
   protected override render(): TemplateResult {
-    if (this._error) return html`<ha-card><div class="error">${this._error}</div></ha-card>`;
+    if (this._error)
+      return html`<ha-card
+        ><p class="error" role="alert">${this._error}</p></ha-card
+      >`;
     const info = this._info;
-    if (!this.hass || !info) return html`<ha-card></ha-card>`;
-    const scope: Scope = this._config.scope ?? "user";
-    const visible = scope === "home" ? info.can_view_home : info.has_user_wrapped;
-    if (!visible) return html`${nothing}`;
-    return html`
-      <ha-card>
+    if (!this.hass || !info)
+      return html`<ha-card
+        ><p class="body" role="status">Loading Wrapped…</p></ha-card
+      >`;
+    const scope: Scope = this._config.scope === "home" ? "home" : "user";
+    if (!(scope === "home" ? info.can_view_home : info.has_user_wrapped))
+      return html`${nothing}`;
+    return html`<ha-card
+      ><div class="body">
         <ha-wrapped-tile
           .hass=${this.hass}
           scope=${scope}
-          .year=${info.default_year}
+          .request=${this._config.period ?? { year: info.default_year }}
+          mode=${this._config.mode ?? "teaser"}
           ?can-generate=${scope === "user" || info.can_generate_home}
         ></ha-wrapped-tile>
-      </ha-card>
-      <a href=${PANEL_PATH} @click=${(ev: Event) => { this._open(ev); }}>Open Wrapped</a>
-    `;
+        <a
+          href="/wrapped"
+          @click=${(event: Event) => {
+            event.preventDefault();
+            history.pushState(null, "", "/wrapped");
+            window.dispatchEvent(
+              new CustomEvent("location-changed", {
+                detail: { replace: false },
+              }),
+            );
+          }}
+          >Open Wrapped</a
+        >
+      </div></ha-card
+    >`;
+  }
+}
+
+export class WrappedCardEditor extends LitElement {
+  static override properties = { _config: { state: true } };
+  static override styles = css`
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 16px 0;
+    }
+    select,
+    input {
+      font: inherit;
+      padding: 12px;
+      color: var(--primary-text-color);
+      background: var(--card-background-color);
+      border: 1px solid var(--divider-color);
+      border-radius: 6px;
+    }
+  `;
+  private _config: CardConfig = WrappedCard.getStubConfig();
+  setConfig(config: CardConfig): void {
+    this._config = { ...config };
+  }
+  private _change(patch: Partial<CardConfig>): void {
+    this._config = { ...this._config, ...patch };
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: this._config },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+  protected override render(): TemplateResult {
+    return html`<label
+        >Recap<select
+          .value=${this._config.scope === "home" ? "home" : "me"}
+          @change=${(e: Event) => {
+            this._change({
+              scope: (e.target as HTMLSelectElement).value as "home" | "me",
+            });
+          }}
+        >
+          <option value="me">My Wrapped</option>
+          <option value="home">Home Wrapped</option>
+        </select></label
+      >
+      <label
+        >Display<select
+          .value=${this._config.mode ?? "teaser"}
+          @change=${(e: Event) => {
+            this._change({
+              mode: (e.target as HTMLSelectElement).value as "teaser" | "story",
+            });
+          }}
+        >
+          <option value="teaser">Teaser</option>
+          <option value="story">Inline story</option>
+        </select></label
+      >
+      <label
+        >Period<select
+          .value=${this._config.period?.start ? "custom" : this._config.period?.month ? "month" : "year"}
+          @change=${(e: Event) => {
+            const kind = (e.target as HTMLSelectElement).value;
+            const year = this._config.period?.year ?? new Date().getFullYear();
+            this._change({
+              period:
+                kind === "month"
+                  ? { year, month: 1 }
+                  : kind === "custom"
+                    ? {
+                        year,
+                        start: `${String(year)}-01-01`,
+                        end: `${String(year + 1)}-01-01`,
+                      }
+                    : { year },
+            });
+          }}
+        >
+          <option value="year">Year</option>
+          <option value="month">Month</option>
+          <option value="custom">Custom dates</option>
+        </select></label
+      >
+      <label
+        >Year<input
+          type="number"
+          ?disabled=${Boolean(this._config.period?.start)}
+          min="2000"
+          .value=${String(this._config.period?.year ?? new Date().getFullYear())}
+          @change=${(e: Event) => {
+            this._change({
+              period: {
+                ...this._config.period,
+                year: Number((e.target as HTMLInputElement).value),
+              },
+            });
+          }}
+      /></label>
+      ${
+        this._config.period?.month
+          ? html`<label
+              >Month<select
+                .value=${String(this._config.period.month)}
+                @change=${(e: Event) => {
+                  this._change({
+                    period: {
+                      year:
+                        this._config.period?.year ?? new Date().getFullYear(),
+                      month: Number((e.target as HTMLSelectElement).value),
+                    },
+                  });
+                }}
+              >
+                ${Array.from({ length: 12 }, (_, i) => html`<option value=${i + 1}>${new Date(2025, i, 1).toLocaleString(undefined, { month: "long" })}</option>`)}
+              </select></label
+            >`
+          : nothing
+      }
+      ${
+        this._config.period?.start
+          ? html`<label
+                >From<input
+                  type="date"
+                  .value=${this._config.period.start}
+                  @change=${(e: Event) => {
+                    const start = (e.target as HTMLInputElement).value;
+                    if (start)
+                      this._change({
+                        period: {
+                          year: Number(start.slice(0, 4)),
+                          start,
+                          end: this._config.period?.end ?? "",
+                        },
+                      });
+                  }}
+              /></label>
+              <label
+                >Until (not including)<input
+                  type="date"
+                  .value=${this._config.period.end ?? ""}
+                  @change=${(e: Event) => {
+                    const end = (e.target as HTMLInputElement).value;
+                    if (end)
+                      this._change({
+                        period: {
+                          year: this._config.period?.year ?? 2025,
+                          start: this._config.period?.start ?? "",
+                          end,
+                        },
+                      });
+                  }}
+              /></label>`
+          : nothing
+      }`;
   }
 }

@@ -1,0 +1,267 @@
+import { test, expect } from "@playwright/test";
+
+test("tap, swipe and hold use the same story navigation", async ({ page }) => {
+  await page.goto("/preview.html");
+  const surface = page.locator("ha-wrapped-story article");
+  await expect(surface).toBeVisible();
+  await surface.dispatchEvent("pointerdown", {
+    clientX: 200,
+    clientY: 150,
+    pointerType: "touch",
+  });
+  await surface.dispatchEvent("pointerup", {
+    clientX: 100,
+    clientY: 150,
+    pointerType: "touch",
+  });
+  await expect(
+    page.getByRole("heading", {
+      name: "Electricity from the grid",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await surface.dispatchEvent("pointerdown", {
+    clientX: 100,
+    clientY: 150,
+    pointerType: "touch",
+  });
+  await surface.dispatchEvent("pointerup", {
+    clientX: 200,
+    clientY: 150,
+    pointerType: "touch",
+  });
+  await expect(
+    page.getByRole("heading", { name: "Your Home Wrapped", exact: true }),
+  ).toBeVisible();
+  await page.clock.install();
+  await page.getByRole("button", { name: "Play story", exact: true }).click();
+  await surface.dispatchEvent("pointerdown", { clientX: 150, clientY: 150 });
+  await page.clock.fastForward(300);
+  await expect(
+    page.getByRole("button", { name: "Play story", exact: true }),
+  ).toBeVisible();
+  await page.clock.fastForward(8000);
+  await expect(
+    page.getByRole("heading", { name: "Your Home Wrapped", exact: true }),
+  ).toBeVisible();
+  await surface.dispatchEvent("pointerup", { clientX: 150, clientY: 150 });
+  await page.clock.fastForward(6100);
+  await expect(
+    page.getByRole("heading", {
+      name: "Electricity from the grid",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("opening status pauses playback and the editor supports month configuration", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  await page.clock.install();
+  await page.getByRole("button", { name: "Play story", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Generation status", exact: true })
+    .click();
+  await page.clock.fastForward(12000);
+  await page
+    .getByRole("button", { name: "Back to story", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Your Home Wrapped", exact: true }),
+  ).toBeVisible();
+  await page.goto("/preview.html?editor");
+  await page
+    .getByRole("combobox", { name: "Period", exact: true })
+    .selectOption("month");
+  await page
+    .getByRole("combobox", { name: "Month", exact: true })
+    .selectOption("6");
+  await expect(
+    page.getByRole("combobox", { name: "Month", exact: true }),
+  ).toHaveValue("6");
+});
+
+test("panel story, keyboard and summary navigation", async ({ page }) => {
+  await page.goto("/preview.html");
+  await expect(
+    page.getByRole("heading", { name: "Your Home Wrapped", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Electricity from the grid",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("85% of period hours recorded.", { exact: false }),
+  ).toBeVisible();
+  await page.locator("ha-wrapped-story").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    page.getByRole("heading", { name: "Your biggest energy users" }),
+  ).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(
+    page.getByRole("heading", {
+      name: "Electricity from the grid",
+      exact: true,
+    }),
+  ).toBeVisible();
+  for (let i = 0; i < 8; i++)
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your home at a glance" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Electricity from the grid" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Electricity from the grid",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("all visual types render actual accessible values", async ({ page }) => {
+  await page.goto("/preview.html");
+  const headings = [
+    "Your Home Wrapped",
+    "Electricity from the grid",
+    "Your biggest energy users",
+    "Your energy, month by month",
+    "A week at home",
+    "When your home was busiest",
+    "Your warmest and coolest moments",
+    "Places in your year",
+    "Gadget Collector",
+    "Your home at a glance",
+    "That's your Home Wrapped",
+  ];
+  for (const [index, heading] of headings.entries()) {
+    await expect(
+      page.getByRole("heading", { name: heading, exact: true }),
+    ).toBeVisible();
+    if ([3, 4, 5].includes(index)) {
+      if (!(await page.getByRole("table").isVisible()))
+        await page.getByText("Chart values", { exact: true }).click();
+      await expect(page.getByRole("table")).toBeVisible();
+    }
+    if (index < headings.length - 1)
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+  }
+  await expect(
+    page.getByRole("button", { name: "Next", exact: true }),
+  ).toBeDisabled();
+});
+
+test("reduced motion prevents automatic playback", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/preview.html");
+  await expect(page.getByRole("button", { name: "Play story" })).toBeDisabled();
+  await expect(
+    page.getByRole("checkbox", { name: "Reduced motion" }),
+  ).toBeChecked();
+  await page.clock.install();
+  await page.clock.fastForward(15000);
+  await expect(
+    page.getByRole("heading", { name: "Your Home Wrapped", exact: true }),
+  ).toBeVisible();
+});
+
+test("month and custom date controls send distinct period requests", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  await page
+    .getByRole("combobox", { name: "Period", exact: true })
+    .selectOption("month");
+  await page
+    .getByRole("combobox", { name: "Month", exact: true })
+    .selectOption("3");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.fixture.calls
+          .filter((c) => c.type === "ha_wrapped/recap/get")
+          .at(-1),
+      ),
+    )
+    .toMatchObject({ year: 2025, month: 3 });
+  await page
+    .getByRole("combobox", { name: "Period", exact: true })
+    .selectOption("custom");
+  await page.getByLabel("From", { exact: true }).fill("2025-02-01");
+  await page.getByLabel("Through", { exact: true }).fill("2025-02-28");
+  await page.getByLabel("Through", { exact: true }).blur();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.fixture.calls
+          .filter((c) => c.type === "ha_wrapped/recap/get")
+          .at(-1),
+      ),
+    )
+    .toMatchObject({ start: "2025-02-01", end: "2025-03-01" });
+});
+
+test("permissions, inline card and card editor", async ({ page }) => {
+  await page.goto("/preview.html?user");
+  await expect(page.getByRole("option", { name: "Home Wrapped" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("button", { name: "Generation status" }),
+  ).toHaveCount(0);
+  await page.goto("/preview.html?card&story");
+  await expect(
+    page.getByRole("heading", { name: "Your Home Wrapped", exact: true }),
+  ).toBeVisible();
+  await page.goto("/preview.html?editor");
+  await page
+    .getByRole("combobox", { name: "Display", exact: true })
+    .selectOption("story");
+  await expect(
+    page.getByRole("combobox", { name: "Display", exact: true }),
+  ).toHaveValue("story");
+});
+
+test("admin status and dark mobile layout", async ({ page }) => {
+  await page.goto("/preview.html?dark");
+  await page.getByRole("button", { name: "Generation status" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Recorder", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Backup inventory unavailable.", { exact: true }),
+  ).toHaveCount(2);
+  await page.getByRole("button", { name: "Back to story" }).click();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("stale response cannot replace a newly selected scope", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  await expect(
+    page.getByRole("heading", { name: "Your Home Wrapped", exact: true }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    window.fixture.delay(250);
+  });
+  await page.getByLabel("Year", { exact: true }).fill("2024");
+  await page.getByLabel("Year", { exact: true }).blur();
+  await page
+    .getByRole("combobox", { name: "Recap", exact: true })
+    .selectOption("user");
+  await expect(
+    page.getByText("No story cards are available for this period."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your Home Wrapped", exact: true }),
+  ).toHaveCount(0);
+});

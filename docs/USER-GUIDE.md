@@ -1,8 +1,8 @@
 # HA Wrapped user guide
 
-> **Status: early preview (M2).** Home Wrapped now computes and saves a recap using available
-> statistics, energy preferences, registries and backup inventory. The panel and card still show
-> their M1 shell; the story player arrives in M3. My Wrapped insights arrive in M4. See
+> **Status: early preview (M3).** Home Wrapped computes and saves a recap using available data,
+> then plays it in the panel or dashboard card. Choose a year, month or custom dates. Personal
+> insights arrive in M4. Real companion-app validation is still tracked separately. See
 > [MILESTONES.md](MILESTONES.md).
 
 HA Wrapped turns your home's history into a year-in-review story. **Home Wrapped** covers the
@@ -62,11 +62,29 @@ features they control.
 
 ```yaml
 type: custom:ha-wrapped-card
-scope: user   # or: home
+scope: home   # home or me; user remains a supported alias for me
+mode: teaser # teaser or story
+period:
+  year: 2025
 ```
 
-The card shows the recap's state, has a button to generate it, and links to the full story in the
-panel. It shows nothing to a user who isn't allowed to see that recap.
+The card can show a teaser or play the story inline, and has a visual configuration editor.
+Leaving `period` out uses the integration's default year. Add `month: 3` for March, or use
+`start` and `end` dates for a custom period. Custom `end` is exclusive, so February 2025 uses
+`start: '2025-02-01'` and `end: '2025-03-01'`. Custom periods are limited to 366 days.
+The card shows nothing to a user who isn't allowed to see that recap.
+
+## Reading a story
+
+Use Previous and Next, arrow keys, a tap, or a horizontal swipe. Holding a story pauses playback
+until release. Play story starts optional six-second advancement; Pause stops it. Reduced motion
+turns automatic playback off, including when the operating system requests reduced motion.
+The progress rail shows your actual position. Summary items jump back to their source cards.
+
+Each fact includes coverage. Charts offer a Chart values table for exact numbers and assistive
+technology. The admin Generation status view shows progress, recorder support, coverage by source
+and insight, skipped reasons, and a button to regenerate the selected period. AI send preview
+explains that narration is currently off; no facts are sent.
 
 ## Actions
 
@@ -79,6 +97,8 @@ Generates a recap. Only one runs at a time.
 | `scope` | yes | `home` or `user` |
 | `year` | no | Defaults to this year in December, and to last year the rest of the year |
 | `user_id` | no | For `scope: user`. Defaults to the user who runs the action. Automations must set it |
+| `month` | no | Calendar month 1–12; leave empty for a year recap |
+| `start` / `end` | no | Custom dates, with an inclusive start and exclusive end; at most 366 days; cannot be combined with `month` |
 
 It returns the job (`scope`, `year`, `state`, `progress`, …) if you ask for a response.
 
@@ -128,8 +148,10 @@ new version.
 
 ## Known limitations
 
-- **Preview:** the Home engine saves real recaps, while the panel and card still use the M1 shell.
-  Story playback arrives in M3; personal insights arrive in M4.
+- **Preview:** Home stories are available. Personal insights, detailed activity, and attribution
+  arrive in M4. Some visual types therefore appear only when a later provider supplies their data.
+- **Companion apps:** automated browser checks cover responsive layouts and mobile interactions.
+  Real iOS and Android companion-app checks remain open until recorded on those apps.
 - **Available data controls the story.** Missing inputs are skipped with a reason. Inventory counts
   include only retained entries, and possible battery replacements are a heuristic. See
   [the insight catalogue](INSIGHTS.md) for calculations and limits.

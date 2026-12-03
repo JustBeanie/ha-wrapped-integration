@@ -80,6 +80,10 @@ jobs:
         run: npm run check
       - name: Committed bundle matches the source
         run: git diff --exit-code -- ../custom_components/ha_wrapped/frontend/
+      - name: Install browser engines
+        run: npx playwright install --with-deps chromium webkit
+      - name: Story, card and responsive browser tests
+        run: npm test
 
   hassfest:
     name: Hassfest

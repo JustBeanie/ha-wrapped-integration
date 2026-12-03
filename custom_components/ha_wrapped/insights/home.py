@@ -77,6 +77,19 @@ def _kwh(stats: Iterable[Statistic]) -> float:
     return sum(item.total * ENERGY_FACTORS[item.unit] for item in stats)
 
 
+def _monthly(stats: list[Statistic]) -> list[dict[str, Any]]:
+    months = sorted({month for item in stats for month in item.months})
+    return [
+        {
+            "label": month,
+            "value": round(
+                sum(item.months.get(month, 0) * ENERGY_FACTORS[item.unit] for item in stats), 6
+            ),
+        }
+        for month in months
+    ]
+
+
 def energy_totals(ctx: PeriodContext) -> list[Fact]:
     """Compute grid/solar totals, or label individual meters without preferences."""
     facts = []
@@ -86,7 +99,16 @@ def energy_totals(ctx: PeriodContext) -> list[Fact]:
         ("solar", "Solar electricity produced"),
     ):
         if stats := _energy_group(ctx, group):
-            fact = _fact(ctx, "energy_totals", _kwh(stats), "kWh", label, stats, group=group)
+            fact = _fact(
+                ctx,
+                "energy_totals",
+                _kwh(stats),
+                "kWh",
+                label,
+                stats,
+                group=group,
+                monthly=_monthly(stats),
+            )
             facts.append(
                 Fact(
                     fact.insight_id,
@@ -102,7 +124,16 @@ def energy_totals(ctx: PeriodContext) -> list[Fact]:
             )
     if not ctx.inputs.energy:
         facts.extend(
-            _fact(ctx, "energy_totals", _kwh([item]), "kWh", item.name, [item], group="meter")
+            _fact(
+                ctx,
+                "energy_totals",
+                _kwh([item]),
+                "kWh",
+                item.name,
+                [item],
+                group="meter",
+                monthly=_monthly([item]),
+            )
             for item in ctx.inputs.statistics.values()
             if item.kind == "energy"
         )
@@ -347,6 +378,8 @@ class HomeInsight:
         visual = "comparison" if "minimum" in fact.details else "big_number"
         if "ranking" in fact.details:
             visual = "ranked_list"
+        if fact.details.get("monthly"):
+            visual = "monthly_bars"
         return {
             "insight_id": self.id,
             "category": self.category,

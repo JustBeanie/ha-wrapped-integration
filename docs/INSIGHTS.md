@@ -31,6 +31,7 @@ all inputs so disjoint sensor histories never produce an inverted range. Retaine
 cannot establish historical completeness, so their coverage fraction is `null` with an explicit
 inventory limitation; ranking treats this as uncertain evidence.
 
+Energy facts also include measured monthly totals for the M3 bar chart and exact-value table.
 The ranker scores magnitude and coverage, penalises repeated categories and subjects, and pins an
 available energy total. Ties use a stable hash seeded by period and scope. It selects at most
 14 insight cards; fewer available facts produce a shorter story. No facts produces a clear empty

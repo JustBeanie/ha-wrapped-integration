@@ -76,6 +76,12 @@ measurements are still tracked separately.
 - Status view for admins: coverage per source, skipped insights with reasons, regenerate.
 - Check in the iOS/Android companion apps.
 
+**Implementation (2026-12-03):** shared Lit story player, teaser/inline card and visual editor,
+year/month/custom periods, all visual renderers, HA theming, reduced motion and admin status are
+implemented. Browser tests cover desktop and mobile viewports, chart values, keyboard, swipe,
+hold-to-pause, period requests and stale responses. Actual iOS/Android companion checks (#20)
+remain open; browser emulation is not that exit check. AI preview remains explicitly off until M6.
+
 ## M4: Detail data + My Wrapped
 
 - Aggregate counting on the read-only recorder session with the schema gate, chunked per day/week.
