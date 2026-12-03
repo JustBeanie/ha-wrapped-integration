@@ -8,7 +8,7 @@ import math
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from homeassistant.components.recorder import get_instance, statistics as recorder_statistics
+from homeassistant.components.recorder import statistics as recorder_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -16,6 +16,7 @@ from homeassistant.util.unit_conversion import AreaConverter, PowerConverter, Vo
 
 from custom_components.ha_wrapped.engine.types import Capability, PeriodContext, Statistic
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
+from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
 
 from .access import SourcePolicy
 
@@ -67,9 +68,8 @@ class StatisticsProvider:
         """Probe metadata, then reduce batches off the event loop."""
         if (ctx.scope, ctx.user_id) != (self.policy.scope, self.policy.user_id):
             raise PermissionDeniedError("other_user")
-        recorder = get_instance(self.hass)
-        metadata = await recorder.async_add_executor_job(
-            recorder_statistics.list_statistic_ids, self.hass
+        metadata = await async_recorder(
+            self.hass, recorder_statistics.list_statistic_ids, self.hass
         )
         registry = er.async_get(self.hass)
         vacuum_devices = {
@@ -129,7 +129,7 @@ class StatisticsProvider:
             start = ctx.period.start - timedelta(hours=1)
             while start < ctx.period.end:
                 end = min(start + timedelta(days=CHUNK_DAYS), ctx.period.end)
-                await recorder.async_add_executor_job(self._reduce, ctx, batch, start, end)
+                await async_recorder(self.hass, self._reduce, ctx, batch, start, end)
                 await asyncio.sleep(0)
                 start = end
         ctx.inputs.statistics = {sid: item for sid, item in selected.items() if item.samples}
@@ -160,6 +160,7 @@ class StatisticsProvider:
         for sid, values in rows.items():
             stat = batch[sid]
             for row in values:
+                work_checkpoint()
                 stamp = dt_util.utc_from_timestamp(float(row["start"]))
                 summed = _number(row.get("sum"))
                 if stamp < ctx.period.start:

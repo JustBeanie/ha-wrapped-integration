@@ -100,11 +100,15 @@ async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry)
 
 async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> bool:
     """Unload a config entry: stop the job and remove the panel."""
-    entry.runtime_data.jobs.async_cancel()
+    entry.runtime_data.jobs.async_prepare_stop()
     if entry.runtime_data.rollups is not None:
         entry.runtime_data.rollups.async_stop()
     if entry.runtime_data.observations is not None:
         entry.runtime_data.observations.async_stop()
+    await entry.runtime_data.jobs.async_wait_stopped()
+    if entry.runtime_data.rollups is not None:
+        await entry.runtime_data.rollups.async_wait_stopped()
+    if entry.runtime_data.observations is not None:
         await entry.runtime_data.observations.async_flush()
     async_unregister_frontend(hass, entry.runtime_data.bundle_url)
     return True

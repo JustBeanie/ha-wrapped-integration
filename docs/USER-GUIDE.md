@@ -1,6 +1,6 @@
 # HA Wrapped user guide
 
-> **Status: early preview (M4 in progress).** Home Wrapped computes and saves a recap using available data,
+> **Status: early preview (M4/M5 in progress).** Home Wrapped computes and saves a recap using available data,
 > then plays it in the panel or dashboard card. Choose a year, month or custom dates. Personal
 > insights use owned presence/phone data, attributed actions and selected lists. Real companion-app
 > validation is still tracked separately. See
@@ -204,6 +204,8 @@ Generates a recap. Only one runs at a time.
 | `start` / `end` | no | Custom dates, with an inclusive start and exclusive end; at most 366 days; cannot be combined with `month` |
 
 It returns the job (`scope`, `year`, `state`, `progress`, …) if you ask for a response.
+Jobs also include an attempt ID and cancellation availability. The permission-checked WebSocket
+stop API is documented in [GENERATION.md](GENERATION.md); a panel stop control is still pending.
 
 ```yaml
 action: ha_wrapped.generate

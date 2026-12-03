@@ -11,6 +11,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.ha_wrapped.engine.types import Capability, Coverage, PeriodContext
 from custom_components.ha_wrapped.observation_storage import allows_snapshot
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
+from custom_components.ha_wrapped.work import async_worker
 
 from .access import SourcePolicy
 
@@ -50,9 +51,7 @@ class ObservationProvider:
             return
         changes = []
         for data in years:
-            count, versions, omitted = await self.hass.async_add_executor_job(
-                self._reduce, ctx, data
-            )
+            count, versions, omitted = await async_worker(self.hass, self._reduce, ctx, data)
             ctx.inputs.removed_devices += count
             changes.extend(versions)
             if omitted:

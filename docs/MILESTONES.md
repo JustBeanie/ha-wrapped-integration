@@ -65,8 +65,9 @@ Supporting both 2026.1 and 2026.10+ needed one shim: HA 2026.10 replaced voluptu
 deterministic ranking and versioned per-year storage are implemented. Tests use real recorder
 helpers over seeded SQLite fixtures and verify numeric results, sparse data, units, permissions,
 reloads and failed writes. The insight calculations and limitations are in [INSIGHTS.md](INSIGHTS.md).
-The panel and card player remain M3 work; personal recaps remain M4 work. M0's outstanding
-measurements are still tracked separately.
+M2 is merged and its reproducible saved-year exit check is verified; the GitHub milestone is
+closed. The M3 player and completed M4 slices are also merged. M0's outstanding measurements
+are still tracked separately.
 
 ## M3: Story player
 
@@ -97,18 +98,18 @@ use retained counts and durations with explicit coverage limits. Queries are exe
 SQLite, MariaDB 11.4 and PostgreSQL 17 fixtures. Persistent in-panel opt-out, provider exclusions,
 privacy-aware cache invalidation and publication checks are implemented. Owned person/mobile-app
 sources, selected calendar/to-do inventories, 17 personal insight plugins and evidence-threshold
-archetypes are implemented on the personal-recaps branch. Calendars count scheduled starts,
+archetypes are implemented. Calendars count scheduled starts,
 not attendance; Assist counts are unavailable because no supported per-user hook was found.
-Nightly roll-ups are implemented on the rollup branch: completed local days, startup backfill,
+Nightly roll-ups cover completed local days, startup backfill,
 downtime catch-up, idempotent daily files, current-policy filtering and opt-out cleanup. Saved
-counts and owned presence feed recaps without overlapping raw history. The home-catalogue branch
-adds thirteen Home plugins, daily trigger buckets, media source/app durations, normalized
-power/volume statistics and verified recording-session bounds for durations. The household-presence
-branch adds unique local home days and simultaneous known-away hours, including per-person saved
-proofs, current-roster filtering and opt-out cleanup of the unseparable composite. The system-observations
-branch adds prospective device removals, observed Core-version transitions and proven cumulative
+counts and owned presence feed recaps without overlapping raw history. Thirteen additional Home
+plugins use daily trigger buckets, media source/app durations, normalized power/volume statistics
+and verified recording-session bounds for durations. Household presence adds unique local home
+days and simultaneous known-away hours, including per-person saved proofs, current-roster filtering
+and opt-out cleanup of the unseparable composite. System observations cover prospective device
+removals, observed Core-version transitions and proven cumulative
 vacuum-area meters. Initial Core observation is a baseline, not an upgrade; absent registry history
-is not reconstructed. The temperature-placement branch adds optional native HA selectors for
+is not reconstructed. Optional native HA selectors support
 indoor/outdoor sensors, separate classified extrema with current room names, provider exclusions,
 conflict validation and cache invalidation. Issue #28 remains open for the reliability
 definition/evidence. The real-instance
@@ -124,6 +125,15 @@ logbook comparison and M0/M5 performance measurements remain separate exit check
 - Share PNGs with name redaction; summary grid.
 - `auto_generate` schedule (1 Dec preview, 1 Jan final) and optional ready notifications.
 - Measure and meet the SPEC §9 budgets on the large instance.
+
+**In progress (2026-12-03):** the cancellation foundation uses attempt IDs, permission-checked
+WebSocket stop requests, live executor-work updates and cooperative worker checkpoints. A stopping
+job retains its slot until actual work drains. Final publication finishes before unload releases
+its lock, and cancellation preserves the previous recap version. Unchanged privacy saves do not
+stop running work. [GENERATION.md](GENERATION.md) documents the API and lifecycle guarantees.
+Issue #30 remains open for the panel control, status sensor and restart recovery from cached
+computation chunks. The source/entity/month cache, hard query budgets, scheduling, share images,
+entities, repairs and large-instance performance exit check remain pending.
 
 ## M6: AI narration
 

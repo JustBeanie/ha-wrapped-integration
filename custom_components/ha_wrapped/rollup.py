@@ -20,6 +20,7 @@ from .providers.activity import ActivityProvider
 from .providers.household import HouseholdPresenceProvider
 from .providers.personal import PhoneActivityProvider, PresenceProvider
 from .rollup_data import encode, encode_presence
+from .work import async_join, async_worker
 
 if TYPE_CHECKING:
     from .models import JobManager, WrappedConfigEntry
@@ -100,6 +101,11 @@ class RollupCoordinator:
         if self._task is not None:
             self._task.cancel()
 
+    async def async_wait_stopped(self) -> None:
+        """Join the current recorder chunk before unloading its owning entry."""
+        if self._task is not None:
+            await async_join(asyncio.gather(self._task, return_exceptions=True))
+
     async def async_run(self) -> None:
         """Replace completed days idempotently; a failed day remains retryable on the next run."""
         self.error, self.backfilled = None, 0
@@ -158,7 +164,7 @@ class RollupCoordinator:
         ctx = PeriodContext(day_period(day, timezone), Inputs())
         await ActivityProvider(self.hass, policy, capture=True).collect(ctx)
         await HouseholdPresenceProvider(self.hass, policy).collect(ctx)
-        data = await self.hass.async_add_executor_job(encode, ctx, policy)
+        data = await async_worker(self.hass, encode, ctx, policy)
         for user in await self.hass.auth.async_get_users():
             if not eligible_user(user) or user.id in settings.excluded_users:
                 continue
@@ -175,7 +181,7 @@ class RollupCoordinator:
         # Opt-out cleanup cannot finish before this publication finishes or is rejected.
         async with self.jobs.publication_lock:
             self._check_policy(snapshot, timezone)
-            await self.storage.put(day.isoformat(), data)
+            await async_join(self.storage.put(day.isoformat(), data))
             self._check_policy(snapshot, timezone)
 
     def _check_policy(self, snapshot: str, timezone: str) -> None:

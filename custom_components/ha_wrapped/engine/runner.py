@@ -42,6 +42,7 @@ from custom_components.ha_wrapped.providers.rollups import (
     SavedPersonalProvider,
 )
 from custom_components.ha_wrapped.providers.statistics import StatisticsProvider
+from custom_components.ha_wrapped.work import async_worker
 
 from .story import Candidate, assemble
 from .types import Inputs, Insight, Period, PeriodContext, Provider
@@ -186,7 +187,7 @@ async def generate(
             skipped[insight.id] = "Insufficient matching data or coverage for this period."
         progress(0.6 + 0.3 * (index + 1) / max(1, len(insights)))
     return Story(
-        await hass.async_add_executor_job(assemble, ctx, candidates),
+        await async_worker(hass, assemble, ctx, candidates),
         skipped,
         tuple(sorted(ctx.inputs.capabilities)),
         ctx.inputs.unavailable,

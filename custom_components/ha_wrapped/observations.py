@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from .observation_storage import allows_snapshot
 from .providers.access import async_source_policy
+from .work import async_join
 
 if TYPE_CHECKING:
     from .models import JobManager, WrappedConfigEntry
@@ -81,7 +82,7 @@ class ObservationCoordinator:
     async def async_flush(self) -> None:
         """Wait for an already-started publication before entry task cancellation."""
         if self._task is not None:
-            await asyncio.shield(self._task)
+            await async_join(asyncio.gather(self._task, return_exceptions=True))
 
     def _capture(self, device_id: str) -> None:
         device = dr.async_get(self.hass).async_get(device_id)
@@ -184,7 +185,7 @@ class ObservationCoordinator:
                         and token == self.jobs.settings.privacy_token(0)
                         and allows_snapshot(source, policy)
                     ):
-                        await self.storage.record_removal(when, source)
+                        await async_join(self.storage.record_removal(when, source))
                         if self.error == WRITE_ERROR:
                             self.error = None
                 if self._pending and self._pending[0] is item:

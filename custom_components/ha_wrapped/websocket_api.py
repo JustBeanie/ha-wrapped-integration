@@ -56,6 +56,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_info)
     websocket_api.async_register_command(hass, ws_recap_get)
     websocket_api.async_register_command(hass, ws_generate)
+    websocket_api.async_register_command(hass, ws_cancel)
     websocket_api.async_register_command(hass, ws_status)
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_privacy_set)
@@ -313,6 +314,39 @@ async def ws_generate(
         )
         return
     connection.send_result(msg["id"], {"job": job.as_dict()})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_wrapped/cancel", vol.Required("job_id"): str, **KEY_SCHEMA}
+)
+@websocket_api.async_response
+async def ws_cancel(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Cancel only the authorized current attempt; a stale request cannot stop its replacement."""
+    if (entry := _entry_or_error(hass, connection, msg["id"])) is None:
+        return
+    try:
+        key = await async_resolve_key(
+            hass,
+            msg["scope"],
+            msg.get("year"),
+            msg.get("user_id"),
+            connection.user.id,
+            month=msg.get("month"),
+            start=msg.get("start"),
+            end=msg.get("end"),
+        )
+        check_generate(connection.user, entry.runtime_data.settings, key)
+        check_view(connection.user, entry.runtime_data.settings, key)
+    except InvalidRequestError as err:
+        connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, MESSAGES[err.reason])
+        return
+    except PermissionDeniedError as err:
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
+        return
+    accepted = entry.runtime_data.jobs.async_cancel(key, msg["job_id"])
+    connection.send_result(msg["id"], {"cancel_requested": accepted})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "ha_wrapped/status"})
