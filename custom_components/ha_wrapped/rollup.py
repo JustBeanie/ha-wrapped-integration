@@ -17,6 +17,7 @@ from .engine.types import Inputs, Period, PeriodContext
 from .permissions import PermissionDeniedError, eligible_user
 from .providers.access import SourcePolicy, async_source_policy
 from .providers.activity import ActivityProvider
+from .providers.household import HouseholdPresenceProvider
 from .providers.personal import PhoneActivityProvider, PresenceProvider
 from .rollup_data import encode, encode_presence
 
@@ -156,6 +157,7 @@ class RollupCoordinator:
         policy = await self._policy()
         ctx = PeriodContext(day_period(day, timezone), Inputs())
         await ActivityProvider(self.hass, policy, capture=True).collect(ctx)
+        await HouseholdPresenceProvider(self.hass, policy).collect(ctx)
         data = await self.hass.async_add_executor_job(encode, ctx, policy)
         for user in await self.hass.auth.async_get_users():
             if not eligible_user(user) or user.id in settings.excluded_users:

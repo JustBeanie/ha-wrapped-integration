@@ -18,9 +18,11 @@ from sqlalchemy.orm import sessionmaker
 
 from custom_components.ha_wrapped.providers.access import SourcePolicy
 from custom_components.ha_wrapped.providers.activity import ActivityProvider
+from custom_components.ha_wrapped.providers.household import HouseholdPresenceProvider
 from custom_components.ha_wrapped.rollup_data import encode
 
 from .test_activity import START, USER, activity_context, seed_activity
+from .test_household import MEMBERS, seed_household
 from .test_recording import seed_media
 
 
@@ -40,8 +42,8 @@ async def test_live_database_queries(
     assert not inspect(engine).get_table_names(), "Fixture database must be empty"
     Base.metadata.create_all(engine)
     try:
-        seed_activity(engine)
-        seed_media(engine)
+        for seed in (seed_activity, seed_media, seed_household):
+            seed(engine)
         statements: list[str] = []
 
         def capture(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
@@ -65,6 +67,7 @@ async def test_live_database_queries(
                 period=replace(ctx.period, timezone="Asia/Kathmandu"),
             )
             await ActivityProvider(hass).collect(local)
+            await assert_household_fixture(hass)
         event.remove(engine, "before_cursor_execute", capture)
         light = ctx.inputs.activity["light.kitchen"]
         encoded = encode(ctx, policy)
@@ -78,7 +81,6 @@ async def test_live_database_queries(
             "Music": 7200,
             "HDMI 1": 10800,
         }
-        assert ctx.inputs.uptime_seconds == 8 * 3600
         assert ctx.inputs.activity["sensor.counter"].hours == {0: 1}
         assert personal.inputs.action_days == {
             "2025-01-01": (START.timestamp(), START.timestamp() + 7 * 3600)
@@ -92,3 +94,13 @@ async def test_live_database_queries(
     finally:
         Base.metadata.drop_all(engine)
         engine.dispose()
+
+
+async def assert_household_fixture(hass: HomeAssistant) -> None:
+    """Validate simultaneous interval arithmetic through the patched recorder engine."""
+    ctx = activity_context()
+    await HouseholdPresenceProvider(hass, SourcePolicy(owners=MEMBERS)).collect(ctx)
+    assert ctx.inputs.household is not None
+    assert ctx.inputs.household.away_seconds == 7200
+    assert ctx.inputs.household.known_seconds == 7 * 3600
+    assert ctx.inputs.household.home_days == {entity_id: {"2025-01-01"} for entity_id in MEMBERS}

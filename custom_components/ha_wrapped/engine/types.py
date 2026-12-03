@@ -24,6 +24,7 @@ class Capability(StrEnum):
     MANUAL_SHARE = "manual_share"
     PHONE = "phone"
     SYSTEM_HISTORY = "system_history"
+    HOUSEHOLD_PRESENCE = "household_presence"
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,10 +153,24 @@ class Inputs:
     uptime_seconds: float = 0
     uptime_coverage: Coverage | None = None
     uptime_sources: tuple[str, ...] = ()
+    household: HouseholdPresence | None = None
     rollup_changes: dict[tuple[str, str, str | None], ActorActivity] = field(default_factory=dict)
     rollup_events: dict[tuple[str, str, str | None, str | None, str], int] = field(
         default_factory=dict
     )
+
+
+@dataclass(slots=True)
+class HouseholdPresence:
+    """Per-source home-day proofs and a separately guarded simultaneous-away aggregate."""
+
+    members: dict[str, str] = field(default_factory=dict)
+    home_days: dict[str, set[str]] = field(default_factory=dict)
+    away_seconds: float = 0
+    known_seconds: float = 0
+    away_eligible: bool = True
+    coverage: Coverage | None = None
+    sources: tuple[str, ...] = ()
 
 
 @dataclass(slots=True)

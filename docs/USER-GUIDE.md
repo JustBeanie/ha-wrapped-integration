@@ -73,6 +73,14 @@ History-helper fallback cannot enforce actor exclusions, so its state counts are
 while those exclusions apply. Source availability explains these omissions; each remaining fact
 keeps its own coverage details.
 
+Home Wrapped can show days when a tracked person was recorded home and hours when every tracked
+person was recorded away at the same time. These are observations from mapped `person` entities,
+not a count of guests or proof that a building was empty. Unknown states, missing history and
+recording gaps cannot establish all-away. Excluding a person suppresses the shared away card.
+Opting out erases that person's saved home-day evidence and invalidates shared away totals;
+other people's positive home-day evidence remains available. Changing the tracked group or its
+ownership also invalidates a previously saved group's shared away total.
+
 ## Sources for My Wrapped
 
 Open **Wrapped → My Wrapped privacy → Sources for My Wrapped**. Person and mobile-app entities

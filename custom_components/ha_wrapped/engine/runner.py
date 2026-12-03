@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from custom_components.ha_wrapped.insights.activity import DETAIL_INSIGHTS
 from custom_components.ha_wrapped.insights.catalogue import CATALOGUE_INSIGHTS
 from custom_components.ha_wrapped.insights.home import INSIGHTS
+from custom_components.ha_wrapped.insights.household import HOUSEHOLD_INSIGHTS
 from custom_components.ha_wrapped.insights.personal import PERSONAL_INSIGHTS
 from custom_components.ha_wrapped.privacy import PersonalSources
 from custom_components.ha_wrapped.providers.access import async_source_policy
@@ -25,6 +26,7 @@ from custom_components.ha_wrapped.providers.home import (
     SystemProvider,
     UserProvider,
 )
+from custom_components.ha_wrapped.providers.household import HouseholdPresenceProvider
 from custom_components.ha_wrapped.providers.personal import (
     ManualShareProvider,
     PersonalInventoryProvider,
@@ -33,6 +35,7 @@ from custom_components.ha_wrapped.providers.personal import (
 )
 from custom_components.ha_wrapped.providers.rollups import (
     SavedActivityProvider,
+    SavedHouseholdProvider,
     SavedPersonalProvider,
 )
 from custom_components.ha_wrapped.providers.statistics import StatisticsProvider
@@ -75,6 +78,7 @@ async def generate(
         *INSIGHTS,
         *DETAIL_INSIGHTS,
         *CATALOGUE_INSIGHTS,
+        *HOUSEHOLD_INSIGHTS,
         *PERSONAL_INSIGHTS,
     ),
     period: Period | None = None,
@@ -128,6 +132,9 @@ async def generate(
             SystemProvider(hass),
             StatisticsProvider(hass, policy),
             activity,
+            SavedHouseholdProvider(hass, policy, rollup_storage)
+            if rollup_storage is not None
+            else HouseholdPresenceProvider(hass, policy),
         )
         if scope == "home"
         else (

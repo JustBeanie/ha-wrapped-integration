@@ -9,7 +9,14 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.ha_wrapped.engine.types import Capability, Inputs, Period, PeriodContext
+from custom_components.ha_wrapped.engine.types import (
+    Capability,
+    HouseholdPresence,
+    Inputs,
+    Period,
+    PeriodContext,
+)
+from custom_components.ha_wrapped.household_data import decode_household, merge_household
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.rollup_data import (
     decode_presence,
@@ -21,6 +28,7 @@ from custom_components.ha_wrapped.rollup_storage import RollupStorage
 
 from .access import SourcePolicy
 from .activity import ActivityProvider, day_end
+from .household import HouseholdPresenceProvider
 from .personal import PhoneActivityProvider, PresenceProvider, require_owner
 
 TIMEZONE_NOTE = (
@@ -96,6 +104,56 @@ class SavedActivityProvider(ActivityProvider):
             partial
         )
         await self.hass.async_add_executor_job(merge_activity, ctx.inputs, partial.inputs)
+
+
+class SavedHouseholdProvider(HouseholdPresenceProvider):
+    """Use one whole saved day or its retained raw gap, never both."""
+
+    def __init__(self, hass: HomeAssistant, policy: SourcePolicy, storage: RollupStorage) -> None:
+        """Use the same roster and session rules as nightly collection."""
+        super().__init__(hass, policy)
+        self.storage = storage
+
+    async def collect(self, ctx: PeriodContext) -> None:
+        """Stream daily evidence, falling back for legacy days without household reductions."""
+        if ctx.scope != "home" or self.policy.scope != "home":
+            raise PermissionDeniedError("other_user")
+        dates = await self.storage.dates()
+        gap: datetime | None = None
+        for day, window, complete in day_windows(ctx.period):
+            if complete and day in dates and dates[day] != ctx.period.timezone:
+                ctx.inputs.unavailable["S12.timezone"] = TIMEZONE_NOTE
+            saved = (
+                await self.storage.get(day, ctx.period.timezone)
+                if complete and dates.get(day) == ctx.period.timezone
+                else None
+            )
+            if saved is None or saved.get("household") is None:
+                gap = gap or window.start
+                continue
+            if gap is not None:
+                await self._raw_household(ctx, Period(gap, window.start, ctx.period.timezone))
+                gap = None
+            self._merge_household(ctx, decode_household(saved["household"], self.policy))
+        if gap is not None:
+            await self._raw_household(ctx, Period(gap, ctx.period.end, ctx.period.timezone))
+
+    async def _raw_household(self, ctx: PeriodContext, period: Period) -> None:
+        partial = PeriodContext(period, Inputs())
+        await HouseholdPresenceProvider(self.hass, self.policy).collect(partial)
+        ctx.inputs.unavailable.update(partial.inputs.unavailable)
+        if partial.inputs.household is not None:
+            self._merge_household(ctx, partial.inputs.household)
+
+    def _merge_household(self, ctx: PeriodContext, data: HouseholdPresence) -> None:
+        ctx.inputs.household = merge_household(ctx.inputs.household, data)
+        if not ctx.inputs.household.away_eligible:
+            ctx.inputs.unavailable["S12.household.away"] = (
+                "All-away is omitted because the tracked roster, "
+                "ownership or privacy policy changed."
+            )
+        if data.home_days or data.known_seconds:
+            ctx.inputs.capabilities.add(Capability.HOUSEHOLD_PRESENCE)
 
 
 class SavedPersonalProvider:
