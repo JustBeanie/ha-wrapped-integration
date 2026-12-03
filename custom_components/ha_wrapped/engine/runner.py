@@ -125,14 +125,14 @@ async def generate(
         else ActivityProvider(hass, policy)
     )
     presence: Provider = (
-        SavedPersonalProvider(hass, policy, rollup_storage, "presence")
+        SavedPersonalProvider(hass, policy, rollup_storage, "presence", checkpoints)
         if rollup_storage is not None
-        else PresenceProvider(hass, policy)
+        else PresenceProvider(hass, policy, checkpoints)
     )
     phone: Provider = (
-        SavedPersonalProvider(hass, policy, rollup_storage, "phone")
+        SavedPersonalProvider(hass, policy, rollup_storage, "phone", checkpoints)
         if rollup_storage is not None
-        else PhoneActivityProvider(hass, policy)
+        else PhoneActivityProvider(hass, policy, checkpoints)
     )
     sources = (
         providers

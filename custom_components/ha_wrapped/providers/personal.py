@@ -14,24 +14,29 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from custom_components.ha_wrapped.checkpoints import digest
 from custom_components.ha_wrapped.engine.types import (
     Capability,
     Coverage,
     Inputs,
     InventoryCount,
+    Period,
     PeriodContext,
     Presence,
 )
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.privacy import PersonalSources
-from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
+from custom_components.ha_wrapped.work import async_recorder, async_worker, work_checkpoint
 
 from . import recorder_helpers as history
 from .access import SourcePolicy, async_source_policy
 from .activity import HELPER_WINDOW, INVALID, ActivityProvider, day_end
+from .presence_checkpoints import encode, restore
 from .recording import has_boundary, intersect, recording_windows
+from .statistics_checkpoints import months
 
 if TYPE_CHECKING:
+    from custom_components.ha_wrapped.checkpoints import CheckpointSession
     from custom_components.ha_wrapped.rollup_storage import RollupStorage
 
 
@@ -49,10 +54,17 @@ class PresenceProvider:
     """S3/S10: one user's primary person, or a proven owned mobile tracker."""
 
     id = "S3.presence"
+    checkpoint_labels: frozenset[str] | None = None
 
-    def __init__(self, hass: HomeAssistant, policy: SourcePolicy) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        policy: SourcePolicy,
+        checkpoints: CheckpointSession | None = None,
+    ) -> None:
         """Bind the same ownership and exclusions used for attributed actions."""
         self.hass, self.policy = hass, policy
+        self.checkpoints = checkpoints
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Read short helper windows with attributes disabled, preferring person entities."""
@@ -102,16 +114,87 @@ class PresenceProvider:
                 "Recording-session bounds are unavailable for this schema; "
                 "held states may include downtime."
             )
-        for span in intersect(runs, start, end):
-            cursor = span.start
-            while cursor < span.end:
-                stop = min(cursor + HELPER_WINDOW, span.end)
-                boundary = await async_recorder(
-                    self.hass, has_boundary, self.hass, entity_id, cursor, span.session_start
+        recorder = get_instance(self.hass)
+        database = digest([recorder.db_url, recorder.schema_version])
+        source = self.id.partition(".")[0]
+        # Daily raw gaps must coexist with other days for this entity in the same month.
+        key = f"{self.id}:{entity_id}:{digest(ctx.period.as_dict())}"
+        for month, left, right in months(Period(start, end, ctx.period.timezone)):
+            spans = intersect(runs, left, right)
+            cacheable = (
+                self.checkpoints if right < end or ctx.period.end <= dt_util.utcnow() else None
+            )
+            saved = await cacheable.get(source, month) if cacheable else {}
+            fingerprint = (
+                await async_worker(
+                    self.hass,
+                    digest,
+                    [
+                        "presence-v1",
+                        database,
+                        ctx.period.as_dict(),
+                        key,
+                        left.isoformat(),
+                        right.isoformat(),
+                        [
+                            [
+                                span.start.isoformat(),
+                                span.end.isoformat(),
+                                span.session_start.isoformat(),
+                            ]
+                            for span in spans
+                        ],
+                        await async_worker(self.hass, encode, presence, self.checkpoint_labels),
+                    ],
                 )
-                await async_recorder(self.hass, self._reduce, ctx, presence, cursor, stop, boundary)
-                cursor = stop
+                if cacheable
+                else ""
+            )
+            item = saved.get(key)
+            if (
+                isinstance(item, dict)
+                and item.get("input") == fingerprint
+                and item.get("output") == await async_worker(self.hass, digest, item.get("data"))
+                and (
+                    restored := await async_worker(
+                        self.hass,
+                        restore,
+                        presence,
+                        item.get("data"),
+                        Period(start, right, ctx.period.timezone),
+                        self.checkpoint_labels,
+                    )
+                )
+                is not None
+            ):
+                presence = restored
                 await asyncio.sleep(0)
+                continue
+            for span in spans:
+                cursor = span.start
+                while cursor < span.end:
+                    stop = min(cursor + HELPER_WINDOW, span.end)
+                    boundary = await async_recorder(
+                        self.hass, has_boundary, self.hass, entity_id, cursor, span.session_start
+                    )
+                    await async_recorder(
+                        self.hass, self._reduce, ctx, presence, cursor, stop, boundary
+                    )
+                    cursor = stop
+                    await asyncio.sleep(0)
+            if cacheable:
+                data = await async_worker(self.hass, encode, presence, self.checkpoint_labels)
+                saved[key] = {
+                    "input": fingerprint,
+                    "output": await async_worker(self.hass, digest, data),
+                    "data": data,
+                }
+                await cacheable.put(source, month, saved)
+        if self.checkpoints and self.checkpoints.failed:
+            ctx.inputs.unavailable[f"{self.id}.checkpoints"] = (
+                "Some computation checkpoints are unavailable; "
+                "remaining history was read from recorder."
+            )
         return presence
 
     def _reduce(
@@ -189,6 +272,7 @@ class PhoneActivityProvider(PresenceProvider):
     """S10: allowlisted activity labels from proven owned mobile-app sensors."""
 
     id = "S10.activity"
+    checkpoint_labels = ACTIVITIES
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Do not turn phone location, network names or arbitrary sensor text into facts."""
