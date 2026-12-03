@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
@@ -36,7 +37,8 @@ from .const import (
 )
 from .engine.types import Period
 from .privacy import SIGNAL_PRIVACY_CHANGED, PersonalSources, PrivacyPreferences
-from .work import WorkCancelledError, async_join, cancel_signal, work_completed
+from .recovery import PendingGeneration, RecoveryStorage
+from .work import WorkCancelledError, async_join, cancel_signal, work_checkpoint, work_completed
 
 if TYPE_CHECKING:
     from .observations import ObservationCoordinator
@@ -170,6 +172,13 @@ class Job:
     work_units: int = 0
     signal: Event = field(default_factory=Event, repr=False)
     snapshot: str = field(default="", repr=False)
+    request_id: str = field(default_factory=lambda: uuid4().hex, repr=False)
+    actor_id: str | None = field(default=None, repr=False)
+    source_snapshot: str = field(default="", repr=False)
+    target_version: int = field(default=0, repr=False)
+    begun: bool = field(default=False, repr=False)
+    preserve_request: bool = field(default=False, repr=False)
+    resumed: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict."""
@@ -185,6 +194,7 @@ class Job:
             and not self.publishing
             and not self.cancel_requested,
             "work_units": self.work_units,
+            "resumed": self.resumed,
         }
 
 
@@ -250,6 +260,120 @@ class JobManager:
         self.rollup_storage = RollupStorage(hass, entry.entry_id)
         self.observation_storage = ObservationStorage(hass, entry.entry_id)
         self.checkpoint_storage = CheckpointStorage(hass, entry.entry_id)
+        self.recovery_storage = RecoveryStorage(hass, entry.entry_id)
+        self._pending: PendingGeneration | None = None
+        self._restoring = False
+        self._restore_task: asyncio.Task[None] | None = None
+        self.recovery_error: str | None = None
+        self._controls: set[asyncio.Future[Any]] = set()
+
+    async def _async_control[T](self, operation: Awaitable[T]) -> T:
+        task = asyncio.ensure_future(operation)
+        self._controls.add(task)
+        try:
+            return await async_join(task)
+        finally:
+            self._controls.discard(task)
+
+    @property
+    def recovery_status(self) -> dict[str, Any]:
+        """Expose operational state without the saved caller, target or privacy identifiers."""
+        return {
+            "pending": self._pending is not None,
+            "restoring": self._restoring,
+            "error": self.recovery_error,
+        }
+
+    async def async_load_recovery(self) -> None:
+        """Claim startup metadata before the entry starts accepting new requests."""
+        try:
+            self._pending = await self.recovery_storage.load()
+        except ValueError:
+            await self.recovery_storage.clear()
+            self.recovery_error = "Invalid interrupted-generation metadata was discarded."
+
+    @callback
+    def async_restore(self, _hass: HomeAssistant) -> None:
+        """Schedule one recovery after HA startup; never poll or retry in an idle loop."""
+        if self._pending is None or self._stopping or self._running or self._restoring:
+            return
+        self._restoring = True
+        self._restore_task = self._entry.async_create_background_task(
+            self._hass, self._async_restore(), "ha_wrapped restore generation", eager_start=False
+        )
+
+    async def _async_restore(self) -> None:
+        from .helpers import InvalidRequestError  # noqa: PLC0415
+        from .permissions import PermissionDeniedError  # noqa: PLC0415
+
+        pending = self._pending
+        try:
+            if pending is None or self._stopping:
+                return
+            try:
+                await self._async_restore_pending(pending)
+            except (InvalidRequestError, PermissionDeniedError, ValueError):
+                self.recovery_error = (
+                    "The interrupted request is no longer eligible or its sources changed. "
+                    "Generate again."
+                )
+                await self.recovery_storage.clear(pending.request_id)
+                self._pending = None
+        except (OSError, HomeAssistantError) as err:
+            self._recovery_failed(err)
+        finally:
+            self._restoring = False
+
+    async def _async_restore_pending(self, pending: PendingGeneration) -> None:
+        from .permissions import PermissionDeniedError  # noqa: PLC0415
+
+        key = RecapKey(**pending.key)
+        await self._async_authorize(key, pending.actor_id)
+        await self._async_check_privacy(key, pending.privacy_token)
+        if pending.source_token != self._source_token():
+            raise PermissionDeniedError("privacy_changed")
+        previous = await self._storage.get(key)
+        version = previous.version if previous else 0
+        if version >= pending.version:
+            await self.recovery_storage.clear(pending.request_id)
+            self._pending = None
+        elif version + 1 != pending.version:
+            raise ValueError("Interrupted generation version no longer matches storage")
+        elif not self._stopping:
+            self._start(key, actor_id=pending.actor_id, recovery=pending)
+
+    def _source_token(self) -> str:
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+        recorder = get_instance(self._hass)
+        return hashlib.sha256(
+            json.dumps([recorder.db_url, recorder.schema_version]).encode()
+        ).hexdigest()
+
+    async def _async_authorize(self, key: RecapKey, actor_id: str | None) -> None:
+        from .helpers import InvalidRequestError, async_resolve_key  # noqa: PLC0415
+        from .permissions import PermissionDeniedError, check_generate  # noqa: PLC0415
+
+        actor = await self._hass.auth.async_get_user(actor_id) if actor_id is not None else None
+        if actor_id is not None and (actor is None or not actor.is_active):
+            raise PermissionDeniedError("unknown_user")
+        resolved = await async_resolve_key(
+            self._hass,
+            key.scope,
+            key.year,
+            key.user_id,
+            actor_id,
+            month=key.month,
+            start=key.start,
+            end=key.end,
+        )
+        if resolved != key:
+            raise InvalidRequestError("invalid_period")
+        check_generate(actor, self.settings, key)
+
+    def _recovery_failed(self, err: Exception) -> None:
+        self.recovery_error = "Generation recovery metadata could not be saved. Try again."
+        _LOGGER.warning("Generation recovery metadata unavailable (%s)", type(err).__name__)
 
     @property
     def settings(self) -> Settings:
@@ -299,7 +423,9 @@ class JobManager:
 
     async def async_set_opt_out(self, user_id: str, opted_out: bool) -> None:
         """Revoke reads first, then serialize deletion against a job's publication."""
-        await async_join(self._async_set_opt_out(user_id, opted_out))
+        if self._stopping:
+            raise OSError("Wrapped is stopping; retry the privacy request after reload")
+        await self._async_control(self._async_set_opt_out(user_id, opted_out))
 
     async def _async_set_opt_out(self, user_id: str, opted_out: bool) -> None:
         await self.privacy.async_load()
@@ -315,10 +441,14 @@ class JobManager:
                 await self.rollup_storage.purge_user(user_id)
                 await self.observation_storage.purge_user(user_id)
                 await self.checkpoint_storage.remove()
+                await self.recovery_storage.clear()
+                self._pending = None
 
     async def async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
         """Persist selections before invalidating stories generated with previous consent."""
-        await async_join(self._async_set_sources(user_id, sources))
+        if self._stopping:
+            raise OSError("Wrapped is stopping; retry the source request after reload")
+        await self._async_control(self._async_set_sources(user_id, sources))
 
     async def _async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
         from .permissions import PermissionDeniedError  # noqa: PLC0415
@@ -372,12 +502,28 @@ class JobManager:
                 )
 
     @callback
-    def async_start(self, key: RecapKey) -> Job:
+    def async_start(self, key: RecapKey, *, actor_id: str | None = None) -> Job:
         """Start a job for `key`. Raises AlreadyRunningError if one is running."""
+        if self._restoring:
+            raise AlreadyRunningError
+        return self._start(key, actor_id=actor_id)
+
+    @callback
+    def _start(
+        self, key: RecapKey, *, actor_id: str | None, recovery: PendingGeneration | None = None
+    ) -> Job:
         self._check_target(key)
         if self._running is not None or self._stopping:
             raise AlreadyRunningError
-        job = Job(key=key)
+        pending = recovery or self._pending
+        job = Job(key=key, actor_id=actor_id, resumed=recovery is not None)
+        if pending is not None:
+            job.request_id = pending.request_id
+        if recovery is not None:
+            job.snapshot = recovery.privacy_token
+            job.source_snapshot = recovery.source_token
+            job.target_version = recovery.version
+        self._pending = None
         self._last_work_update = 0.0
         self._running = job
         self.jobs[key] = job
@@ -404,12 +550,15 @@ class JobManager:
 
         context = work_completed.set(completed)
         cancellation = cancel_signal.set(job.signal)
+        job.begun = True
         try:
+            work_checkpoint()
             await self.privacy.async_load()
             self._check_target(job.key)
+            token = await self._async_prepare(job)
             async with self.work_lock:
-                token = await self._async_privacy_token(job.key)
-                job.snapshot = token
+                await self._async_check_privacy(job.key, token)
+                await self._async_authorize(job.key, job.actor_id)
                 recap = await self._async_build(job)
             async with self.publication_lock:
                 job.publishing = True
@@ -431,12 +580,43 @@ class JobManager:
         finally:
             work_completed.reset(context)
             cancel_signal.reset(cancellation)
-            self._finish(job)
+            await async_join(self._async_finalize(job))
+
+    async def _async_prepare(self, job: Job) -> str:
+        from .permissions import PermissionDeniedError  # noqa: PLC0415
+
+        await self._async_authorize(job.key, job.actor_id)
+        token = await self._async_privacy_token(job.key)
+        previous = await self._storage.get(job.key)
+        version = previous.version + 1 if previous else 1
+        source = self._source_token()
+        if job.resumed and (job.snapshot, job.target_version, job.source_snapshot) != (
+            token,
+            version,
+            source,
+        ):
+            raise PermissionDeniedError("privacy_changed")
+        job.snapshot, job.target_version, job.source_snapshot = token, version, source
+        async with self.publication_lock:
+            await self._async_check_privacy(job.key, token)
+            await self._async_authorize(job.key, job.actor_id)
+            await async_join(
+                self.recovery_storage.save(
+                    PendingGeneration(
+                        job.request_id, job.key.as_dict(), job.actor_id, token, source, version
+                    )
+                )
+            )
+            await self._async_check_privacy(job.key, token)
+        self.recovery_error = None
+        return token
 
     async def _async_publish(self, job: Job, recap: Recap, token: str) -> Recap:
+        await self._async_authorize(job.key, job.actor_id)
         await self._async_check_privacy(job.key, token)
         recap = replace(recap, privacy_token=token)
         await self._storage.save(recap)
+        await self._async_authorize(job.key, job.actor_id)
         await self._async_check_privacy(job.key, token)
         self.recaps[job.key] = recap
         job.state = JobState.READY
@@ -445,6 +625,8 @@ class JobManager:
 
     @callback
     def _finish(self, job: Job) -> None:
+        if job.finished is not None:
+            return
         job.finished = dt_util.utcnow()
         if self._running is job:
             self._running = None
@@ -454,6 +636,20 @@ class JobManager:
     def _cancelled_before_start(self, job: Job, task: asyncio.Task[None]) -> None:
         if task.cancelled() and job.finished is None:
             job.state = JobState.CANCELLED
+            self._task = self._entry.async_create_background_task(
+                self._hass,
+                self._async_finalize(job),
+                "ha_wrapped finish cancelled request",
+                eager_start=False,
+            )
+
+    async def _async_finalize(self, job: Job) -> None:
+        try:
+            if not job.preserve_request:
+                await async_join(self.recovery_storage.clear(job.request_id))
+        except (OSError, HomeAssistantError) as err:
+            self._recovery_failed(err)
+        finally:
             self._finish(job)
 
     async def _async_check_privacy(self, key: RecapKey, token: str) -> None:
@@ -465,8 +661,7 @@ class JobManager:
     async def _async_build(self, job: Job) -> Recap:
         from .engine.runner import generate  # noqa: PLC0415
 
-        previous = await self._storage.get(job.key)
-        version = previous.version + 1 if previous else 1
+        version = job.target_version
         checkpoints = CheckpointSession(
             storage=self.checkpoint_storage,
             key=job.key.as_dict(),
@@ -527,21 +722,50 @@ class JobManager:
         if not job.cancel_requested:
             job.cancel_requested = True
             job.signal.set()
-            if self._task is not None:
+            if self._task is not None and job.begun:
                 self._task.cancel()
             self._async_notify(job)
+        job.preserve_request = False
+        return True
+
+    async def async_request_cancel(self, key: RecapKey, job_id: str) -> bool:
+        """Acknowledge Stop only after the matching recovery record is durably cleared."""
+        if self._stopping:
+            return False
+        return await self._async_control(self._async_request_cancel(key, job_id))
+
+    async def _async_request_cancel(self, key: RecapKey, job_id: str) -> bool:
+        job = self.jobs.get(key)
+        if job is None or job.id != job_id or job.publishing:
+            return False
+        if self._running is job:
+            if not self.async_cancel(key, job_id):
+                return False
+        elif job.state is not JobState.CANCELLED or not job.cancel_requested:
+            return False
+        await self.recovery_storage.clear(job.request_id)
+        self.recovery_error = None
         return True
 
     async def async_wait_stopped(self) -> None:
         """Join the job before config-entry task cancellation or recorder shutdown."""
-        if self._task is not None:
-            await async_join(asyncio.gather(self._task, return_exceptions=True))
+        while controls := [task for task in self._controls if not task.done()]:
+            await async_join(asyncio.gather(*controls, return_exceptions=True))
+        if self._restore_task is not None:
+            await async_join(asyncio.gather(self._restore_task, return_exceptions=True))
+        while (task := self._task) is not None:
+            await async_join(asyncio.gather(task, return_exceptions=True))
+            if self._task is task:
+                break
 
     @callback
     def async_prepare_stop(self) -> None:
         """Reject new requests while unloading and request a safe stop of current work."""
         self._stopping = True
-        self.async_cancel()
+        if (job := self._running) is not None:
+            preserve = job.preserve_request or not job.cancel_requested
+            self.async_cancel()
+            job.preserve_request = preserve
 
 
 @dataclass(slots=True)

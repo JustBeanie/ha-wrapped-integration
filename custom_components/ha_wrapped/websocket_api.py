@@ -9,6 +9,7 @@ from typing import Any
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
@@ -163,7 +164,7 @@ async def ws_privacy_set(
         return
     try:
         await entry.runtime_data.jobs.async_set_opt_out(connection.user.id, msg["opted_out"])
-    except OSError:
+    except (OSError, HomeAssistantError):
         connection.send_error(
             msg["id"],
             "storage_error",
@@ -272,7 +273,7 @@ async def ws_sources_set(
     except PermissionDeniedError as err:
         connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
         return
-    except OSError:
+    except (OSError, HomeAssistantError):
         connection.send_error(
             msg["id"], "storage_error", "Your sources could not be saved. Try again."
         )
@@ -301,7 +302,7 @@ async def ws_generate(
             end=msg.get("end"),
         )
         check_generate(user, entry.runtime_data.settings, key)
-        job = entry.runtime_data.jobs.async_start(key)
+        job = entry.runtime_data.jobs.async_start(key, actor_id=user.id)
     except InvalidRequestError as err:
         connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, MESSAGES[err.reason])
         return
@@ -345,7 +346,13 @@ async def ws_cancel(
     except PermissionDeniedError as err:
         connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
         return
-    accepted = entry.runtime_data.jobs.async_cancel(key, msg["job_id"])
+    try:
+        accepted = await entry.runtime_data.jobs.async_request_cancel(key, msg["job_id"])
+    except (OSError, HomeAssistantError):
+        connection.send_error(
+            msg["id"], "storage_error", "The stop request could not be saved. Try again."
+        )
+        return
     connection.send_result(msg["id"], {"cancel_requested": accepted})
 
 
@@ -365,6 +372,7 @@ def ws_status(
         "running": data.jobs.running is not None,
     }
     if connection.user.is_admin:
+        result["recovery"] = data.jobs.recovery_status
         result["rollups"] = data.rollups.status if data.rollups is not None else None
         result["observations"] = data.observations.status if data.observations is not None else None
         result["recorder"] = {

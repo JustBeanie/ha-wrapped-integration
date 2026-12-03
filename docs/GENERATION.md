@@ -15,6 +15,7 @@ representation. In addition to the scope, period, state and progress, it contain
 | `can_cancel` | Whether this attempt can currently accept a stop request |
 | `cancel_requested` | A stop was accepted; the active worker may still be finishing |
 | `work_units` | Completed executor operations, including recorder queries and reductions; not a row count or percentage |
+| `resumed` | This attempt was automatically recovered from a saved interrupted request |
 
 Send the exact period key and attempt ID from the job response:
 
@@ -34,11 +35,14 @@ to both generate and view the target recap. Home cancellation requires an admini
 stopping another user's personal job also requires the explicit cross-user viewing grant.
 Opted-out or excluded targets remain unavailable.
 
-The result is `{"cancel_requested": true}` when the request was accepted, including a repeated
+The result is `{"cancel_requested": true}` only after the matching recovery request has been
+durably cleared, including a repeated
 request for an already-stopping attempt. It is `false` for a stale ID, a different period,
 no current job, or a job already publishing its result. Invalid and unauthorized requests use
 the normal WebSocket error responses. After acceptance, follow the subscription until the
 job reaches `cancelled`; the acceptance response alone does not mean its worker has stopped.
+If clearing the recovery record fails, the command returns `storage_error`; retry the same
+attempt ID when storage is available. A failed Stop is not acknowledged as durable cancellation.
 
 Executor completions push live updates at most four times per second. Provider milestones,
 stop requests and terminal states also notify immediately. Source exceptions and subscriber
@@ -63,6 +67,42 @@ Unload rejects new requests, stops nightly collection/listeners, joins recap and
 workers, and drains pending observation writes before removing the frontend. Saved rollup
 and observation publications also retain their publication lock until their write finishes.
 
+## Restart recovery
+
+Before source computation begins, Wrapped saves one verified request record containing the
+exact scope/period, original caller, privacy/ownership/timezone snapshot, recorder database/schema
+fingerprint and next recap version. It stores no names, source contents, attributes or credentials.
+Calls from automations keep their existing system authorization; user calls retain the caller's
+identity so later permission changes can be checked.
+
+Config-entry unload and the actual HA stop event reject new work, drain workers and preserve an
+interrupted request. After setup, recovery waits for `homeassistant_started` so source ownership
+and registries are initialized. It rechecks the original caller's active account and generation
+permission, the target user's eligibility, current consent/exclusions, source fingerprint and
+target version. Changed or invalid requests are discarded, with a generic administrator status
+message. It schedules one attempt; there is no polling or automatic failure-retry loop.
+
+The new attempt has a fresh `job_id` and `resumed: true`. It keeps the exact year, month or custom
+dates and reuses eligible completed statistics checkpoints. Other providers read their saved
+daily reductions or available current/retained sources again. A version already saved before
+shutdown is recognized as complete, so recovery does not generate an extra version even if
+clearing the old request was interrupted.
+
+Explicit Stop clears the matching request before success is acknowledged. Opt-out erases pending
+recovery metadata. A manual generation can replace a request waiting for startup; stopping that
+replacement before its worker begins also clears the superseded request. Conditional clearing
+and attempt IDs prevent stale Stop requests from deleting another generation's metadata.
+
+Setup retries when recovery storage cannot be read. Corrupt metadata is discarded safely.
+Recovery failures report generic operational state in the administrator WebSocket status and
+diagnostics; neither exports the stored caller, target, request ID or fingerprints. User-facing
+job updates retain their normal visibility checks. If recovery cannot validate saved version
+data, the request remains saved and can be retried after storage is available.
+
+Unload also joins already-started privacy, source-selection and Stop operations before a new
+runtime can load their state. This prevents a reload from reading consent before an in-flight
+write commits, or an old request from modifying the replacement runtime's recovery metadata.
+
 ## Statistics checkpoints
 
 S1 statistics now save completed entity batches in provider/month files. Each record is a
@@ -70,9 +110,9 @@ reduction through that month, including the previous cumulative reading and adja
 battery state. These boundary values let a retry continue across sparse month boundaries
 without losing consumption or counting a battery rise twice. They are not raw hourly history.
 
-If a generation is interrupted, requesting the same period after reload can reuse completed
-statistics reductions for the next unpublished recap version. The request is not automatically
-restarted on setup yet. Generating after a successful recap uses a new version namespace and
+If a generation is interrupted, recovery or a new request for the same period can reuse completed
+statistics reductions for the next unpublished recap version. Generating after a successful recap
+uses a new version namespace and
 reads statistics again, including historical corrections. Requested month spans whose end has
 not passed are always read again so new readings are included.
 
@@ -116,9 +156,9 @@ returns. This verifies the real failure boundary rather than only making `async_
 
 ## Remaining M5 work
 
-Issue #30 remains open: the stop control in the panel, status sensor and restart recovery
-from computation checkpoints are still pending. Jobs are currently in memory; after an HA
-restart, completed recaps, saved daily reductions and S1 computation checkpoints persist.
+Issue #30 remains open for the stop control in the panel and status sensor. Jobs are currently
+in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
+persist, allowing a new authorized attempt after restart.
 Issue #29 still tracks caching the other source reductions and enforcing SQL time budgets.
 Neither cancellation nor checkpoint reuse establishes the large-instance performance budgets
 in issue #33.
@@ -132,3 +172,7 @@ that completed months are skipped, and verify that the next successful regenerat
 them again. Sparse counters, cross-month battery events, entity-batch interruption, live months,
 database/metadata changes, corrupt records, write verification, bounded eviction and opt-out
 publication races have dedicated coverage.
+Recovery tests fire the real HA stop event and separately exercise integration unload, real HA
+startup and automatic S1 checkpoint reuse. They verify caller demotion/deletion, inactive targets,
+opt-out, changed timezone/database/exclusions, exact personal periods, committed-version deduplication,
+durable Stop failure/retry, corrupt metadata, redacted status and reload during a privacy write.

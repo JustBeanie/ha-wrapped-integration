@@ -335,7 +335,7 @@ async def test_sources_change_during_generation(
     await hass.async_block_till_done()
     await jobs.async_set_sources(hass_admin_user.id, PersonalSources(share_manual_actions=True))
     blocked_job.set()
-    await hass.async_block_till_done(wait_background_tasks=True)
+    await jobs.async_wait_stopped()
     assert job.state is JobState.CANCELLED
     assert await jobs._storage.get(job.key) is None
 
