@@ -186,10 +186,35 @@ busy/cancelled/failed generation, publication barriers, personal metadata redact
 notifications and restore-state regressions. Entity state restoration is HA's standard mechanism;
 it is not a second recap index or proof that a particular recap remains readable after exclusions.
 
+## Recovery across real Core processes
+
+The CI minimum/newer HA matrix also runs `python -m tools.fixtures.recovery_process` outside
+pytest. It creates a new synthetic configuration and SQLite database, then runs three separate
+Core processes against that configuration. The real config flow creates the integration; Core's
+normal config-entry storage restores it. The production action starts work and the production
+startup callback recovers it. Providers and storage are used directly; a barrier pauses the first
+February statistics chunk so the restart occurs after January's checkpoint is committed.
+
+1. The first process generates from 60 days of hourly fixture statistics, reaches the barrier,
+   drains the worker during Core shutdown and exits with Core's restart code, 100.
+2. A new process automatically recovers the same request as a new attempt. Its first S1 data
+   chunk starts in February. The recovered total is 1,440 kWh, version 1, and the request is cleared.
+3. Another process performs no automatic generation or S1 data queries. The saved ready-event
+   timestamp and version-1 digest survive unchanged. Explicit regeneration rereads the baseline,
+   produces the same total as version 2, and preserves the original version's contents.
+
+The verifier checks distinct process IDs, config-entry/request identity, the committed month,
+query bounds, version history and recorder-thread shutdown. Each child has a deadline and a
+separate log. CI retains synthetic reports/logs and excludes the generated HA configuration.
+See [CONTRIBUTING.md](../CONTRIBUTING.md#fresh-process-recovery-fixture) for the local command.
+
+This covers normal Core restart with synthetic SQLite history. Large-instance budgets, other
+source caches and SQL time limits remain independent M5 work.
+
 ## Remaining M5 work
 
-The frontend Stop controls and native status sensor are implemented. Issue #30 remains open
-pending fresh-process restart verification of automatic checkpoint recovery. Jobs are currently
+The frontend Stop controls, native status sensor and fresh-process recovery verifier are implemented.
+Jobs are currently
 in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
 persist, allowing a new authorized attempt after restart.
 Issue #29 still tracks caching the other source reductions and enforcing SQL time budgets.

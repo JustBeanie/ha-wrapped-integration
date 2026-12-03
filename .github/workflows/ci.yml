@@ -61,6 +61,24 @@ jobs:
         run: uv pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-cov home-assistant-frontend
       - name: Pytest (coverage >= 95 %)
         run: python -m pytest -q
+      - name: Native libraries for the real Core fixture
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ ffmpeg libturbojpeg0
+      - name: Recovery across three fresh Core processes
+        timeout-minutes: 10
+        run: python -m tools.fixtures.recovery_process --artifacts "$RUNNER_TEMP/ha-wrapped-recovery"
+      - name: Recovery proof reports and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: core-recovery-${{ matrix.ha }}
+          # Export synthetic reports/logs, never the generated HA config or .storage.
+          path: |
+            ${{ runner.temp }}/ha-wrapped-recovery/reports/*.json
+            ${{ runner.temp }}/ha-wrapped-recovery/logs/*.log
+          if-no-files-found: ignore
+          retention-days: 7
 
   recorder-databases:
     name: Recorder (MariaDB and PostgreSQL)

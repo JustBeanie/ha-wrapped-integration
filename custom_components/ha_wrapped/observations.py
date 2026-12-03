@@ -13,6 +13,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from ._compat import device_config_entry_ids
 from .observation_storage import allows_snapshot
 from .providers.access import async_source_policy
 from .work import async_join
@@ -90,7 +91,7 @@ class ObservationCoordinator:
             return
         old = self._sources.get(device_id, {})
         refs = {key: set(old.get(key, ())) for key in ("entities", "areas", "entries", "owners")}
-        refs["entries"].update(device.config_entries)
+        refs["entries"].update(device_config_entry_ids(device))
         if device.area_id:
             refs["areas"].add(device.area_id)
         unresolved = bool(old.get("unresolved", False))
