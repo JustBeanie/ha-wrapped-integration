@@ -9,6 +9,7 @@ import type {
 } from "../src/types.js";
 import { WrappedCard, WrappedCardEditor } from "../src/card.js";
 import { WrappedPanel } from "../src/panel.js";
+import { samePeriod } from "../src/api.js";
 
 const fact = (
   id: string,
@@ -173,6 +174,31 @@ const personalSources = new Map<string, PersonalSources>();
 let sourcesFailure = false;
 let sourcesDelay = 0;
 let sequence = 1;
+let generationDelay = 100;
+let generationResponseDelay = 0;
+let stopDelay = 0;
+let stopDrainDelay = 100;
+let stopFailure = false;
+let statusDelay = 0;
+let statusFailure = false;
+let jobSequence = 0;
+const jobs = new Map<string, Job>();
+const publishJob = (job: Job, notify = true): void => {
+  const key = JSON.stringify([
+    job.scope,
+    job.user_id,
+    job.year,
+    job.month,
+    job.start,
+    job.end,
+  ]);
+  jobs.set(key, { ...job });
+  if (notify)
+    listeners.forEach((listener) => {
+      listener({ job: { ...job } });
+    });
+};
+const lastJob = (): Job | undefined => [...jobs.values()].at(-1);
 const recap: Recap = {
   scope: "home",
   year: 2025,
@@ -294,33 +320,106 @@ const hass: HomeAssistant = {
         return result as T;
       }
       if (message.type === "ha_wrapped/generate") {
+        if ([...jobs.values()].some((job) => job.state === "generating"))
+          throw new Error(
+            "Another recap is being generated. Try again shortly.",
+          );
         const job = {
+          job_id: `fixture-job-${String(++jobSequence)}`,
+          can_cancel: true,
+          cancel_requested: false,
+          work_units: 10,
+          resumed: false,
           scope: message.scope,
           year: message.year,
           user_id: message.scope === "user" ? hass.user.id : null,
           state: "generating",
           progress: 0.5,
-          started: recap.generated,
+          started: new Date().toISOString(),
           finished: null,
           ...(message.month ? { month: message.month } : {}),
           ...(message.start ? { start: message.start, end: message.end } : {}),
         } as Job;
+        publishJob(job);
         setTimeout(() => {
-          listeners.forEach((listener) => {
-            listener({ job: { ...job, state: "ready", progress: 1 } });
+          const current = [...jobs.values()].find(
+            (candidate) => candidate.job_id === job.job_id,
+          );
+          if (
+            !current ||
+            current.state !== "generating" ||
+            current.cancel_requested
+          )
+            return;
+          publishJob({
+            ...current,
+            state: "ready",
+            progress: 1,
+            can_cancel: false,
+            finished: new Date().toISOString(),
           });
-        }, 100);
+        }, generationDelay);
+        if (generationResponseDelay)
+          await new Promise((resolve) =>
+            setTimeout(resolve, generationResponseDelay),
+          );
         return { job } as T;
       }
-      return {
-        jobs: [],
-        running: false,
+      if (message.type === "ha_wrapped/cancel") {
+        const job = [...jobs.values()].find(
+          (candidate) => candidate.job_id === message.job_id,
+        );
+        const accepted = Boolean(
+          job &&
+          job.scope === message.scope &&
+          samePeriod(job, message as unknown as Job) &&
+          (job.scope === "home" || job.user_id === message.user_id) &&
+          (job.can_cancel || job.cancel_requested),
+        );
+        if (accepted && job && job.state === "generating") {
+          const stopping = {
+            ...job,
+            cancel_requested: true,
+            can_cancel: false,
+          };
+          publishJob(stopping);
+          setTimeout(() => {
+            const current = [...jobs.values()].find(
+              (candidate) => candidate.job_id === job.job_id,
+            );
+            if (current?.state === "generating")
+              publishJob({
+                ...current,
+                state: "cancelled",
+                finished: new Date().toISOString(),
+              });
+          }, stopDrainDelay);
+        }
+        if (stopDelay)
+          await new Promise((resolve) => setTimeout(resolve, stopDelay));
+        if (stopFailure)
+          throw new Error("The stop request could not be saved. Try again.");
+        return { cancel_requested: accepted } as T;
+      }
+      const result = {
+        jobs: [...jobs.values()]
+          .filter((job) =>
+            job.scope === "home"
+              ? hass.user.is_admin
+              : job.user_id === hass.user.id,
+          )
+          .map((job) => ({ ...job })),
+        running: [...jobs.values()].some((job) => job.state === "generating"),
         recorder: {
           dialect: "sqlite",
           schema_version: 53,
           schema_supported: true,
         },
-      } as T;
+      };
+      if (statusDelay)
+        await new Promise((resolve) => setTimeout(resolve, statusDelay));
+      if (statusFailure) throw new Error("Generation status unavailable.");
+      return result as T;
     },
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- mirror the HA generic subscription contract
     subscribeMessage<T>(
@@ -378,6 +477,15 @@ declare global {
       privacy: (value: boolean) => Promise<void>;
       sourcesFail: (value: boolean) => void;
       sourcesDelay: (ms: number) => void;
+      generationDelay: (ms: number) => void;
+      generationResponseDelay: (ms: number) => void;
+      stopDelay: (ms: number) => void;
+      stopDrainDelay: (ms: number) => void;
+      stopFail: (value: boolean) => void;
+      statusDelay: (ms: number) => void;
+      statusFail: (value: boolean) => void;
+      lastJob: () => Job | undefined;
+      publishJob: (patch: Partial<Job>, notify?: boolean) => void;
     };
   }
 }
@@ -413,5 +521,32 @@ window.fixture = {
   },
   sourcesDelay: (ms) => {
     sourcesDelay = ms;
+  },
+  generationDelay: (ms) => {
+    generationDelay = ms;
+  },
+  generationResponseDelay: (ms) => {
+    generationResponseDelay = ms;
+  },
+  stopDelay: (ms) => {
+    stopDelay = ms;
+  },
+  stopDrainDelay: (ms) => {
+    stopDrainDelay = ms;
+  },
+  stopFail: (value) => {
+    stopFailure = value;
+  },
+  statusDelay: (ms) => {
+    statusDelay = ms;
+  },
+  statusFail: (value) => {
+    statusFailure = value;
+  },
+  lastJob,
+  publishJob: (patch, notify = true) => {
+    const job = lastJob();
+    if (!job) throw new Error("No fixture job exists");
+    publishJob({ ...job, ...patch }, notify);
   },
 };

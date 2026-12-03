@@ -137,7 +137,7 @@ reload; a successful regeneration advances the cache version and reads again. Cu
 metadata, database/schema, full privacy snapshot and incoming reductions guard reuse. Live month
 spans are reread; names are reprobed. Verified index-first storage is bounded, loads one month at
 a time, fails back to recorder, and is erased on opt-out/removal under the publication lock.
-Issue #30 remains open for the panel control and status sensor. A verified single pending request
+Issue #30 remains open for fresh-process restart verification. A verified single pending request
 now survives integration unload and HA stop, then resumes after HA startup using eligible S1
 checkpoints. Original caller permissions, target eligibility, current consent, exact period,
 recorder source and target version are revalidated. Explicit Stop is acknowledged only after
@@ -154,6 +154,13 @@ one service device. Shared state contains operational metadata only: the ready e
 and exact period without owner IDs or story content. Listeners follow entity lifecycle, cancellation
 returns to idle, and reload does not replay a completion or restore stale running state. Normal CI
 runs lifecycle, permissions, publication/failure and privacy regressions on both supported HA versions.
+
+Shared story, dashboard and administrator Stop controls send the exact attempt and period to the
+permission-checked backend. They distinguish saving a stop, draining work and non-cancellable
+publication; failed durable stops can be retried after worker completion. Saved recaps remain
+visible. Mounting a story hydrates current/resumed work, and stale responses cannot overwrite newer
+pushes or another account's state. Browser regressions cover those paths across desktop and phone
+viewports; actual process restart and the large-instance budgets remain unverified exit work.
 
 Storage fault injection also exposed false success when HA Store logged and suppressed a disk
 write failure. All Wrapped stores now verify readback before publishing ready, acknowledging

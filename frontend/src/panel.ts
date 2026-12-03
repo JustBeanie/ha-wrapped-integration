@@ -5,6 +5,7 @@ import {
   generate,
   getInfo,
   getStatus,
+  periodLabel,
   subscribeJobs,
   setOptOut,
 } from "./api.js";
@@ -100,6 +101,10 @@ export class WrappedPanel extends LitElement {
       }
       button {
         cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: progress;
       }
       .view {
         margin-left: auto;
@@ -207,11 +212,13 @@ export class WrappedPanel extends LitElement {
   private _owner = "";
   private _connection: HomeAssistant["connection"] | undefined;
   private _unsubscribe: Promise<() => Promise<void>> | undefined;
+  private _statusEpoch = 0;
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     void this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
     this._unsubscribe = undefined;
     this._connection = undefined;
+    this._statusEpoch++;
   }
   protected override willUpdate(): void {
     const hass = this.hass;
@@ -221,6 +228,7 @@ export class WrappedPanel extends LitElement {
     )
       return;
     this._owner = hass.user.id;
+    this._statusEpoch++;
     this._connection = hass.connection;
     this._info = null;
     this._recap = null;
@@ -232,6 +240,10 @@ export class WrappedPanel extends LitElement {
     this._privacyError = "";
     this._error = "";
     const owner = hass.user.id;
+    const current = (): boolean =>
+      this.isConnected &&
+      this.hass?.connection === hass.connection &&
+      this.hass.user.id === owner;
     void getInfo(hass)
       .then((info) => {
         if (
@@ -254,15 +266,17 @@ export class WrappedPanel extends LitElement {
     this._unsubscribe = subscribeJobs(
       hass,
       () => {
+        if (!current()) return;
         if (this._view === "status" && this._info?.is_admin)
           void this._refreshStatus();
       },
       () => {
+        if (!current()) return;
         void this._refreshPrivacy();
       },
     );
     this._unsubscribe.catch((err: unknown) => {
-      this._error = errorMessage(err);
+      if (current()) this._error = errorMessage(err);
     });
   }
   private async _refreshPrivacy(): Promise<void> {
@@ -380,11 +394,19 @@ export class WrappedPanel extends LitElement {
   private async _refreshStatus(): Promise<void> {
     const hass = this.hass;
     if (!hass || !this._info?.is_admin) return;
+    const owner = hass.user.id,
+      epoch = ++this._statusEpoch;
+    const current = (): boolean =>
+      this.isConnected &&
+      this._statusEpoch === epoch &&
+      this.hass?.connection === hass.connection &&
+      this.hass.user.id === owner &&
+      Boolean(this._info?.is_admin);
     try {
       const status = await getStatus(hass);
-      if (this.hass?.user.id === hass.user.id) this._status = status;
+      if (current()) this._status = status;
     } catch (err) {
-      this._error = errorMessage(err);
+      if (current()) this._error = errorMessage(err);
     }
   }
   private async _regenerate(): Promise<void> {
@@ -419,12 +441,25 @@ export class WrappedPanel extends LitElement {
       </button>
       ${status?.jobs.map(
         (job) =>
-          html`<p>
-              ${job.scope === "home" ? "Home" : "Personal"} ${job.year}:
-              ${job.state}
-            </p>
-            ${job.state === "generating" ? html`<progress aria-label="Generation progress" max="1" value=${job.progress}></progress>` : nothing}`,
+          html`<section
+            aria-label=${`${job.scope === "home" ? "Home" : "Personal"} ${periodLabel(job, this.hass?.language)} generation`}
+          >
+            <h2>
+              ${job.scope === "home" ? "Home" : "Personal"}
+              ${periodLabel(job, this.hass?.language)}
+            </h2>
+            <ha-wrapped-job-controls
+              .hass=${this.hass}
+              .job=${job}
+              .canStop=${true}
+              @refresh-job=${() => {
+                void this._refreshStatus();
+              }}
+            ></ha-wrapped-job-controls>
+          </section>`,
       )}
+      ${status?.recovery?.restoring ? html`<p role="status">Checking interrupted generation before resuming…</p>` : nothing}
+      ${status?.recovery?.error ? html`<p class="error" role="alert">${status.recovery.error}</p>` : nothing}
       ${
         status?.recorder
           ? html`<h2>Recorder</h2>

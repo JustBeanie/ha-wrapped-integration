@@ -50,6 +50,18 @@ failures are logged by exception class without raw source payloads.
 
 ## Worker and publication boundaries
 
+The panel, dashboard tile and administrator status view share an attempt-specific Stop control.
+The client sends the job's exact year/month/custom period and owner key, never the currently
+selected period from another view. It distinguishes saving the stop request, draining workers,
+final publication and terminal cancellation. A failed durable Stop remains retryable after the
+worker has already reached `cancelled`. Existing saved stories remain visible throughout.
+
+The tile reads current visible jobs when mounted or its scope/period changes, then follows push
+updates. A status-read failure has its own retry and does not hide the recap. Delayed status or
+generation responses cannot regress newer pushes. Stop receipts and errors are scoped to the
+attempt, authenticated account, connection and component lifetime; an older response cannot
+disable a replacement's controls or appear after an account switch.
+
 Cancellation uses a per-job signal copied into executor workers. Query/reduction checkpoints
 stop further work between bounded queries or row batches. A started SQL statement is allowed
 to finish; this is not a database statement timeout. The owning task joins started operations
@@ -176,7 +188,8 @@ it is not a second recap index or proof that a particular recap remains readable
 
 ## Remaining M5 work
 
-Issue #30 remains open for the stop control in the panel. Jobs are currently
+The frontend Stop controls and native status sensor are implemented. Issue #30 remains open
+pending fresh-process restart verification of automatic checkpoint recovery. Jobs are currently
 in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
 persist, allowing a new authorized attempt after restart.
 Issue #29 still tracks caching the other source reductions and enforcing SQL time budgets.
@@ -196,3 +209,8 @@ Recovery tests fire the real HA stop event and separately exercise integration u
 startup and automatic S1 checkpoint reuse. They verify caller demotion/deletion, inactive targets,
 opt-out, changed timezone/database/exclusions, exact personal periods, committed-version deduplication,
 durable Stop failure/retry, corrupt metadata, redacted status and reload during a privacy write.
+
+The browser suite covers shared story/card/admin cancellation, keyboard activation, exact custom
+periods, durable retries after worker completion, publication boundaries, resumed-job hydration,
+account changes and stale action/status responses. Local phone runs emulate viewports in Edge;
+CI also runs the iPhone cases in WebKit. Physical companion-app validation remains separate.

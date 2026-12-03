@@ -55,6 +55,11 @@ export interface SourceOptions {
 }
 
 export interface Job {
+  job_id: string;
+  can_cancel: boolean;
+  cancel_requested: boolean;
+  work_units: number;
+  resumed: boolean;
   scope: Scope;
   year: number;
   user_id: string | null;
@@ -106,6 +111,7 @@ export interface StoryCard {
 export interface Status {
   jobs: Job[];
   running: boolean;
+  recovery?: { pending: boolean; restoring: boolean; error: string | null };
   recorder?: {
     dialect: string;
     schema_version: number;

@@ -188,6 +188,11 @@ Disabled story buttons have half opacity. Generation buttons share the same geom
 11px by 16px padding; while busy they use a progress cursor. Toolbar fields and buttons use
 the frontmatter toolbar-field padding and the same 44px minimum height.
 
+Generation controls use the same native button treatment in the story, dashboard and status view.
+An inline status message precedes fractional progress and Stop; the group wraps on narrow screens.
+Saving, stopping, final publication and retry states stay next to the affected attempt. Disabled
+administrator actions also use half opacity and the progress cursor.
+
 ### Story navigation
 
 An announced current position and a native progress element precede the surface. Previous,
