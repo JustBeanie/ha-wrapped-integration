@@ -14,6 +14,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from custom_components.ha_wrapped.insights.activity import DETAIL_INSIGHTS
 from custom_components.ha_wrapped.insights.home import INSIGHTS
+from custom_components.ha_wrapped.insights.personal import PERSONAL_INSIGHTS
+from custom_components.ha_wrapped.privacy import PersonalSources
 from custom_components.ha_wrapped.providers.access import async_source_policy
 from custom_components.ha_wrapped.providers.activity import ActivityProvider
 from custom_components.ha_wrapped.providers.home import (
@@ -21,6 +23,12 @@ from custom_components.ha_wrapped.providers.home import (
     RegistryProvider,
     SystemProvider,
     UserProvider,
+)
+from custom_components.ha_wrapped.providers.personal import (
+    ManualShareProvider,
+    PersonalInventoryProvider,
+    PhoneActivityProvider,
+    PresenceProvider,
 )
 from custom_components.ha_wrapped.providers.statistics import StatisticsProvider
 
@@ -55,21 +63,28 @@ async def generate(
     progress: Callable[[float], None],
     *,
     providers: Sequence[Provider] | None = None,
-    insights: Sequence[Insight] = (*INSIGHTS, *DETAIL_INSIGHTS),
+    insights: Sequence[Insight] = (*INSIGHTS, *DETAIL_INSIGHTS, *PERSONAL_INSIGHTS),
     period: Period | None = None,
     excluded_users: frozenset[str] = frozenset(),
     excluded_entities: tuple[str, ...] = (),
     excluded_areas: frozenset[str] = frozenset(),
+    user_id: str | None = None,
+    personal_sources: PersonalSources | None = None,
+    comparison_consent: frozenset[str] = frozenset(),
 ) -> Story:
     """Compute only facts eligible for this scope and the sources actually available."""
-    # M4 adds personal providers. Household data must never enter a personal recap.
-    if scope != "home":
-        return Story((), {"personal_insights": "Personal insights arrive with M4."}, (), {})
-    ctx = PeriodContext(period or year_period(year, hass.config.time_zone), Inputs())
+    if scope == "user" and not user_id:
+        return Story((), {"personal_insights": "A personal recap requires a valid user."}, (), {})
+    ctx = PeriodContext(
+        period or year_period(year, hass.config.time_zone),
+        Inputs(),
+        "home" if scope == "home" else "user",
+        user_id,
+    )
     policy = await async_source_policy(
         hass,
         scope,
-        None,
+        user_id,
         excluded_users=excluded_users,
         excluded_entities=excluded_entities,
         excluded_areas=excluded_areas,
@@ -85,7 +100,21 @@ async def generate(
             StatisticsProvider(hass, policy),
             ActivityProvider(hass, policy),
         )
+        if scope == "home"
+        else (
+            ActivityProvider(hass, policy),
+            PresenceProvider(hass, policy),
+            StatisticsProvider(hass, policy),
+            PhoneActivityProvider(hass, policy),
+            PersonalInventoryProvider(hass, policy, personal_sources or PersonalSources()),
+            ManualShareProvider(hass, policy, comparison_consent),
+        )
     )
+    if scope == "user":
+        ctx.inputs.unavailable["S4.assist"] = (
+            "Assist/intent events are not retained, and no supported per-user pipeline hook "
+            "is available. Assist command counts are not collected."
+        )
     for index, provider in enumerate(sources):
         try:
             await provider.collect(ctx)
@@ -95,7 +124,7 @@ async def generate(
     candidates: list[Candidate] = []
     skipped: dict[str, str] = {}
     for index, insight in enumerate(insights):
-        if insight.scope not in {"home", "both"}:
+        if insight.scope not in {scope, "both"}:
             continue
         missing = insight.requires - ctx.inputs.capabilities
         if missing:

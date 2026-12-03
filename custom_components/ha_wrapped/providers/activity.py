@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import get_instance, history
 from homeassistant.core import HomeAssistant, State
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.const import SUPPORTED_SCHEMA_VERSIONS
@@ -22,7 +22,7 @@ from custom_components.ha_wrapped.engine.types import (
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 
 from .access import SourcePolicy
-from .attribution import UNKNOWN, ContextResolver
+from .attribution import UNKNOWN, Attribution, ContextResolver
 
 ENTITY_BATCH = 128
 HELPER_BATCH = 32
@@ -48,12 +48,18 @@ class ActivityProvider:
     id = "S3/S4"
 
     def __init__(
-        self, hass: HomeAssistant, policy: SourcePolicy | None = None, *, prefer_sql: bool = True
+        self,
+        hass: HomeAssistant,
+        policy: SourcePolicy | None = None,
+        *,
+        prefer_sql: bool = True,
+        manual_only: bool = False,
     ) -> None:
         """Bind the generation policy; schema gating is checked again at collection."""
         self.hass = hass
         self.policy = policy or SourcePolicy()
         self.prefer_sql = prefer_sql
+        self.manual_only = manual_only
         self.names: dict[str, str] = {}
         self.classes: dict[str, str] = {}
 
@@ -64,6 +70,7 @@ class ActivityProvider:
         recorder = get_instance(self.hass)
         registry = er.async_get(self.hass)
         self._prepare_names()
+        self._prepare_rooms(ctx)
         use_sql = self.prefer_sql and recorder.schema_version in SUPPORTED_SCHEMA_VERSIONS
         if use_sql:
             oldest, newest, ids = await recorder.async_add_executor_job(self._sql_metadata)
@@ -112,7 +119,7 @@ class ActivityProvider:
                         self._sql_changes, ctx, batch, cursor, stop
                     )
                     await asyncio.sleep(0)
-                if self.policy.scope == "home":
+                if self.policy.scope == "home" and not self.manual_only:
                     await recorder.async_add_executor_job(self._sql_events, ctx, cursor, stop)
             else:
                 await self._collect_helpers(ctx, ids, cursor, stop)
@@ -135,7 +142,20 @@ class ActivityProvider:
             ),
         )
 
+    def _prepare_rooms(self, ctx: PeriodContext) -> None:
+        if ctx.scope != "user":
+            return
+        devices, areas = dr.async_get(self.hass), ar.async_get(self.hass)
+        for entity in er.async_get(self.hass).entities.values():
+            device = devices.async_get(entity.device_id) if entity.device_id else None
+            area_id = entity.area_id or (device.area_id if device else None)
+            area = areas.async_get_area(area_id) if area_id else None
+            if area and self.policy.allows(entity.entity_id):
+                ctx.inputs.rooms[entity.entity_id] = area.name
+
     def _prepare_names(self) -> None:
+        if self.manual_only:
+            return
         registry = er.async_get(self.hass)
         self.names = {
             entity.entity_id: entity.name or entity.original_name or entity.entity_id
@@ -213,11 +233,21 @@ class ActivityProvider:
                 "More than 4096 attributed contexts within one second; "
                 "excess contexts remain unknown."
             )
-        statement = changes_statement(start, end).where(StatesMeta.entity_id.in_(ids))
+        offset = start.astimezone(ZoneInfo(ctx.period.timezone)).utcoffset()
+        statement = changes_statement(
+            start, end, offset.total_seconds() % 3600 if offset else 0
+        ).where(StatesMeta.entity_id.in_(ids))
         if self.policy.scope == "user":
             statement = statement.where(
                 or_(
                     States.context_user_id_bin == bytes.fromhex(self.policy.user_id or ""),
+                    States.context_parent_id_bin.is_not(None),
+                )
+            )
+        elif self.manual_only:
+            statement = statement.where(
+                or_(
+                    States.context_user_id_bin.is_not(None),
                     States.context_parent_id_bin.is_not(None),
                 )
             )
@@ -232,7 +262,10 @@ class ActivityProvider:
                         row.context_parent_id_bin.hex() if row.context_parent_id_bin else None,
                     )
                 )
+                self._check_manual_actor(ctx, attribution)
                 if not self.policy.permits_cause(attribution.user_id):
+                    continue
+                if self.manual_only and attribution.cause != "user":
                     continue
                 if attribution == UNKNOWN and self.policy.has_user_exclusions:
                     ctx.inputs.unavailable["S3.privacy"] = (
@@ -245,11 +278,20 @@ class ActivityProvider:
                 self._entity(ctx, row.entity_id).add(
                     attribution.cause, row.changes, local.hour, local.date().isoformat(), row.opened
                 )
+                self._record_actor(
+                    ctx,
+                    attribution.user_id,
+                    row.changes,
+                    day=local.date().isoformat(),
+                    first_at=row.first,
+                    last_at=row.last,
+                )
         # Personal duration sources require proven ownership. Ordinary entities supply actions only.
         duration_ids = [
             entity_id
             for entity_id in ids
-            if entity_id.partition(".")[0] in DURATION_DOMAINS
+            if not self.manual_only
+            and entity_id.partition(".")[0] in DURATION_DOMAINS
             and (
                 self.policy.scope == "home"
                 or self.policy.owners.get(entity_id) == self.policy.user_id
@@ -260,6 +302,28 @@ class ActivityProvider:
                 for entity_id, state, seconds in rows:
                     item = self._entity(ctx, entity_id)
                     item.seconds[state] = item.seconds.get(state, 0.0) + seconds
+
+    def _check_manual_actor(self, ctx: PeriodContext, attribution: Attribution) -> None:
+        if self.manual_only and attribution == UNKNOWN:
+            ctx.inputs.unavailable["S4.attribution"] = "Some manual actors could not be resolved."
+
+    def _record_actor(
+        self,
+        ctx: PeriodContext,
+        user_id: str | None,
+        count: int,
+        *,
+        day: str,
+        first_at: float,
+        last_at: float,
+    ) -> None:
+        if user_id:
+            ctx.inputs.user_action_counts[user_id] = (
+                ctx.inputs.user_action_counts.get(user_id, 0) + count
+            )
+        if ctx.scope == "user":
+            first, last = ctx.inputs.action_days.get(day, (first_at, last_at))
+            ctx.inputs.action_days[day] = (min(first, first_at), max(last, last_at))
 
     def _sql_events(self, ctx: PeriodContext, start: datetime, end: datetime) -> None:
         from homeassistant.components.recorder.db_schema import Events, EventTypes  # noqa: PLC0415

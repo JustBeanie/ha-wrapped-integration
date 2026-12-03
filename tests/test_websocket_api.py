@@ -92,7 +92,7 @@ async def test_generate_and_get_own_recap(
 
     resp = await _call(client, type="ha_wrapped/generate", scope="user", year=2025)
     assert resp["success"]
-    # Jobs start eagerly; the M1 placeholder build may already be done.
+    # Jobs start eagerly; an empty recorder can complete immediately.
     assert resp["result"]["job"]["state"] in {"generating", "ready"}
     await hass.async_block_till_done(wait_background_tasks=True)
 
@@ -100,7 +100,7 @@ async def test_generate_and_get_own_recap(
     recap = resp["result"]["recap"]
     assert recap["version"] == 1
     assert recap["scope"] == "user"
-    assert recap["cards"] == []
+    assert [card["visual"] for card in recap["cards"]] == ["empty"]
 
     await _call(client, type="ha_wrapped/generate", scope="user", year=2025)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -280,12 +280,15 @@ async def test_subscribe(
 
     await user.send_json_auto_id({"type": "ha_wrapped/generate", "scope": "user", "year": 2025})
     events = []
-    while len(events) < 2:
+    while not events or events[-1]["state"] != "ready":
         msg = await user.receive_json()
         if msg["type"] == "event":
             assert msg["id"] == sub_id
             events.append(msg["event"]["job"])
-    assert [(e["scope"], e["state"]) for e in events] == [("user", "generating"), ("user", "ready")]
+    assert {e["scope"] for e in events} == {"user"}
+    assert events[0]["state"] == "generating"
+    assert events[-1]["state"] == "ready"
+    assert [e["progress"] for e in events] == sorted(e["progress"] for e in events)
 
 
 async def test_not_loaded(

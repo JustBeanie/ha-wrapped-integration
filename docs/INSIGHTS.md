@@ -88,7 +88,40 @@ inputs suppress incomplete composite insights. When user exclusions apply, unmap
 statistics are omitted except configured household energy meters, and unknown actors are omitted
 from counts. Fallback state counts cannot enforce actor exclusions and are therefore unavailable
 under that policy. Source availability explains these omissions. Ownership and permission changes
-also invalidate cached recaps. Nightly roll-ups and personal insight providers remain M4 work.
+also invalidate cached recaps. Nightly roll-ups remain M4 work.
+
+## My Wrapped
+
+The personal engine evaluates 17 plugins over inputs scoped to the authenticated target user:
+
+| Category | Plugins | Evidence and limits |
+|---|---|---|
+| Activity | `my_actions`, `my_favourite_entity`, `my_room` | Direct user or resolved user-started script changes; automation ancestors remain automation. Room uses current area metadata. |
+| Timing | `my_first_action`, `my_last_action`, `my_weekday` | Median first/latest action per observed local day and weekday counts. Numeric minutes remain in the fact; the UI uses HH:MM. |
+| Presence | `my_home_time`, `my_away_time`, `my_days_home`, `my_days_away`, `my_zones`, `my_longest_away` | One owned primary person, falling back to an owned mobile tracker. Known state intervals only; a day can include home and away. Unknown gaps break away streaks, and boundary stretches may be partial. Named zones only. |
+| Phone | `my_steps`, `my_phone_activity` | Owned cumulative step statistics and allowlisted activity labels. First cumulative reading is a baseline; separate devices are never summed. |
+| Chores | `my_calendar`, `my_todos` | Explicit selected readable calendars/lists. Scheduled starts are not attendance. Retained dated completions are not due dates. Counts only, without event/task titles. |
+| Comparison | `my_manual_share` | Off by default. Own and anonymous aggregate counts publish only with all participating actors' consent; missing ancestry or unconsenting actors suppress the comparison. Other identities stay in the temporary reduction, never the final facts. |
+
+S3 presence and S10 activity helpers run in 30-minute windows with attributes disabled. S11
+calendar requests use seven-day windows and partition counts by start timestamp, including
+local-midnight all-day events. S11 to-do reads the entity's current retained items. Every source
+honors exclusions and read permissions before reduction. Persistent source changes increment the
+privacy revision, invalidate caches and cancel publication made against stale consent.
+
+`tests/test_personal.py` checks real recorder ownership/ancestry, unknown presence gaps, DST and
+quarter-hour timezone buckets, list date boundaries, no-title/no-coordinate outputs, explicit
+selection persistence, entity permissions, save failures, consent and production recap reloads.
+Assist counts are deliberately unavailable in v1: recorder has no usable events and no supported
+per-user pipeline hook was found. The SPEC's conditional live-counter path is therefore omitted.
+
+Archetypes are ordered deterministic rules over computed facts. Night Owl and Climate Controller
+require at least ten attributed actions across three observed days and a strict majority for
+their pattern. Homebody requires at least 72 known presence hours and 70% home time. Existing
+Gadget Collector requires five additions; Automator requires at least 100 changes and a 75%
+automation share. Energy Saver additionally requires a validated matched prior-period comparison
+and at least 90% coverage; no current provider supplies that comparison, so it cannot appear from
+an invented baseline. Sparse or unknown evidence produces no archetype.
 
 `tests/test_activity.py` checks numeric timelines through the actual recorder and history and
 logbook helpers. `tests/test_recorder_backends.py` runs the production queries on isolated

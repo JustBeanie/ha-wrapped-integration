@@ -32,6 +32,8 @@ def _number(value: Any) -> float | None:
 def statistic_kind(unit: str, device_class: str, statistic_id: str) -> str:
     """Classify known units; stale statistic IDs remain eligible."""
     hint = f"{device_class} {statistic_id}".lower()
+    if unit.lower() in {"steps", "step"}:
+        return "steps"
     if unit in {"Wh", "kWh", "MWh"}:
         return "energy"
     if unit in {"°C", "°F", "K"}:
@@ -41,9 +43,7 @@ def statistic_kind(unit: str, device_class: str, statistic_id: str) -> str:
             return "battery"
         if "humidity" in hint:
             return "humidity"
-    if unit == "ppm" and ("carbon_dioxide" in hint or "co2" in hint):
-        return "co2"
-    return ""
+    return "co2" if unit == "ppm" and ("carbon_dioxide" in hint or "co2" in hint) else ""
 
 
 class StatisticsProvider:
@@ -88,7 +88,11 @@ class StatisticsProvider:
                 str(entity.device_class or entity.original_device_class or "") if entity else "",
                 sid,
             )
-            if not kind or (kind == "energy" and not meta.get("has_sum")):
+            if not kind or (kind in {"energy", "steps"} and not meta.get("has_sum")):
+                continue
+            if (ctx.scope == "home" and kind == "steps") or (
+                ctx.scope == "user" and kind not in {"steps", "battery"}
+            ):
                 continue
             selected[sid] = Statistic(
                 sid,
@@ -141,7 +145,7 @@ class StatisticsProvider:
                     _number(row.get(key)) is not None for key in ("sum", "mean", "min", "max")
                 ):
                     continue
-                if stat.kind == "energy" and stat.previous_sum is None:
+                if stat.kind in {"energy", "steps"} and stat.previous_sum is None:
                     # A single cumulative reading is a baseline, not measured consumption.
                     stat.previous_sum = summed
                     continue

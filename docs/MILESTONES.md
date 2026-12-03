@@ -95,8 +95,11 @@ remain open; browser emulation is not that exit check. AI preview remains explic
 aggregates, bounded context ancestry and the history/logbook fallback. Ten Home detail insights
 use retained counts and durations with explicit coverage limits. Queries are executed against
 SQLite, MariaDB 11.4 and PostgreSQL 17 fixtures. Persistent in-panel opt-out, provider exclusions,
-privacy-aware cache invalidation and publication checks are implemented. Nightly roll-ups,
-personal providers and insights and the remaining Home catalogue are still pending. The real-instance
+privacy-aware cache invalidation and publication checks are implemented. Owned person/mobile-app
+sources, selected calendar/to-do inventories, 17 personal insight plugins and evidence-threshold
+archetypes are implemented on the personal-recaps branch. Calendars count scheduled starts,
+not attendance; Assist counts are unavailable because no supported per-user hook was found.
+Nightly roll-ups and the remaining Home catalogue are still pending. The real-instance
 logbook comparison and M0/M5 performance measurements remain separate exit checks.
 
 ## M5: Scale + polish

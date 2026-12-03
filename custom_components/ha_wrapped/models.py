@@ -29,7 +29,7 @@ from .const import (
     VISIBILITY_EVERYONE,
 )
 from .engine.types import Period
-from .privacy import SIGNAL_PRIVACY_CHANGED, PrivacyPreferences
+from .privacy import SIGNAL_PRIVACY_CHANGED, PersonalSources, PrivacyPreferences
 
 MONTHS_IN_YEAR = 12
 
@@ -186,7 +186,7 @@ class JobManager:
     """Runs one generation job at a time and keeps finished recaps.
 
     Facts and story order are deterministic; completed versions are committed
-    before subscribers see readiness. Personal insights arrive in M4.
+    before subscribers see readiness.
     """
 
     def __init__(self, hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
@@ -259,6 +259,16 @@ class JobManager:
         if opted_out:
             async with self._publication_lock:
                 await self._storage.purge_user(user_id)
+
+    async def async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
+        """Persist selections before invalidating stories generated with previous consent."""
+        from .permissions import PermissionDeniedError  # noqa: PLC0415
+
+        if user_id in self.settings.excluded_users:
+            raise PermissionDeniedError("user_excluded")
+        await self.privacy.async_set_sources(user_id, sources)
+        self.recaps.clear()
+        async_dispatcher_send(self._hass, SIGNAL_PRIVACY_CHANGED)
 
     async def async_get_recap(self, key: RecapKey) -> Recap | None:
         """Load only the requested year, preserving scope and owner separation."""
@@ -360,6 +370,13 @@ class JobManager:
             excluded_users=self.settings.excluded_users,
             excluded_entities=self.settings.excluded_entities,
             excluded_areas=self.settings.excluded_areas,
+            user_id=job.key.user_id,
+            personal_sources=self.privacy.sources.get(job.key.user_id or "", PersonalSources()),
+            comparison_consent=frozenset(
+                user_id
+                for user_id, value in self.privacy.sources.items()
+                if value.share_manual_actions
+            ),
         )
         return Recap(
             key=job.key,

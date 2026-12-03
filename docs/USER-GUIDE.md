@@ -2,7 +2,8 @@
 
 > **Status: early preview (M4 in progress).** Home Wrapped computes and saves a recap using available data,
 > then plays it in the panel or dashboard card. Choose a year, month or custom dates. Personal
-> insights arrive in M4. Real companion-app validation is still tracked separately. See
+> insights use owned presence/phone data, attributed actions and selected lists. Real companion-app
+> validation is still tracked separately. See
 > [MILESTONES.md](MILESTONES.md).
 
 HA Wrapped turns your home's history into a year-in-review story. **Home Wrapped** covers the
@@ -70,6 +71,32 @@ omitted except configured household energy meters; unresolved action actors are 
 History-helper fallback cannot enforce actor exclusions, so its state counts are unavailable
 while those exclusions apply. Source availability explains these omissions; each remaining fact
 keeps its own coverage details.
+
+## Sources for My Wrapped
+
+Open **Wrapped → My Wrapped privacy → Sources for My Wrapped**. Person and mobile-app entities
+use Home Assistant's user mapping. Unknown or other users' ownership is never assumed. Choose
+only your own readable calendars and to-do lists; HA does not reliably expose their owner.
+Every checkbox saves immediately. A failed save restores the previous selection and offers retry.
+Selections persist through reloads; source or consent changes invalidate existing recaps, so
+regenerate to use them. The controls are unavailable while your data is excluded or opted out.
+
+My Wrapped can show retained home/away time, named zones, observed away stretches, your attributed
+entity/room changes, typical first/latest action and busiest weekday. Phone steps and recognized
+activity labels appear only when available and provably owned. Separate phones are not summed.
+Unknown presence intervals do not count as away time. Coverage reflects retained observations;
+it never turns a short history into a full year's estimate. No coordinates are retained in facts.
+
+Calendars count **scheduled event starts**, without claiming attendance. To-do lists count
+currently retained completed items with completion timestamps in the selected period. Due dates
+are never completion dates; undated/deleted completions cannot be reconstructed. Event and task
+titles are not saved in recap inputs or facts.
+
+**Include my manual changes in the household comparison** is off by default. Your share appears
+only when every identifiable participant has enabled it and attribution can be resolved. Other
+users' names and individual counts are not shown. Clearing consent invalidates existing stories.
+Assist command counts are unavailable in v1: retained recorder events provide no source and no
+supported per-user pipeline hook was found.
 
 ## Who sees what
 

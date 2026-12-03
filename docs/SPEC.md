@@ -283,7 +283,7 @@ attributed actions after 22:00), *Automator* (share of changes caused by automat
 | presence | Days home vs away, zones visited, longest trip, time at each zone | S3 `person.*` / `device_tracker` |
 | health | Steps / activity totals if the phone reports them | S10 / S1 |
 | assist | Voice / Assist commands sent, top intent | **No recorder source (M0).** Needs a live counter in the roll-up (S12) if M1 finds a hook; otherwise dropped from v1 |
-| chores | To-do items completed, calendar events attended | S11 |
+| chores | Retained dated to-do completions, scheduled calendar event starts (attendance cannot be established) | S11 |
 | social | Your share of the household's manual actions (only if every user involved opts in) | S4 |
 
 The implemented catalogue is in [INSIGHTS.md](INSIGHTS.md); every new insight must declare its

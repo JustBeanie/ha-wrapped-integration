@@ -9,6 +9,7 @@ import {
   setOptOut,
 } from "./api.js";
 import { brand } from "./styles.js";
+import "./sources.js";
 import type {
   HomeAssistant,
   PeriodRequest,
@@ -354,6 +355,11 @@ export class WrappedPanel extends LitElement {
             </button>`
           : nothing
       }
+      <ha-wrapped-sources
+        .hass=${this.hass}
+        .enabled=${info.has_user_wrapped}
+        .revision=${info.privacy_revision}
+      ></ha-wrapped-sources>
     </details>`;
   }
   private _period(): PeriodRequest | null {

@@ -8,6 +8,18 @@ export const number = (value: number, language = "en"): string =>
     notation: Math.abs(value) >= 10000 ? "compact" : "standard",
   }).format(value);
 
+export const displayValue = (card: StoryCard, language = "en"): string =>
+  card.display_value ?? (card.fact ? number(card.fact.value, language) : "");
+
+export const displayUnit = (card: StoryCard): string =>
+  card.display_unit ??
+  (card.fact?.unit === "count" ? "" : (card.fact?.unit ?? ""));
+
+export const displayContext = (card: StoryCard): string =>
+  card.fact?.unit === "minutes after midnight"
+    ? `Home time · ${card.fact.period.timezone}`
+    : "";
+
 const dataRows = (value: unknown): { label: string; value: number }[] => {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown) => {
@@ -58,7 +70,7 @@ export function visual(
   jump: (id: string) => void,
 ): TemplateResult | typeof nothing {
   const fact = card.fact;
-  const unit = fact?.unit === "count" ? "" : (fact?.unit ?? "");
+  const unit = displayUnit(card);
   const rows = dataRows(
     card.data ?? fact?.details.ranking ?? fact?.details.monthly,
   );
@@ -76,9 +88,9 @@ export function visual(
             >
               <span>${item.headline}</span>
               <strong
-                >${item.fact ? number(item.fact.value, language) : ""}
-                ${item.fact?.unit === "count" ? "" : item.fact?.unit}</strong
+                >${displayValue(item, language)} ${displayUnit(item)}</strong
               >
+              ${displayContext(item) ? html`<span>${displayContext(item)}</span>` : nothing}
             </button>`,
         )}
     </div>`;
@@ -157,8 +169,9 @@ export function visual(
   }
   if (fact)
     return html`<p class="metric">
-      ${number(fact.value, language)} <span>${unit}</span>
-    </p>`;
+        ${displayValue(card, language)} <span>${unit}</span>
+      </p>
+      ${displayContext(card) ? html`<p class="detail">${displayContext(card)}</p>` : nothing}`;
   if (card.visual === "archetype")
     return html`<div class="archetype-mark" aria-hidden="true">
       ${svg`<svg viewBox="0 0 80 80"><path d="M12 34 40 10 68 34v35H12Z M31 69V45h18v24" fill="none" stroke="currentColor" stroke-width="4"/></svg>`}

@@ -121,3 +121,92 @@ control variant documented in its surface brief. The M3 review above is preserve
 Pre-existing legacy kicker styling, inherited body weight versus the brand's semibold prose,
 and synthesized sidecar tonal ramps remain the previously recorded drift/limits; this pass
 does not repair or canonize them.
+
+---
+
+# M4 personal sources and clock-time review
+
+Verdict: **Resolved. Scoped disposition: ship this extension.** The fresh generic reviewer
+initially requested visible home-timezone context for personal first/last-action metrics. The
+material fix now displays that context in the story, recap summary and dashboard teaser, using
+the authoritative fact period timezone. The reviewer's final disposition covers this personal
+sources/clock-time extension; it does not establish completion of all M4 work or replace final
+functional verification. The behavior contract is recorded in
+[personal-recaps.md](personal-recaps.md).
+
+## Evidence and capture accounting
+
+- The valid evidence directory is `.impeccable/review/m4-personal/`. The documenter opened
+  `desktop.png` (1280px), `mobile.png` (390px, dark theme), `error.png` (390px), `empty.png`
+  (390px), `clock.png` (390px), `clock-summary.png` and `clock-teaser.png`.
+- All three clock-time captures visibly show **07:30** and **Home time · UTC**. Source inspection
+  confirms the shared context comes from `fact.period.timezone`, rather than an optional subline
+  or a browser timezone assumption.
+- Two initial batched capture attempts occurred: the first stopped on the immediate failed-save
+  checkbox rollback issue; the second completed. One subsequent material-fix recapture round
+  recorded the timezone correction. This documenter performed no additional browser capture.
+- `metrics.json` records body text (16px), square checkboxes (24px), label height (44px), and
+  viewport/scroll-width equality for desktop (1280px) and mobile/error/empty/clock (390px).
+  These measurements and synthetic captures are browser evidence. Real native iOS and Android
+  companion-app checks remain unverified.
+
+## Behavior reviewed
+
+Source selectors are persistent and caller-owned. Calendar/list selection and the household
+manual-action comparison start off; owned person/phone sources follow Home Assistant mapping.
+Only readable calendar/list candidates are offered, and the copy asks users to choose their own
+sources. Scheduled starts do not claim attendance; retained dated completions do not use a
+due-date proxy. Recap facts retain no event/task titles or coordinates. The manual comparison
+requires all participating users' consent and publishes no other user's name or individual count.
+
+Changes save immediately with a busy status and disabled edits. Failed saves restore the
+accepted checkbox values, show an adjacent alert and offer a retry of the requested values.
+Load failures have a separate loading retry; absent readable sources have truthful empty text.
+Account/connection and revision guards reject stale source responses. Exclusion makes personal
+sources unavailable. Successful saves explicitly request regeneration; privacy revision changes
+invalidate cached content and publication based on stale consent. The extension brief records
+the detailed failure, consent, persistence and regeneration contract.
+
+## Anti-slop detector report
+
+Verdict: **four source-control snapshot targets passed**. The available substitute detector's
+`.impeccable/review/m4-personal/anti-slop.json` records `pass: true`, severity 0, zero gating and
+advisory findings, and external stylesheet count 0 for `desktop.html`, `mobile.html`, `error.html`
+and `empty.html`. These nonshipping source-control snapshots have bounded coverage.
+`clock.html` does not contain the clock-time DOM and is not a clock scan. No automated clean-scan
+claim is made for the clock story, summary, teaser or all repository surfaces. Those three
+clock-time presentations were checked through their PNGs and shared production renderer source.
+
+## Functional verification boundary
+
+Implementation commit `9373684` passes all seven jobs in
+[CI run 47097156873](https://github.com/JustBeanie/ha-wrapped-integration/actions/runs/47097156873).
+Both HA 2026.1.3 and 2026.10.4 pass 135 backend tests with 97.94% coverage and 100% config-flow
+coverage. Two real isolated MariaDB 11.4/PostgreSQL 17 fixture tests pass, including own-actor
+counts, first/last timestamps and quarter-hour local-hour buckets. All 57 Chromium/WebKit
+browser cases pass, including the timezone correction. Ruff, formatting, strict typing,
+frontend build/bundle consistency, Hassfest and HACS checks pass. The documenter did not execute
+these suites; the main thread verified the CI results. The PR remains a draft, and native-device
+approval remains outside this record.
+
+## Tooling, preserved system and checked files
+
+The shipped Impeccable launcher and agent were unavailable. Direct reference reads and generic
+reviewer/documenter adapters supplied the finish work, with the available anti-slop detector as
+the scan substitute. This is disclosed as a fallback, not launcher-backed review. The ordinary
+Operate extension inherits the explicit FORM exemption in `story-player.md`. No new visual
+world, seed, approved comp, QUALITY BAR card or shipping raster was introduced.
+
+`DESIGN.md` and `.impeccable/design.json` remain entirely unchanged. Previously recorded legacy
+kicker styling, inherited body weight versus brand semibold prose, and synthesized preview tonal
+ramps remain existing drift/limits; this pass does not repair or canonize them.
+
+This documenter checked `PRODUCT.md`, `DESIGN.md`, `.impeccable/design.json`,
+`docs/design/story-player.md`, `docs/design/privacy-controls.md`, the existing `docs/design/review.md`,
+`frontend/src/sources.ts`, `frontend/src/panel.ts`, `frontend/src/visuals.ts`, `frontend/src/tile.ts`,
+`custom_components/ha_wrapped/insights/personal.py`, and `docs/INSIGHTS.md`; it also read the
+Impeccable `reference/document.md` contract. Evidence checked comprises the seven PNGs named
+above, `metrics.json` and `anti-slop.json` in the personal evidence directory. The only writes
+were the new `docs/design/personal-recaps.md` and this appended section. No outstanding scoped
+documentation or material visual issue was found. Native companion checks, remaining M4 work
+and real-instance measurements remain outside this extension's verdict.
