@@ -32,7 +32,7 @@ comment first so two people don't build the same thing.
 1. Fork the repo and branch from `master`.
 2. Keep the change focused, and update the docs it touches.
 3. Never commit real household data: no entity IDs, names, locations or tokens from your own
-   home in code, tests, screenshots or issues. Use the fixture generator once it exists (M2).
+   home in code, tests, screenshots or issues. Use the synthetic data under `tools/fixtures/`.
 4. Open a pull request and fill in the template.
 
 ## Running it locally
@@ -51,6 +51,25 @@ tools/dev/throwaway-ha.sh up      # and later: tools/dev/throwaway-ha.sh down
 
 Commit the rebuilt bundle with your frontend change; CI checks it matches the source.
 
+### Fresh-process recovery fixture
+
+Use an isolated Linux/WSL Python environment with a matching HA harness/Python version from
+[the CI matrix](.github/workflows/ci.yml). Core installs its pinned component requirements into
+that environment. On Ubuntu, install its native prerequisites and run:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends g++ ffmpeg libturbojpeg
+python -m tools.fixtures.recovery_process --artifacts /tmp/ha-wrapped-recovery-check
+```
+
+Choose a new artifact directory for each run. The verifier creates its own synthetic HA
+configuration and database, then starts three real Core processes to check checkpoint recovery,
+version deduplication and immutable regeneration. Reports and worker logs stay in the artifact
+directory; CI uploads those reports/logs. The generated HA configuration stays outside the upload.
+The fixture covers normal restart with 60 days of statistics. See
+[GENERATION.md](docs/GENERATION.md#recovery-across-real-core-processes) for the assertions.
+
 ## Code quality
 
 HA Wrapped is held to Home Assistant's **Platinum** integration quality level
@@ -63,7 +82,7 @@ HA Wrapped is held to Home Assistant's **Platinum** integration quality level
 - hassfest and HACS validation green
 - for frontend changes: TypeScript strict and ESLint clean, and the rebuilt bundle committed
 
-Until M1 lands there's no code yet, so for now just check that Markdown links work.
+The minimum/newer HA CI matrix runs both pytest and the fresh-process recovery verifier.
 
 ## Be kind
 

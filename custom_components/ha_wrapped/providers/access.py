@@ -10,6 +10,7 @@ from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
+from custom_components.ha_wrapped._compat import device_config_entry_ids
 from custom_components.ha_wrapped.permissions import PermissionDeniedError, eligible_user
 
 
@@ -145,7 +146,7 @@ async def async_source_policy(
     blocked_devices.update(
         device.id
         for device in device_items
-        if set(device.config_entries).intersection(blocked_entries)
+        if device_config_entry_ids(device).intersection(blocked_entries)
     )
     for entity in registry.entities.values():
         if entity.entity_id in hidden:
