@@ -104,8 +104,10 @@ that all repository surfaces were rescanned.
 - All 112 backend tests pass on HA 2026.1.3 and HA 2026.10.4, with 98.59% coverage and 100%
   configuration-flow coverage. Two additional tests pass against isolated MariaDB 11.4 and
   PostgreSQL 17 servers. The statistics-only production-path regression is covered in the full suite.
-- Ruff, formatting, strict typing and frontend build checks pass. Remote CI is pending.
-  These execution results were checked by the main thread after the documenter handoff.
+- Ruff, formatting, strict typing and frontend build checks pass. All seven jobs in
+  [CI run 47087579820](https://github.com/JustBeanie/ha-wrapped-integration/actions/runs/47087579820)
+  passed on implementation commit `da5e812`, including 39 Chromium/WebKit browser cases.
+  The main thread checked these execution results after the documenter handoff.
 
 ## Tooling and preserved system
 
