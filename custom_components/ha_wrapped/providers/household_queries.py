@@ -6,6 +6,8 @@ from homeassistant.components.recorder.util import session_scope
 from homeassistant.core import HomeAssistant
 from sqlalchemy import case, func, literal, select, union_all
 
+from custom_components.ha_wrapped.work import work_checkpoint
+
 from .recorder_queries import INVALID, state_intervals
 from .recording import RecordingWindow
 
@@ -48,6 +50,7 @@ def household_intervals(
         home_ids = set(
             session.scalars(select(valid.c.entity_id).where(valid.c.state == "home").distinct())
         )
+        work_checkpoint()
         away, observed = session.execute(statement).one()
     # MariaDB returns aggregate CASE arithmetic as Decimal.
     return home_ids, float(away or 0), float(observed or 0)

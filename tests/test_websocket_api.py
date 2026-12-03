@@ -303,6 +303,7 @@ async def test_not_loaded(
         {"type": "ha_wrapped/subscribe"},
         {"type": "ha_wrapped/recap/get", "scope": "home"},
         {"type": "ha_wrapped/generate", "scope": "home"},
+        {"type": "ha_wrapped/cancel", "scope": "home", "job_id": "old-attempt"},
     ):
         resp = await _call(client, **msg)
         assert resp["error"]["code"] == "not_loaded"

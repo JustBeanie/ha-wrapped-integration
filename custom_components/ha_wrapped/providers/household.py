@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 from zoneinfo import ZoneInfo
 
-from homeassistant.components.recorder import get_instance
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
@@ -16,6 +15,7 @@ from custom_components.ha_wrapped.engine.types import (
     PeriodContext,
 )
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
+from custom_components.ha_wrapped.work import async_recorder
 
 from .access import SourcePolicy
 from .activity import day_end
@@ -59,9 +59,12 @@ class HouseholdPresenceProvider:
                 "No eligible household person sources, or the bounded source limit was exceeded."
             )
             return
-        recorder = get_instance(self.hass)
-        runs = await recorder.async_add_executor_job(
-            recording_windows, self.hass, ctx.period.start, min(ctx.period.end, dt_util.utcnow())
+        runs = await async_recorder(
+            self.hass,
+            recording_windows,
+            self.hass,
+            ctx.period.start,
+            min(ctx.period.end, dt_util.utcnow()),
         )
         if not runs:
             ctx.inputs.unavailable[self.id] = (
@@ -91,8 +94,8 @@ class HouseholdPresenceProvider:
         while cursor < ctx.period.end:
             stop = min(day_end(cursor, ctx.period.timezone), ctx.period.end)
             for span in intersect(runs, cursor, stop):
-                home_ids, away, known = await recorder.async_add_executor_job(
-                    household_intervals, self.hass, sorted(members), span
+                home_ids, away, known = await async_recorder(
+                    self.hass, household_intervals, self.hass, sorted(members), span
                 )
                 day = span.start.astimezone(ZoneInfo(ctx.period.timezone)).date().isoformat()
                 for entity_id in home_ids:

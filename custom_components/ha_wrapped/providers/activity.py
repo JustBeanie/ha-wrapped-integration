@@ -21,6 +21,7 @@ from custom_components.ha_wrapped.engine.types import (
     PeriodContext,
 )
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
+from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
 
 from .access import SourcePolicy
 from .attribution import UNKNOWN, Attribution, ContextResolver
@@ -73,7 +74,7 @@ class ActivityProvider:
         """Find the retained start through the same schema gate as collection."""
         recorder = get_instance(self.hass)
         if self.prefer_sql and recorder.schema_version in SUPPORTED_SCHEMA_VERSIONS:
-            oldest, _newest, _ids = await recorder.async_add_executor_job(self._sql_metadata)
+            oldest, _newest, _ids = await async_recorder(self.hass, self._sql_metadata)
         else:
             oldest = recorder.states_manager.oldest_ts
         return dt_util.utc_from_timestamp(oldest) if oldest is not None else None
@@ -88,7 +89,7 @@ class ActivityProvider:
         self._prepare_rooms(ctx)
         use_sql = self.prefer_sql and recorder.schema_version in SUPPORTED_SCHEMA_VERSIONS
         if use_sql:
-            oldest, newest, ids = await recorder.async_add_executor_job(self._sql_metadata)
+            oldest, newest, ids = await async_recorder(self.hass, self._sql_metadata)
         else:
             oldest, newest = recorder.states_manager.oldest_ts, dt_util.utcnow().timestamp()
             ids = sorted(set(registry.entities) | set(self.hass.states.async_entity_ids()))
@@ -112,7 +113,7 @@ class ActivityProvider:
         if end <= start:
             ctx.inputs.unavailable[self.id] = "The requested period is outside retained history."
             return
-        self._runs = await recorder.async_add_executor_job(recording_windows, self.hass, start, end)
+        self._runs = await async_recorder(self.hass, recording_windows, self.hass, start, end)
         if self._runs is None:
             ctx.inputs.unavailable["S3.sessions"] = (
                 "Recording-session bounds are unavailable for this schema; held-state "
@@ -165,14 +166,13 @@ class ActivityProvider:
         if not use_sql:
             await self._collect_helpers(ctx, ids, start, end)
             return
-        recorder = get_instance(self.hass)
         for offset in range(0, len(ids), ENTITY_BATCH):
-            await recorder.async_add_executor_job(
-                self._sql_changes, ctx, ids[offset : offset + ENTITY_BATCH], start, end
+            await async_recorder(
+                self.hass, self._sql_changes, ctx, ids[offset : offset + ENTITY_BATCH], start, end
             )
             await asyncio.sleep(0)
         if self.policy.scope == "home" and not self.manual_only:
-            await recorder.async_add_executor_job(self._sql_events, ctx, start, end)
+            await async_recorder(self.hass, self._sql_events, ctx, start, end)
 
     def _entity(self, ctx: PeriodContext, entity_id: str) -> EntityActivity:
         return ctx.inputs.activity.setdefault(
@@ -217,12 +217,14 @@ class ActivityProvider:
             oldest, newest = session.execute(
                 select(func.min(States.last_updated_ts), func.max(States.last_updated_ts))
             ).one()
+            work_checkpoint()
             event_first, event_last = session.execute(
                 select(func.min(Events.time_fired_ts), func.max(Events.time_fired_ts))
             ).one()
             earliest = [value for value in (oldest, event_first) if value is not None]
             latest = [value for value in (newest, event_last) if value is not None]
             oldest, newest = min(earliest, default=None), max(latest, default=None)
+            work_checkpoint()
             ids = [
                 entity_id
                 for entity_id in session.scalars(select(StatesMeta.entity_id))
@@ -292,6 +294,7 @@ class ActivityProvider:
             )
         for rows in aggregate_rows(self.hass, statement):
             for row in rows:
+                work_checkpoint()
                 attribution = (
                     UNKNOWN
                     if row.context and row.context.hex() not in resolver.nodes
@@ -538,13 +541,13 @@ class ActivityProvider:
     async def _collect_helpers(
         self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime
     ) -> None:
-        recorder = get_instance(self.hass)
         cursor = start
         while cursor < end:
             stop = min(cursor + HELPER_WINDOW, end)
             for span in intersect(self._runs, cursor, stop):
                 for offset in range(0, len(ids), HELPER_BATCH):
-                    await recorder.async_add_executor_job(
+                    await async_recorder(
+                        self.hass,
                         self._history,
                         ctx,
                         ids[offset : offset + HELPER_BATCH],
@@ -554,7 +557,7 @@ class ActivityProvider:
                     )
                     await asyncio.sleep(0)
             if self.policy.scope == "home":
-                await recorder.async_add_executor_job(self._logbook, ctx, cursor, stop)
+                await async_recorder(self.hass, self._logbook, ctx, cursor, stop)
             await asyncio.sleep(0)
             cursor = stop
 
@@ -582,6 +585,7 @@ class ActivityProvider:
             )
             previous: State | None = None
             for value in states:
+                work_checkpoint()
                 if not isinstance(value, State):
                     continue
                 if not boundary and value.last_updated < start:

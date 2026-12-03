@@ -10,7 +10,9 @@ from enum import StrEnum
 import hashlib
 import json
 import logging
+from threading import Event
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry
@@ -33,12 +35,14 @@ from .const import (
 )
 from .engine.types import Period
 from .privacy import SIGNAL_PRIVACY_CHANGED, PersonalSources, PrivacyPreferences
+from .work import WorkCancelledError, async_join, cancel_signal, work_completed
 
 if TYPE_CHECKING:
     from .observations import ObservationCoordinator
     from .rollup import RollupCoordinator
 
 MONTHS_IN_YEAR = 12
+WORK_UPDATE_INTERVAL = 0.25
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -159,6 +163,11 @@ class Job:
     progress: float = 0.0
     started: datetime = field(default_factory=dt_util.utcnow)
     finished: datetime | None = None
+    id: str = field(default_factory=lambda: uuid4().hex)
+    cancel_requested: bool = False
+    publishing: bool = False
+    work_units: int = 0
+    signal: Event = field(default_factory=Event, repr=False)
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict."""
@@ -168,6 +177,12 @@ class Job:
             "progress": self.progress,
             "started": self.started.isoformat(),
             "finished": self.finished.isoformat() if self.finished else None,
+            "job_id": self.id,
+            "cancel_requested": self.cancel_requested,
+            "can_cancel": self.state is JobState.GENERATING
+            and not self.publishing
+            and not self.cancel_requested,
+            "work_units": self.work_units,
         }
 
 
@@ -223,6 +238,9 @@ class JobManager:
         self.jobs: dict[RecapKey, Job] = {}
         self.recaps: dict[RecapKey, Recap] = {}
         self._running: Job | None = None
+        self._task: asyncio.Task[None] | None = None
+        self._stopping = False
+        self._last_work_update = 0.0
         self._storage = RecapStorage(hass, entry.entry_id)
         self.privacy = PrivacyPreferences(hass, entry.entry_id)
         self.publication_lock = asyncio.Lock()
@@ -278,7 +296,11 @@ class JobManager:
 
     async def async_set_opt_out(self, user_id: str, opted_out: bool) -> None:
         """Revoke reads first, then serialize deletion against a job's publication."""
+        await self.privacy.async_load()
+        revision = self.privacy.revision
         await self.privacy.async_set(user_id, opted_out)
+        if self.privacy.revision != revision:
+            self.async_cancel()
         self.recaps.clear()
         async_dispatcher_send(self._hass, SIGNAL_PRIVACY_CHANGED)
         if opted_out:
@@ -293,7 +315,11 @@ class JobManager:
 
         if user_id in self.settings.excluded_users:
             raise PermissionDeniedError("user_excluded")
+        await self.privacy.async_load()
+        revision = self.privacy.revision
         await self.privacy.async_set_sources(user_id, sources)
+        if self.privacy.revision != revision:
+            self.async_cancel()
         self.recaps.clear()
         async_dispatcher_send(self._hass, SIGNAL_PRIVACY_CHANGED)
 
@@ -328,26 +354,46 @@ class JobManager:
     @callback
     def _async_notify(self, job: Job) -> None:
         for listener in list(self._listeners):
-            listener(job)
+            try:
+                listener(job)
+            except Exception as err:  # noqa: BLE001 -- one disconnected subscriber cannot fail a job
+                _LOGGER.error(  # noqa: TRY400 -- listener payloads may contain private identifiers
+                    "A Wrapped job subscriber failed (%s)", type(err).__name__
+                )
 
     @callback
     def async_start(self, key: RecapKey) -> Job:
         """Start a job for `key`. Raises AlreadyRunningError if one is running."""
         self._check_target(key)
-        if self._running is not None:
+        if self._running is not None or self._stopping:
             raise AlreadyRunningError
         job = Job(key=key)
+        self._last_work_update = 0.0
         self._running = job
         self.jobs[key] = job
-        self._async_notify(job)
-        self._entry.async_create_background_task(
-            self._hass, self._async_run(job), f"ha_wrapped generate {key.scope} {key.year}"
+        self._task = self._entry.async_create_background_task(
+            self._hass,
+            self._async_run(job),
+            f"ha_wrapped generate {key.scope} {key.year}",
+            eager_start=False,
         )
+        self._task.add_done_callback(lambda task: self._cancelled_before_start(job, task))
+        self._async_notify(job)
         return job
 
     async def _async_run(self, job: Job) -> None:
         from .permissions import PermissionDeniedError  # noqa: PLC0415
 
+        @callback
+        def completed() -> None:
+            job.work_units += 1
+            now = self._hass.loop.time()
+            if now - self._last_work_update >= WORK_UPDATE_INTERVAL:
+                self._last_work_update = now
+                self._async_notify(job)
+
+        context = work_completed.set(completed)
+        cancellation = cancel_signal.set(job.signal)
         try:
             await self.privacy.async_load()
             self._check_target(job.key)
@@ -355,23 +401,49 @@ class JobManager:
                 token = await self._async_privacy_token(job.key)
                 recap = await self._async_build(job)
             async with self.publication_lock:
-                await self._async_check_privacy(job.key, token)
-                recap = replace(recap, privacy_token=token)
-                await self._storage.save(recap)
-                await self._async_check_privacy(job.key, token)
+                job.publishing = True
+                self._async_notify(job)
+                recap = await async_join(self._async_publish(job, recap, token))
+        except (asyncio.CancelledError, WorkCancelledError):
+            if job.state is not JobState.READY:
+                job.state = JobState.CANCELLED
         except PermissionDeniedError:
             job.state = JobState.CANCELLED
-        except Exception:
-            _LOGGER.exception("Generating the %s recap for %s failed", job.key.scope, job.key.year)
+        except Exception as err:  # noqa: BLE001 -- fail the job without logging private source payloads
+            _LOGGER.error(  # noqa: TRY400 -- source exceptions can contain private data
+                "Generating the %s recap for %s failed (%s)",
+                job.key.scope,
+                job.key.year,
+                type(err).__name__,
+            )
             job.state = JobState.ERROR
-        else:
-            self.recaps[job.key] = recap
-            job.state = JobState.READY
-            job.progress = 1.0
         finally:
-            job.finished = dt_util.utcnow()
+            work_completed.reset(context)
+            cancel_signal.reset(cancellation)
+            self._finish(job)
+
+    async def _async_publish(self, job: Job, recap: Recap, token: str) -> Recap:
+        await self._async_check_privacy(job.key, token)
+        recap = replace(recap, privacy_token=token)
+        await self._storage.save(recap)
+        await self._async_check_privacy(job.key, token)
+        self.recaps[job.key] = recap
+        job.state = JobState.READY
+        job.progress = 1.0
+        return recap
+
+    @callback
+    def _finish(self, job: Job) -> None:
+        job.finished = dt_util.utcnow()
+        if self._running is job:
             self._running = None
-            self._async_notify(job)
+        self._async_notify(job)
+
+    @callback
+    def _cancelled_before_start(self, job: Job, task: asyncio.Task[None]) -> None:
+        if task.cancelled() and job.finished is None:
+            job.state = JobState.CANCELLED
+            self._finish(job)
 
     async def _async_check_privacy(self, key: RecapKey, token: str) -> None:
         from .permissions import PermissionDeniedError  # noqa: PLC0415
@@ -421,13 +493,34 @@ class JobManager:
         )
 
     @callback
-    def async_cancel(self) -> None:
-        """Mark the running job cancelled. Its task is cancelled by the entry on unload."""
-        if (job := self._running) is not None:
-            job.state = JobState.CANCELLED
-            job.finished = dt_util.utcnow()
-            self._running = None
+    def async_cancel(self, key: RecapKey | None = None, job_id: str | None = None) -> bool:
+        """Request cancellation of this exact job, retaining its slot until workers drain."""
+        job = self._running
+        if (
+            job is None
+            or (key is not None and key != job.key)
+            or (job_id is not None and job_id != job.id)
+            or job.publishing
+        ):
+            return False
+        if not job.cancel_requested:
+            job.cancel_requested = True
+            job.signal.set()
+            if self._task is not None:
+                self._task.cancel()
             self._async_notify(job)
+        return True
+
+    async def async_wait_stopped(self) -> None:
+        """Join the job before config-entry task cancellation or recorder shutdown."""
+        if self._task is not None:
+            await async_join(asyncio.gather(self._task, return_exceptions=True))
+
+    @callback
+    def async_prepare_stop(self) -> None:
+        """Reject new requests while unloading and request a safe stop of current work."""
+        self._stopping = True
+        self.async_cancel()
 
 
 @dataclass(slots=True)

@@ -24,6 +24,7 @@ from custom_components.ha_wrapped.engine.types import (
 )
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.privacy import PersonalSources
+from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
 
 from .access import SourcePolicy, async_source_policy
 from .activity import HELPER_WINDOW, INVALID, ActivityProvider, day_end
@@ -93,8 +94,7 @@ class PresenceProvider:
     async def _collect_entity(
         self, ctx: PeriodContext, entity_id: str, start: datetime, end: datetime
     ) -> Presence:
-        recorder = get_instance(self.hass)
-        runs = await recorder.async_add_executor_job(recording_windows, self.hass, start, end)
+        runs = await async_recorder(self.hass, recording_windows, self.hass, start, end)
         presence = Presence(entity_id, recording_verified=runs is not None)
         if runs is None:
             ctx.inputs.unavailable["S3.sessions"] = (
@@ -105,12 +105,10 @@ class PresenceProvider:
             cursor = span.start
             while cursor < span.end:
                 stop = min(cursor + HELPER_WINDOW, span.end)
-                boundary = await recorder.async_add_executor_job(
-                    has_boundary, self.hass, entity_id, cursor, span.session_start
+                boundary = await async_recorder(
+                    self.hass, has_boundary, self.hass, entity_id, cursor, span.session_start
                 )
-                await recorder.async_add_executor_job(
-                    self._reduce, ctx, presence, cursor, stop, boundary
-                )
+                await async_recorder(self.hass, self._reduce, ctx, presence, cursor, stop, boundary)
                 cursor = stop
                 await asyncio.sleep(0)
         return presence
@@ -139,6 +137,7 @@ class PresenceProvider:
             presence.prefix_open = False
             presence.observed_until = end
         for index, state in enumerate(states):
+            work_checkpoint()
             left = max(start, state.last_updated)
             right = min(states[index + 1].last_updated if index + 1 < len(states) else end, end)
             if right <= left:

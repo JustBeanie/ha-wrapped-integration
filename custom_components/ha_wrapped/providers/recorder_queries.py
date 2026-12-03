@@ -21,6 +21,8 @@ from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import Subquery
 
+from custom_components.ha_wrapped.work import work_checkpoint
+
 from .attribution import ContextNode, merge_node
 
 CONTEXT_BATCH = 400
@@ -256,6 +258,7 @@ def context_nodes(hass: HomeAssistant, ids: set[str]) -> dict[str, ContextNode]:
     ordered = sorted(ids)
     with session_scope(hass=hass, read_only=True) as session:
         for offset in range(0, len(ordered), CONTEXT_BATCH):
+            work_checkpoint()
             keys = [bytes.fromhex(key) for key in ordered[offset : offset + CONTEXT_BATCH]]
             states = (
                 select(
@@ -265,6 +268,7 @@ def context_nodes(hass: HomeAssistant, ids: set[str]) -> dict[str, ContextNode]:
                 .distinct()
             )
             for context, user, parent in session.execute(states):
+                work_checkpoint()
                 key = context.hex()
                 found[key] = merge_node(
                     found.get(key),
@@ -284,7 +288,9 @@ def context_nodes(hass: HomeAssistant, ids: set[str]) -> dict[str, ContextNode]:
                 .where(Events.context_id_bin.in_(keys))
                 .distinct()
             )
+            work_checkpoint()
             for context, user, parent, event_type in session.execute(events):
+                work_checkpoint()
                 key = context.hex()
                 found[key] = merge_node(
                     found.get(key),
@@ -300,4 +306,7 @@ def context_nodes(hass: HomeAssistant, ids: set[str]) -> dict[str, ContextNode]:
 def aggregate_rows(hass: HomeAssistant, statement: Select[Any]) -> Iterator[Sequence[Any]]:
     """Stream small aggregate partitions; callers reduce each before fetching more."""
     with session_scope(hass=hass, read_only=True) as session:
-        yield from session.execute(statement.execution_options(yield_per=ROW_BATCH)).partitions()
+        work_checkpoint()
+        for rows in session.execute(statement.execution_options(yield_per=ROW_BATCH)).partitions():
+            work_checkpoint()
+            yield rows

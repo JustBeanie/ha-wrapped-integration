@@ -25,6 +25,7 @@ from custom_components.ha_wrapped.rollup_data import (
     reduce_activity,
 )
 from custom_components.ha_wrapped.rollup_storage import RollupStorage
+from custom_components.ha_wrapped.work import async_worker
 
 from .access import SourcePolicy
 from .activity import ActivityProvider, day_end
@@ -89,7 +90,7 @@ class SavedActivityProvider(ActivityProvider):
             if gap is not None:
                 await self._raw(ctx, gap, window.start)
                 gap = None
-            await self.hass.async_add_executor_job(self._reduce_saved, ctx, saved)
+            await async_worker(self.hass, self._reduce_saved, ctx, saved)
         if gap is not None:
             await self._raw(ctx, gap, ctx.period.end)
 
@@ -103,7 +104,7 @@ class SavedActivityProvider(ActivityProvider):
         await ActivityProvider(self.hass, self.policy, manual_only=self.manual_only).collect(
             partial
         )
-        await self.hass.async_add_executor_job(merge_activity, ctx.inputs, partial.inputs)
+        await async_worker(self.hass, merge_activity, ctx.inputs, partial.inputs)
 
 
 class SavedHouseholdProvider(HouseholdPresenceProvider):
@@ -213,9 +214,9 @@ class SavedPersonalProvider:
                 await self._raw(partial)
                 sources = ("S3.history",) if self.kind == "presence" else ("S3.history", "S10")
             else:
-                await self.hass.async_add_executor_job(self._decode, partial, values)
+                await async_worker(self.hass, self._decode, partial, values)
                 sources = ("S12",)
-            await self.hass.async_add_executor_job(self._merge, ctx, partial, sources)
+            await async_worker(self.hass, self._merge, ctx, partial, sources)
 
     async def _raw(self, ctx: PeriodContext) -> None:
         provider = PresenceProvider if self.kind == "presence" else PhoneActivityProvider
