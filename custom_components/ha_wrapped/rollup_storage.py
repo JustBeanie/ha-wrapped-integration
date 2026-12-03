@@ -7,10 +7,10 @@ from datetime import date
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .rollup_data import purge_user
+from .storage_helpers import VerifiedStore as Store
 
 
 class RollupStorage:

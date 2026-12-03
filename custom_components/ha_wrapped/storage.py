@@ -6,11 +6,11 @@ import asyncio
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .models import Recap, RecapKey
+from .storage_helpers import VerifiedStore as Store
 
 
 class RecapStorage:

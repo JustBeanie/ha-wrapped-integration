@@ -299,6 +299,9 @@ class JobManager:
 
     async def async_set_opt_out(self, user_id: str, opted_out: bool) -> None:
         """Revoke reads first, then serialize deletion against a job's publication."""
+        await async_join(self._async_set_opt_out(user_id, opted_out))
+
+    async def _async_set_opt_out(self, user_id: str, opted_out: bool) -> None:
         await self.privacy.async_load()
         revision = self.privacy.revision
         await self.privacy.async_set(user_id, opted_out)
@@ -315,6 +318,9 @@ class JobManager:
 
     async def async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
         """Persist selections before invalidating stories generated with previous consent."""
+        await async_join(self._async_set_sources(user_id, sources))
+
+    async def _async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
         from .permissions import PermissionDeniedError  # noqa: PLC0415
 
         if user_id in self.settings.excluded_users:
