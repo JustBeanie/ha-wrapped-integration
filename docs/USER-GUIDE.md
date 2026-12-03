@@ -223,6 +223,11 @@ Nothing polls. A recap is built only when someone presses the button, calls the 
 later release) when the schedule fires. A finished recap never changes. Generating again makes a
 new version.
 
+After an interrupted generation, requesting the same period can reuse completed historical
+statistics reductions, including after a reload. A successful recap's next regeneration reads
+statistics afresh. Privacy or source changes invalidate affected checkpoints; unfinished month
+spans are always read again. Reload does not yet restart an interrupted job automatically.
+
 ## Use cases and examples
 
 - **End-of-year moment:** a card on the family dashboard showing everyone their own My Wrapped

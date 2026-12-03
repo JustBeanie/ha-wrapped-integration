@@ -48,6 +48,7 @@ from .story import Candidate, assemble
 from .types import Inputs, Insight, Period, PeriodContext, Provider
 
 if TYPE_CHECKING:
+    from custom_components.ha_wrapped.checkpoints import CheckpointSession
     from custom_components.ha_wrapped.observation_storage import ObservationStorage
     from custom_components.ha_wrapped.rollup_storage import RollupStorage
 
@@ -99,6 +100,7 @@ async def generate(
     observation_storage: ObservationStorage | None = None,
     indoor_temperatures: tuple[str, ...] = (),
     outdoor_temperatures: tuple[str, ...] = (),
+    checkpoints: CheckpointSession | None = None,
 ) -> Story:
     """Compute only facts eligible for this scope and the sources actually available."""
     if scope == "user" and not user_id:
@@ -145,7 +147,7 @@ async def generate(
             EnergyProvider(hass, policy),
             UserProvider(hass, policy),
             SystemProvider(hass),
-            StatisticsProvider(hass, policy),
+            StatisticsProvider(hass, policy, checkpoints),
             activity,
             SavedHouseholdProvider(hass, policy, rollup_storage)
             if rollup_storage is not None
@@ -156,7 +158,7 @@ async def generate(
         else (
             activity,
             presence,
-            StatisticsProvider(hass, policy),
+            StatisticsProvider(hass, policy, checkpoints),
             phone,
             PersonalInventoryProvider(hass, policy, personal_sources or PersonalSources()),
             ManualShareProvider(hass, policy, comparison_consent, rollup_storage),

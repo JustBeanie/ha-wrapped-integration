@@ -11,6 +11,7 @@ from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
+from .checkpoints import CheckpointStorage
 from .const import DOMAIN, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
 from .models import JobManager, WrappedConfigEntry, WrappedData
 from .observation_storage import ObservationStorage
@@ -121,3 +122,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     await PrivacyPreferences(hass, entry.entry_id).async_remove()
     await RollupStorage(hass, entry.entry_id).remove()
     await ObservationStorage(hass, entry.entry_id).remove()
+    await CheckpointStorage(hass, entry.entry_id).remove()

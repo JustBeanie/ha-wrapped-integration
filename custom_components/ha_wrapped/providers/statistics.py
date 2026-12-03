@@ -8,17 +8,19 @@ import math
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from homeassistant.components.recorder import statistics as recorder_statistics
+from homeassistant.components.recorder import get_instance, statistics as recorder_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import AreaConverter, PowerConverter, VolumeConverter
 
+from custom_components.ha_wrapped.checkpoints import CheckpointSession, digest
 from custom_components.ha_wrapped.engine.types import Capability, PeriodContext, Statistic
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
 
 from .access import SourcePolicy
+from .statistics_checkpoints import encode, months, restore
 
 BATCH_SIZE = 32
 CHUNK_DAYS = 7
@@ -59,10 +61,16 @@ class StatisticsProvider:
 
     id = "S1"
 
-    def __init__(self, hass: HomeAssistant, policy: SourcePolicy | None = None) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        policy: SourcePolicy | None = None,
+        checkpoints: CheckpointSession | None = None,
+    ) -> None:
         """Bind to the home's recorder and registries."""
         self.hass = hass
         self.policy = policy or SourcePolicy()
+        self.checkpoints = checkpoints
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Probe metadata, then reduce batches off the event loop."""
@@ -81,6 +89,7 @@ class StatisticsProvider:
             and self.policy.allows(entity.entity_id)
         }
         selected: dict[str, Statistic] = {}
+        fingerprints: dict[str, object] = {}
         configured_energy = {
             statistic_id for ids in ctx.inputs.energy.values() for statistic_id in ids
         }
@@ -122,21 +131,73 @@ class StatisticsProvider:
                 "m²" if kind == "vacuum_area" else CANONICAL_UNITS.get(kind, unit),
                 kind,
             )
-        ids = list(selected)
-        for offset in range(0, len(ids), BATCH_SIZE):
-            batch = {sid: selected[sid] for sid in ids[offset : offset + BATCH_SIZE]}
-            # One preceding hour supplies the cumulative-sum baseline. Never count it as coverage.
-            start = ctx.period.start - timedelta(hours=1)
-            while start < ctx.period.end:
-                end = min(start + timedelta(days=CHUNK_DAYS), ctx.period.end)
-                await async_recorder(self.hass, self._reduce, ctx, batch, start, end)
-                await asyncio.sleep(0)
-                start = end
+            fingerprints[sid] = [
+                unit,
+                kind,
+                bool(meta.get("has_sum")),
+                bool(meta.get("has_mean")),
+                str(meta.get("mean_type")),
+                str(meta.get("source")),
+                selected[sid].unit,
+            ]
+        await self._collect(ctx, selected, fingerprints)
         ctx.inputs.statistics = {sid: item for sid, item in selected.items() if item.samples}
         if ctx.inputs.statistics:
             ctx.inputs.capabilities.add(Capability.STATISTICS)
         else:
             ctx.inputs.unavailable[self.id] = "No supported statistics in this period."
+
+    async def _collect(
+        self, ctx: PeriodContext, selected: dict[str, Statistic], fingerprints: dict[str, object]
+    ) -> None:
+        if not selected:
+            return
+        recorder = get_instance(self.hass)
+        database = digest([recorder.db_url, recorder.schema_version])
+        ids = list(selected)
+        for month, month_start, month_end in months(ctx.period):
+            cacheable = self.checkpoints if month_end <= dt_util.utcnow() else None
+            saved = await cacheable.get(self.id, month) if cacheable else {}
+            for offset in range(0, len(ids), BATCH_SIZE):
+                batch: dict[str, Statistic] = {}
+                inputs: dict[str, str] = {}
+                for sid in ids[offset : offset + BATCH_SIZE]:
+                    stat = selected[sid]
+                    fingerprint = digest(
+                        [database, ctx.period.as_dict(), fingerprints[sid], encode(stat)]
+                    )
+                    item = saved.get(sid)
+                    if (
+                        isinstance(item, dict)
+                        and item.get("input") == fingerprint
+                        and item.get("output") == digest(item.get("data"))
+                        and (restored := restore(stat, item.get("data"))) is not None
+                    ):
+                        selected[sid] = restored
+                    else:
+                        batch[sid], inputs[sid] = stat, fingerprint
+                if not batch:
+                    await asyncio.sleep(0)
+                    continue
+                # The first query supplies the preceding cumulative baseline once, not per month.
+                start = month_start - (
+                    timedelta(hours=1) if month_start == ctx.period.start else timedelta()
+                )
+                while start < month_end:
+                    end = min(start + timedelta(days=CHUNK_DAYS), month_end)
+                    await async_recorder(self.hass, self._reduce, ctx, batch, start, end)
+                    await asyncio.sleep(0)
+                    start = end
+                for sid, stat in batch.items():
+                    data = encode(stat)
+                    saved[sid] = {"input": inputs[sid], "output": digest(data), "data": data}
+                if cacheable:
+                    await cacheable.put(self.id, month, saved)
+            if self.checkpoints and self.checkpoints.failed:
+                ctx.inputs.unavailable["S1.checkpoints"] = (
+                    "Some computation checkpoints are unavailable; remaining statistics "
+                    "were read from recorder."
+                )
 
     @staticmethod
     def _area_kind(kind: str, entity: er.RegistryEntry | None, devices: set[str]) -> str:
