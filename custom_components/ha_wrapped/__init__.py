@@ -5,10 +5,12 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.recorder import get_instance
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from .checkpoints import CheckpointStorage
@@ -18,6 +20,7 @@ from .observation_storage import ObservationStorage
 from .observations import ObservationCoordinator
 from .panel import async_register_frontend, async_register_static, async_unregister_frontend
 from .privacy import SIGNAL_PRIVACY_CHANGED, PrivacyPreferences
+from .recovery import RecoveryStorage
 from .rollup import RollupCoordinator
 from .rollup_storage import RollupStorage
 from .services import async_setup_services
@@ -76,6 +79,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
         bundle_url=bundle_url,
     )
     await entry.runtime_data.jobs.privacy.async_load()
+    try:
+        await entry.runtime_data.jobs.async_load_recovery()
+    except (OSError, HomeAssistantError):
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN, translation_key="recovery_not_ready"
+        ) from None
     rollups = RollupCoordinator(hass, entry, entry.runtime_data.jobs)
     entry.runtime_data.rollups = rollups
     observations = ObservationCoordinator(hass, entry, entry.runtime_data.jobs)
@@ -86,6 +95,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
     await async_register_frontend(hass, bundle_url)
     await observations.async_configure()
     rollups.async_configure()
+    entry.async_on_unload(async_at_started(hass, entry.runtime_data.jobs.async_restore))
+    runtime = entry.runtime_data
+
+    async def _async_shutdown(_event: Event) -> None:
+        await _async_stop_runtime(runtime)
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _async_shutdown))
     return True
 
 
@@ -101,18 +117,23 @@ async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry)
 
 async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> bool:
     """Unload a config entry: stop the job and remove the panel."""
-    entry.runtime_data.jobs.async_prepare_stop()
-    if entry.runtime_data.rollups is not None:
-        entry.runtime_data.rollups.async_stop()
-    if entry.runtime_data.observations is not None:
-        entry.runtime_data.observations.async_stop()
-    await entry.runtime_data.jobs.async_wait_stopped()
-    if entry.runtime_data.rollups is not None:
-        await entry.runtime_data.rollups.async_wait_stopped()
-    if entry.runtime_data.observations is not None:
-        await entry.runtime_data.observations.async_flush()
-    async_unregister_frontend(hass, entry.runtime_data.bundle_url)
+    runtime = entry.runtime_data
+    await _async_stop_runtime(runtime)
+    async_unregister_frontend(hass, runtime.bundle_url)
     return True
+
+
+async def _async_stop_runtime(runtime: WrappedData) -> None:
+    runtime.jobs.async_prepare_stop()
+    if runtime.rollups is not None:
+        runtime.rollups.async_stop()
+    if runtime.observations is not None:
+        runtime.observations.async_stop()
+    await runtime.jobs.async_wait_stopped()
+    if runtime.rollups is not None:
+        await runtime.rollups.async_wait_stopped()
+    if runtime.observations is not None:
+        await runtime.observations.async_flush()
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
@@ -123,3 +144,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     await RollupStorage(hass, entry.entry_id).remove()
     await ObservationStorage(hass, entry.entry_id).remove()
     await CheckpointStorage(hass, entry.entry_id).remove()
+    await RecoveryStorage(hass, entry.entry_id).remove()

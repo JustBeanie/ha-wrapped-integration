@@ -54,7 +54,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 end=call.data.get("end"),
             )
             check_generate(caller, entry.runtime_data.settings, key)
-            job = entry.runtime_data.jobs.async_start(key)
+            job = entry.runtime_data.jobs.async_start(key, actor_id=call.context.user_id)
         except InvalidRequestError as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key=err.reason

@@ -228,7 +228,10 @@ new version.
 After an interrupted generation, requesting the same period can reuse completed historical
 statistics reductions, including after a reload. A successful recap's next regeneration reads
 statistics afresh. Privacy or source changes invalidate affected checkpoints; unfinished month
-spans are always read again. Reload does not yet restart an interrupted job automatically.
+spans are always read again. Interrupted jobs resume after Home Assistant starts, provided the
+original caller is still authorized and the period, privacy choices and sources remain eligible.
+An explicitly stopped job stays stopped. If a stop reports a storage error, retry it; a durable
+stop has not yet been confirmed. An already saved version is not generated again after restart.
 
 ## Use cases and examples
 

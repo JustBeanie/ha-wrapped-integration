@@ -137,7 +137,13 @@ reload; a successful regeneration advances the cache version and reads again. Cu
 metadata, database/schema, full privacy snapshot and incoming reductions guard reuse. Live month
 spans are reread; names are reprobed. Verified index-first storage is bounded, loads one month at
 a time, fails back to recorder, and is erased on opt-out/removal under the publication lock.
-Issue #30 remains open for the panel control, status sensor and automatic restart recovery.
+Issue #30 remains open for the panel control and status sensor. A verified single pending request
+now survives integration unload and HA stop, then resumes after HA startup using eligible S1
+checkpoints. Original caller permissions, target eligibility, current consent, exact period,
+recorder source and target version are revalidated. Explicit Stop is acknowledged only after
+durable request clearing; already committed versions are not regenerated. Setup retries unreadable
+recovery metadata, invalid requests are discarded, and administrator status omits stored identities.
+Reload joins in-flight privacy/source/Stop operations before a replacement runtime loads their state.
 Issue #29 remains open for the other source/entity/month caches and SQL time budgets. Scheduling,
 share images, entities, repairs and the large-instance performance exit check remain pending.
 

@@ -69,6 +69,9 @@
     "recorder_not_ready": {
       "message": "The recorder is not ready yet."
     },
+    "recovery_not_ready": {
+      "message": "Generation recovery metadata could not be loaded. Setup will retry."
+    },
     "invalid_year": {
       "message": "That year is outside the supported range."
     },
