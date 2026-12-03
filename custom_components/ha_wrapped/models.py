@@ -214,4 +214,3 @@ class WrappedData:
     def settings(self) -> Settings:
         """Return the current settings, read from the entry's options."""
         return Settings.from_options(self.entry.options)
-

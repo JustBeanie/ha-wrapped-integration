@@ -7,7 +7,7 @@ Only the latest release gets fixes. There are no releases yet.
 ## Reporting a vulnerability
 
 Please don't open a public issue. Report it privately through
-[GitHub's security advisories](https://github.com/JustBeanie/ha-wrapped/security/advisories/new),
+[GitHub's security advisories](https://github.com/JustBeanie/ha-wrapped-integration/security/advisories/new),
 with what you found and how to reproduce it.
 
 ## What this integration can reach

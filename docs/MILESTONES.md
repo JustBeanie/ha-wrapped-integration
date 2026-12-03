@@ -1,6 +1,6 @@
 # HA Wrapped: milestones
 
-Each milestone has an exit check and a matching [GitHub milestone](https://github.com/JustBeanie/ha-wrapped/milestones) with its issues. Nothing goes public before M7. The spec is in [SPEC.md](SPEC.md).
+Each milestone has an exit check and a matching [GitHub milestone](https://github.com/JustBeanie/ha-wrapped-integration/milestones) with its issues. Nothing goes public before M7. The spec is in [SPEC.md](SPEC.md).
 
 **Standing rule from M1 on:** every merge keeps the integration at **Platinum** on Home Assistant's
 quality scale ([SPEC §11.1](SPEC.md#111-quality-scale-platinum)). `quality_scale.yaml` has no `todo`
@@ -8,14 +8,14 @@ rules, and CI (hassfest, HACS, `mypy --strict`, ruff, coverage ≥ 95 %) is gree
 
 | | Milestone | Ships | Exit check |
 |---|---|---|---|
-| [M0](https://github.com/JustBeanie/ha-wrapped/milestone/1) | Data spike | Throwaway scripts, findings doc | Every source in SPEC §3 probed on a real instance; numbers and timings recorded |
-| [M1](https://github.com/JustBeanie/ha-wrapped/milestone/2) | Integration skeleton | Config flow, WebSocket API with permissions, panel + card shell, Platinum CI | Installs through HACS on a dev HA; the panel greets the signed-in user; all quality rules done or exempt |
-| [M2](https://github.com/JustBeanie/ha-wrapped/milestone/3) | Engine + Home Wrapped (statistics) | Providers S1/S5/S6/S7, insight contract, 10 insights, ranker, stored recap | A year recap from long-term statistics alone, reproducible run to run |
-| [M3](https://github.com/JustBeanie/ha-wrapped/milestone/4) | Story player | Panel story player, dashboard card, theming, reduced motion | Home Wrapped readable end to end in the panel, the card and the companion app |
-| [M4](https://github.com/JustBeanie/ha-wrapped/milestone/5) | Detail data + My Wrapped | Read-only recorder counts, attribution, nightly roll-ups, per-user recaps | Each user sees only their own recap; attribution checked by hand against the logbook |
-| [M5](https://github.com/JustBeanie/ha-wrapped/milestone/6) | Scale + polish | Chunking, cancellable jobs, share images, schedule, entities, events, repairs | SPEC §9 budgets met on the 5 GB instance |
-| [M6](https://github.com/JustBeanie/ha-wrapped/milestone/7) | AI narration | `ai_task.generate_data` narration, redaction, preview, number validator | Invented-number fixtures rejected; removing the AI Task entity falls back cleanly |
-| [M7](https://github.com/JustBeanie/ha-wrapped/milestone/8) | Public release | Docs, brands, HACS release, repo goes public | Release checklist below all ticked |
+| [M0](https://github.com/JustBeanie/ha-wrapped-integration/milestone/1) | Data spike | Throwaway scripts, findings doc | Every source in SPEC §3 probed on a real instance; numbers and timings recorded |
+| [M1](https://github.com/JustBeanie/ha-wrapped-integration/milestone/2) | Integration skeleton | Config flow, WebSocket API with permissions, panel + card shell, Platinum CI | Installs through HACS on a dev HA; the panel greets the signed-in user; all quality rules done or exempt |
+| [M2](https://github.com/JustBeanie/ha-wrapped-integration/milestone/3) | Engine + Home Wrapped (statistics) | Providers S1/S5/S6/S7, insight contract, 10 insights, ranker, stored recap | A year recap from long-term statistics alone, reproducible run to run |
+| [M3](https://github.com/JustBeanie/ha-wrapped-integration/milestone/4) | Story player | Panel story player, dashboard card, theming, reduced motion | Home Wrapped readable end to end in the panel, the card and the companion app |
+| [M4](https://github.com/JustBeanie/ha-wrapped-integration/milestone/5) | Detail data + My Wrapped | Read-only recorder counts, attribution, nightly roll-ups, per-user recaps | Each user sees only their own recap; attribution checked by hand against the logbook |
+| [M5](https://github.com/JustBeanie/ha-wrapped-integration/milestone/6) | Scale + polish | Chunking, cancellable jobs, share images, schedule, entities, events, repairs | SPEC §9 budgets met on the 5 GB instance |
+| [M6](https://github.com/JustBeanie/ha-wrapped-integration/milestone/7) | AI narration | `ai_task.generate_data` narration, redaction, preview, number validator | Invented-number fixtures rejected; removing the AI Task entity falls back cleanly |
+| [M7](https://github.com/JustBeanie/ha-wrapped-integration/milestone/8) | Public release | Docs, brands, HACS release, repo goes public | Release checklist below all ticked |
 
 ## M0: Data spike (decide before building)
 

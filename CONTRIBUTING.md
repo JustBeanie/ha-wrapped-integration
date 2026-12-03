@@ -6,14 +6,14 @@ but the recaps are still empty. Ideas and feedback are the most useful help righ
 ## Ways to help
 
 - **Suggest a recap card.** What would you love to learn about your home's year? Open an
-  [insight idea](https://github.com/JustBeanie/ha-wrapped/issues/new?template=insight_idea.yml).
+  [insight idea](https://github.com/JustBeanie/ha-wrapped-integration/issues/new?template=insight_idea.yml).
   Say which entities or data it would use if you know.
 - **Comment on the plan.** The [spec](docs/SPEC.md) and [milestones](docs/MILESTONES.md) are open
   for discussion. Open an issue or comment on the one for that milestone.
 - **Report a bug** once there's something to run, with the
-  [bug report form](https://github.com/JustBeanie/ha-wrapped/issues/new?template=bug_report.yml).
+  [bug report form](https://github.com/JustBeanie/ha-wrapped-integration/issues/new?template=bug_report.yml).
 
-Pick up anything in the [issue list](https://github.com/JustBeanie/ha-wrapped/issues). Leave a
+Pick up anything in the [issue list](https://github.com/JustBeanie/ha-wrapped-integration/issues). Leave a
 comment first so two people don't build the same thing.
 
 ## Project layout

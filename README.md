@@ -21,7 +21,7 @@ each person who lives there.
 
 > [!NOTE]
 > **Nothing to install yet.** HA Wrapped is being planned. Follow the
-> [milestones](docs/MILESTONES.md) or the [issues](https://github.com/JustBeanie/ha-wrapped/issues)
+> [milestones](docs/MILESTONES.md) or the [issues](https://github.com/JustBeanie/ha-wrapped-integration/issues)
 > to see where it's at.
 
 ## What you'll get
@@ -67,21 +67,21 @@ uses a cloud service, and then only the facts you've previewed.
 
 | Milestone | What it brings |
 |---|---|
-| [M0 Data spike](https://github.com/JustBeanie/ha-wrapped/milestone/1) | Check what data a real home actually has |
-| [M1 Integration skeleton](https://github.com/JustBeanie/ha-wrapped/milestone/2) | An installable integration, sidebar panel and card that know who you are |
-| [M2 Home Wrapped](https://github.com/JustBeanie/ha-wrapped/milestone/3) | The first recap, from long-term statistics |
-| [M3 Story player](https://github.com/JustBeanie/ha-wrapped/milestone/4) | The swipeable story in the sidebar, on dashboards and on your phone |
-| [M4 My Wrapped](https://github.com/JustBeanie/ha-wrapped/milestone/5) | A recap for every person |
-| [M5 Polish](https://github.com/JustBeanie/ha-wrapped/milestone/6) | Faster on big homes, share images, schedules |
-| [M6 AI narration](https://github.com/JustBeanie/ha-wrapped/milestone/7) | Optional reworded cards through AI Task |
-| [M7 Release](https://github.com/JustBeanie/ha-wrapped/milestone/8) | 1.0 on HACS for everyone |
+| [M0 Data spike](https://github.com/JustBeanie/ha-wrapped-integration/milestone/1) | Check what data a real home actually has |
+| [M1 Integration skeleton](https://github.com/JustBeanie/ha-wrapped-integration/milestone/2) | An installable integration, sidebar panel and card that know who you are |
+| [M2 Home Wrapped](https://github.com/JustBeanie/ha-wrapped-integration/milestone/3) | The first recap, from long-term statistics |
+| [M3 Story player](https://github.com/JustBeanie/ha-wrapped-integration/milestone/4) | The swipeable story in the sidebar, on dashboards and on your phone |
+| [M4 My Wrapped](https://github.com/JustBeanie/ha-wrapped-integration/milestone/5) | A recap for every person |
+| [M5 Polish](https://github.com/JustBeanie/ha-wrapped-integration/milestone/6) | Faster on big homes, share images, schedules |
+| [M6 AI narration](https://github.com/JustBeanie/ha-wrapped-integration/milestone/7) | Optional reworded cards through AI Task |
+| [M7 Release](https://github.com/JustBeanie/ha-wrapped-integration/milestone/8) | 1.0 on HACS for everyone |
 
 The full design is in the [spec](docs/SPEC.md).
 
 ## Help out
 
 Ideas for recap cards are the most useful thing right now. Open an
-[insight idea](https://github.com/JustBeanie/ha-wrapped/issues/new?template=insight_idea.yml)
+[insight idea](https://github.com/JustBeanie/ha-wrapped-integration/issues/new?template=insight_idea.yml)
 and tell us what you'd love to learn about your home's year. See [CONTRIBUTING](CONTRIBUTING.md)
 for the rest. This project keeps it chill: read the [Code of Conduct](CODE_OF_CONDUCT.md).
 
