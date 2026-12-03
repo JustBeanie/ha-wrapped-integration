@@ -619,7 +619,9 @@
     "recording_time": "Missing capabilities: system_history",
     "vacuum_runs": "Missing capabilities: activity",
     "doorbell_rings": "Missing capabilities: activity",
-    "coffee_cycles": "Missing capabilities: activity"
+    "coffee_cycles": "Missing capabilities: activity",
+    "days_someone_home": "Missing capabilities: household_presence",
+    "all_tracked_away": "Missing capabilities: household_presence"
   },
   "capabilities": [
     "statistics"

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from homeassistant.util import dt as dt_util
 
 from .engine.types import Capability, Coverage, EntityActivity, Inputs, PeriodContext, Presence
+from .household_data import encode_household, purge_household
 from .providers.access import SourcePolicy
 
 LEGACY_CHANGE_FIELDS = 6
@@ -49,6 +50,7 @@ def encode(ctx: PeriodContext, policy: SourcePolicy) -> dict[str, Any]:
         "sources": list(ctx.inputs.activity_sources),
         "event_sources": list(ctx.inputs.event_sources),
         "session_bounds": True,
+        "household": encode_household(ctx.inputs.household),
         "uptime_seconds": ctx.inputs.uptime_seconds,
         "uptime_coverage": ctx.inputs.uptime_coverage.as_dict()
         if ctx.inputs.uptime_coverage
@@ -342,6 +344,7 @@ def purge_user(data: dict[str, Any], user_id: str) -> bool:
     before = repr(data)
     data["presence"].pop(user_id, None)
     data["phone"].pop(user_id, None)
+    purge_household(data.get("household"), user_id)
     for entity_id, record in list(data["entities"].items()):
         if record.get("private") and record.get("owner") == user_id:
             del data["entities"][entity_id]

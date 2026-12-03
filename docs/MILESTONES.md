@@ -103,8 +103,10 @@ Nightly roll-ups are implemented on the rollup branch: completed local days, sta
 downtime catch-up, idempotent daily files, current-policy filtering and opt-out cleanup. Saved
 counts and owned presence feed recaps without overlapping raw history. The home-catalogue branch
 adds thirteen Home plugins, daily trigger buckets, media source/app durations, normalized
-power/volume statistics and verified recording-session bounds for durations. Issue #28 remains
-open for household presence, device-removal/Core-version observations, vacuum area and the
+power/volume statistics and verified recording-session bounds for durations. The household-presence
+branch adds unique local home days and simultaneous known-away hours, including per-person saved
+proofs, current-roster filtering and opt-out cleanup of the unseparable composite. Issue #28 remains
+open for device-removal/Core-version observations, vacuum area and the
 evidence needed for indoor/outdoor classification and automation reliability. The real-instance
 logbook comparison and M0/M5 performance measurements remain separate exit checks.
 

@@ -82,8 +82,35 @@ Older saved activity keeps its transition counts but cannot supply durations wit
 bounds. Older saved personal presence falls back to retained history. Coverage remains unknown
 where observation completeness cannot be established.
 
-Issue #28 remains open. The original catalogue still needs household presence composites,
-prospective device-removal/Core-version observations, and vacuum-area evidence. Indoor/outdoor
+Household presence is implemented as two further Home plugins:
+
+| Insight ID | Calculation | Sources | Limits |
+| --- | --- | --- | --- |
+| `days_someone_home` | Union of local dates with a positive known-home interval for any eligible person | S3.household/S12 | A date counts once across people; partial days qualify; missing observations do not establish absence |
+| `all_tracked_away` | Intersection of simultaneous known-away intervals for every current tracked person | S3.household/S12 | Unknown states, missing person history, shutdown gaps and excluded/unmapped people cannot prove all-away; guests and untracked people are not measured |
+
+Household queries run one local day and verified recording session at a time, on the recorder
+executor. Window-function reductions return only aggregate seconds and positive home-source
+proofs. The bounded roster supports up to 32 eligible `person` entities; larger rosters are
+omitted with a source limitation, never silently truncated. Device trackers without a mapped
+person do not establish a complete household roster. Unknown recorder schemas omit these
+composites rather than estimating simultaneous presence through the history fallback.
+
+The all-away card is the catalogue's presence-based empty-house estimate, labelled as recorded
+tracked presence rather than a claim that the building was physically vacant. A currently
+excluded or unmapped person suppresses that card. An interval with an unknown/missing member
+does not contribute. The fact's coverage remains unknown and its details report the hours for
+which every member had a known recorded state.
+
+Saved home-day proofs remain separable by person and ownership. On opt-out, cleanup erases that
+person's proofs and invalidates the simultaneous composite, preserving other people's positive
+home-day evidence. Generation rechecks current ownership and exclusions; a changed roster cannot
+reuse a previous group's all-away total. Saved days and retained raw gaps never overlap. Legacy
+or empty saved household evidence and partial-day requests use retained history when available;
+a home-timezone mismatch never reinterprets another zone's date buckets.
+
+Issue #28 remains open. The original catalogue still needs prospective
+device-removal/Core-version observations and vacuum-area evidence. Indoor/outdoor
 classification and automation reliability also require evidence beyond an area name or trigger
 count. These requirements are not satisfied by renaming the existing measurements.
 
