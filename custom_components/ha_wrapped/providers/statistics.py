@@ -8,7 +8,7 @@ import math
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from homeassistant.components.recorder import get_instance, statistics as recorder_statistics
+from homeassistant.components.recorder import get_instance
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -19,6 +19,7 @@ from custom_components.ha_wrapped.engine.types import Capability, PeriodContext,
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
 
+from . import recorder_helpers as recorder_statistics
 from .access import SourcePolicy
 from .statistics_checkpoints import encode, months, restore
 

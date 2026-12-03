@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from homeassistant.components import calendar, todo
-from homeassistant.components.recorder import get_instance, history
+from homeassistant.components.recorder import get_instance
 from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -26,6 +26,7 @@ from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.privacy import PersonalSources
 from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
 
+from . import recorder_helpers as history
 from .access import SourcePolicy, async_source_policy
 from .activity import HELPER_WINDOW, INVALID, ActivityProvider, day_end
 from .recording import has_boundary, intersect, recording_windows

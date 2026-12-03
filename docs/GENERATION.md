@@ -63,8 +63,8 @@ attempt, authenticated account, connection and component lifetime; an older resp
 disable a replacement's controls or appear after an account switch.
 
 Cancellation uses a per-job signal copied into executor workers. Query/reduction checkpoints
-stop further work between bounded queries or row batches. A started SQL statement is allowed
-to finish; this is not a database statement timeout. The owning task joins started operations
+stop further work between bounded queries or row batches. Recorder reads also have the execution
+limits described below. The owning task joins started operations
 even if another lifecycle cancellation arrives while waiting. No replacement job starts while
 the old worker can still touch recorder state or its generation inputs.
 
@@ -78,6 +78,43 @@ writer cannot recreate deleted personal data after cleanup completes.
 Unload rejects new requests, stops nightly collection/listeners, joins recap and rollup
 workers, and drains pending observation writes before removing the frontend. Saved rollup
 and observation publications also retain their publication lock until their write finishes.
+
+## Recorder read execution limits
+
+Wrapped-issued recorder reads use a five-second read-session budget. This includes metadata,
+statistics, recording-session bounds, context ancestry, aggregate counts and durations, presence
+history and the Logbook fallback. Statistics, history and Logbook retain Core's query builders,
+unit conversion, filters and reductions through their session-taking helpers. These adapters use
+some recorder internals and are checked against both supported HA releases; they are not a claim
+that those internal APIs are stable.
+
+- SQLite uses its VM progress callback and a bounded busy timeout. Cancellation can stop a running
+  query at a progress callback. Nested reads retain the outer deadline and restore its handler.
+- PostgreSQL uses a transaction-local statement timeout. MariaDB wraps each data SELECT in
+  `SET STATEMENT max_statement_time=… FOR …`. Existing stricter server limits are preserved,
+  including MariaDB limits below one millisecond. MySQL's session timeout is restored explicitly.
+- Data statements are SELECT-only. SQLite's `query_only` flag and server read-only transactions
+  provide an additional guard. Connection-local control statements configure execution limits;
+  they do not change HA rows or persistent database settings.
+
+The connection stays leased until result consumption finishes. Timeout settings, SQLite flags
+and callbacks are reset before check-in; a failed reset invalidates that connection. A nested
+scoped session does not close its caller's transaction, and the session's original bind is restored
+after each lease. Engine views inherit HA's pool and configuration without changing the recorder's
+engine, dialect event dispatch or session factory. Their parameters are hidden even in SQL debug
+logs. Driver failures are translated at that connection boundary before Core's helper retry/logging
+path can expose SQL parameters.
+
+A timed-out or failed read aborts generation and preserves the previous saved version. The engine
+does not turn a partly reduced source into a new recap. Server-side cancellation waits for the
+bounded statement to stop before releasing the job slot; no unrelated recorder query is cancelled.
+The limits cover SQL execution, not a promise to preempt connection acquisition, network stalls or
+arbitrary Python/database extension callbacks. They also do not prove the separate commit-delay,
+memory, loop-blocking and total-generation budgets in #33.
+
+The database mechanisms are documented by [Python's SQLite interface](https://docs.python.org/3.14/library/sqlite3.html),
+[PostgreSQL SET LOCAL](https://www.postgresql.org/docs/current/sql-set.html) and
+[MariaDB SET STATEMENT](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/set-commands/set-statement).
 
 ## Restart recovery
 
@@ -208,8 +245,8 @@ query bounds, version history and recorder-thread shutdown. Each child has a dea
 separate log. CI retains synthetic reports/logs and excludes the generated HA configuration.
 See [CONTRIBUTING.md](../CONTRIBUTING.md#fresh-process-recovery-fixture) for the local command.
 
-This covers normal Core restart with synthetic SQLite history. Large-instance budgets, other
-source caches and SQL time limits remain independent M5 work.
+This covers normal Core restart with synthetic SQLite history. Large-instance budgets and other
+source caches remain independent M5 work.
 
 ## Remaining M5 work
 
@@ -217,7 +254,8 @@ The frontend Stop controls, native status sensor and fresh-process recovery veri
 Jobs are currently
 in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
 persist, allowing a new authorized attempt after restart.
-Issue #29 still tracks caching the other source reductions and enforcing SQL time budgets.
+Issue #29 still tracks caching the other source reductions. Read execution limits are implemented;
+source/entity/month checkpoint coverage beyond S1 remains incomplete.
 Neither cancellation nor checkpoint reuse establishes the large-instance performance budgets
 in issue #33.
 
