@@ -1,6 +1,6 @@
 # HA Wrapped user guide
 
-> **Status: early preview (M3).** Home Wrapped computes and saves a recap using available data,
+> **Status: early preview (M4 in progress).** Home Wrapped computes and saves a recap using available data,
 > then plays it in the panel or dashboard card. Choose a year, month or custom dates. Personal
 > insights arrive in M4. Real companion-app validation is still tracked separately. See
 > [MILESTONES.md](MILESTONES.md).
@@ -45,13 +45,35 @@ immediately, with no reload.
 | Who can see Home Wrapped | Administrators only | Set it to **Everyone** to let every user read Home Wrapped. Only admins can generate it either way |
 | Admins can see other users' Wrapped | Off | Off means even admins see only their own My Wrapped |
 | Leave these users out | none | These users get no My Wrapped. An automation can't generate one for them either |
+| Leave these entities out | none | Exclude selected entities from statistics, history and related inventories |
+| Leave these areas out | none | Exclude entities in these areas; an entity's own area overrides its device's area |
+| Entity ID patterns to leave out | none | Match IDs with `*` and `?`, for example `sensor.phone_*` |
 
-More options, such as automatic generation, AI narration and excluded entities, arrive with the
+More options, such as automatic generation and AI narration, arrive with the
 features they control.
+
+## Your privacy preference
+
+Open **Wrapped → My Wrapped privacy → Don’t generate mine** to opt out. This changes only your
+own preference, persists through reloads, blocks personal generation and reads, and removes your
+saved personal recap versions. Clearing the preference allows future generation; it does not
+restore deleted recaps. An administrator's exclusion still applies after you clear your own.
+
+Home recaps need regeneration after privacy changes. Open panels and dashboard cards clear their
+cached stories when notified. A running job checks the current privacy policy before publishing.
+If saving or cleanup fails, the panel refreshes the stored preference and offers a retry beside
+the control; an opt-out already saved remains enforced while cleanup is retried.
+
+Exclusions apply before facts are computed. Excluding a meter can make a composite energy total
+unavailable. With user exclusions, historical statistics lacking current ownership metadata are
+omitted except configured household energy meters; unresolved action actors are also omitted.
+History-helper fallback cannot enforce actor exclusions, so its state counts are unavailable
+while those exclusions apply. Source availability explains these omissions; each remaining fact
+keeps its own coverage details.
 
 ## Who sees what
 
-- Everyone can see and generate **their own** My Wrapped.
+- Eligible users can see and generate **their own** My Wrapped unless excluded or opted out.
 - Home Wrapped is for administrators unless you set it to **Everyone**.
 - Nobody reads another person's My Wrapped unless **Admins can see other users' Wrapped** is on,
   and then only admins can.

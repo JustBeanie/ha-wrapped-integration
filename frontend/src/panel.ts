@@ -1,10 +1,12 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import {
   errorMessage,
   generate,
   getInfo,
   getStatus,
   subscribeJobs,
+  setOptOut,
 } from "./api.js";
 import { brand } from "./styles.js";
 import type {
@@ -31,6 +33,10 @@ export class WrappedPanel extends LitElement {
     _view: { state: true },
     _recap: { state: true },
     _status: { state: true },
+    _savingPrivacy: { state: true },
+    _privacyNote: { state: true },
+    _retryPrivacy: { state: true },
+    _privacyError: { state: true },
   };
   static override styles = [
     brand,
@@ -137,6 +143,31 @@ export class WrappedPanel extends LitElement {
       .error {
         color: var(--error-color, #b00020);
       }
+      .privacy {
+        margin-bottom: 16px;
+      }
+      .privacy summary {
+        cursor: pointer;
+        min-height: 44px;
+        padding: 12px 0;
+      }
+      .privacy p {
+        max-width: 65ch;
+      }
+      .consent {
+        flex-direction: row;
+        align-items: center;
+        font-size: 16px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      .consent input {
+        width: 24px;
+        min-height: 24px;
+        margin: 10px 8px 10px 0;
+        flex: none;
+        accent-color: var(--wrapped-knot);
+      }
       @media (max-width: 480px) {
         .toolbar {
           gap: 12px;
@@ -167,6 +198,11 @@ export class WrappedPanel extends LitElement {
   private _view = "story";
   private _recap: Recap | null = null;
   private _status: Status | null = null;
+  private _savingPrivacy = false;
+  private _privacyNote = "";
+  private _retryPrivacy = false;
+  private _privacyError = "";
+  private _requestedOptOut = false;
   private _owner = "";
   private _connection: HomeAssistant["connection"] | undefined;
   private _unsubscribe: Promise<() => Promise<void>> | undefined;
@@ -188,10 +224,21 @@ export class WrappedPanel extends LitElement {
     this._info = null;
     this._recap = null;
     this._status = null;
+    this._savingPrivacy = false;
+    this._privacyNote = "";
+    this._retryPrivacy = false;
+    this._requestedOptOut = false;
+    this._privacyError = "";
+    this._error = "";
     const owner = hass.user.id;
     void getInfo(hass)
       .then((info) => {
-        if (this.hass?.user.id !== owner || !this.isConnected) return;
+        if (
+          this.hass?.user.id !== owner ||
+          this.hass.connection !== hass.connection ||
+          !this.isConnected
+        )
+          return;
         this._info = info;
         this._year = info.default_year;
         this._scope = info.can_view_home ? "home" : "user";
@@ -203,13 +250,111 @@ export class WrappedPanel extends LitElement {
         if (this.hass?.user.id === owner) this._error = errorMessage(err);
       });
     void this._unsubscribe?.then((unsub) => unsub());
-    this._unsubscribe = subscribeJobs(hass, () => {
-      if (this._view === "status" && this._info?.is_admin)
-        void this._refreshStatus();
-    });
+    this._unsubscribe = subscribeJobs(
+      hass,
+      () => {
+        if (this._view === "status" && this._info?.is_admin)
+          void this._refreshStatus();
+      },
+      () => {
+        void this._refreshPrivacy();
+      },
+    );
     this._unsubscribe.catch((err: unknown) => {
       this._error = errorMessage(err);
     });
+  }
+  private async _refreshPrivacy(): Promise<void> {
+    const hass = this.hass;
+    if (!hass) return;
+    this._recap = null;
+    try {
+      const info = await getInfo(hass);
+      if (
+        this.hass?.user.id === hass.user.id &&
+        this.hass.connection === hass.connection &&
+        this.isConnected
+      )
+        this._info = info;
+    } catch (err) {
+      if (this.hass?.connection === hass.connection)
+        this._error = errorMessage(err);
+    }
+  }
+  private async _setOptOut(event: Event): Promise<void> {
+    await this._saveOptOut((event.target as HTMLInputElement).checked);
+  }
+  private async _saveOptOut(optedOut: boolean): Promise<void> {
+    const hass = this.hass;
+    if (!hass || this._savingPrivacy) return;
+    this._requestedOptOut = optedOut;
+    this._savingPrivacy = true;
+    this._privacyNote = "";
+    this._retryPrivacy = false;
+    this._error = "";
+    this._privacyError = "";
+    try {
+      await setOptOut(hass, optedOut);
+      if (
+        this.hass?.user.id === hass.user.id &&
+        this.hass.connection === hass.connection
+      )
+        this._privacyNote = "Your preference was saved.";
+    } catch (err) {
+      if (
+        this.hass?.user.id === hass.user.id &&
+        this.hass.connection === hass.connection
+      ) {
+        this._privacyError = errorMessage(err);
+        this._retryPrivacy = true;
+      }
+    } finally {
+      if (
+        this.hass?.user.id === hass.user.id &&
+        this.hass.connection === hass.connection
+      ) {
+        await this._refreshPrivacy();
+        this._savingPrivacy = false;
+      }
+    }
+  }
+  private _privacyControls(info: WrappedInfo): TemplateResult {
+    return html`<details class="privacy">
+      <summary>My Wrapped privacy</summary>
+      <label class="consent"
+        ><input
+          type="checkbox"
+          .checked=${live(this._savingPrivacy ? this._requestedOptOut : info.user_opted_out)}
+          ?disabled=${this._savingPrivacy}
+          @change=${(event: Event) => {
+            void this._setOptOut(event);
+          }}
+          aria-describedby="privacy-explanation"
+        />Don’t generate mine</label
+      >
+      <p id="privacy-explanation">
+        Opting out removes your saved personal recaps and leaves your person,
+        phone data and attributed actions out of new recaps. Home Wrapped needs
+        regeneration after privacy changes.
+      </p>
+      ${info.user_excluded_by_admin ? html`<p>An administrator has also excluded your data from Wrapped. Changing this preference does not override that exclusion.</p>` : nothing}
+      <p role="status">
+        ${this._savingPrivacy ? "Saving your preference…" : this._privacyNote}
+      </p>
+      ${this._privacyError ? html`<p class="error" role="alert">${this._privacyError}</p>` : nothing}
+      ${
+        this._retryPrivacy
+          ? html`<button
+              ?disabled=${this._savingPrivacy}
+              @click=${() => {
+                void this._saveOptOut(this._requestedOptOut);
+              }}
+            >
+              Retry saving privacy preference
+            </button>`
+          : nothing
+      }
+    </details>`;
   }
   private _period(): PeriodRequest | null {
     if (this._kind === "month") return { year: this._year, month: this._month };
@@ -400,7 +545,7 @@ export class WrappedPanel extends LitElement {
                         this._recap = null;
                       }}
                     >
-                      ${info.can_view_home ? html`<option value="home">Home Wrapped</option>` : nothing}${info.has_user_wrapped ? html`<option value="user">My Wrapped</option>` : nothing}
+                      ${info.can_view_home ? html`<option value="home">Home Wrapped</option>` : nothing}${info.can_set_privacy ? html`<option value="user">${info.has_user_wrapped ? "My Wrapped" : "My Wrapped (off)"}</option>` : nothing}
                     </select></label
                   >
                   <label
@@ -491,21 +636,28 @@ export class WrappedPanel extends LitElement {
                       : nothing
                   }
                 </div>
+                ${info.can_set_privacy ? this._privacyControls(info) : nothing}
                 <div ?hidden=${this._view !== "story"}>
                   ${
-                    request
-                      ? html`<ha-wrapped-tile
-                          .suspended=${this._view !== "story"}
-                          .hass=${this.hass}
-                          scope=${this._scope}
-                          .request=${request}
-                          mode="story"
-                          ?can-generate=${this._scope === "user" || info.can_generate_home}
-                          @recap-loaded=${(e: CustomEvent<Recap | null>) => {
-                            this._recap = e.detail;
-                          }}
-                        ></ha-wrapped-tile>`
-                      : html`<p>Choose a valid date range.</p>`
+                    !(this._scope === "home"
+                      ? info.can_view_home
+                      : info.has_user_wrapped)
+                      ? html`<p>
+                          ${this._scope === "home" ? "Home Wrapped is available to administrators." : "My Wrapped is off."}
+                        </p>`
+                      : request
+                        ? html`<ha-wrapped-tile
+                            .suspended=${this._view !== "story"}
+                            .hass=${this.hass}
+                            scope=${this._scope}
+                            .request=${request}
+                            mode="story"
+                            ?can-generate=${this._scope === "user" || info.can_generate_home}
+                            @recap-loaded=${(e: CustomEvent<Recap | null>) => {
+                              this._recap = e.detail;
+                            }}
+                          ></ha-wrapped-tile>`
+                        : html`<p>Choose a valid date range.</p>`
                   }
                 </div>
                 ${this._view === "status" && info.is_admin ? this._adminStatus() : nothing}`

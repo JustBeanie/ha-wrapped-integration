@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import patch
 
+from homeassistant.auth.models import User
 from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -59,11 +60,14 @@ async def test_cancel_with_nothing_running(
 
 @pytest.mark.parametrize("options", [{**DEFAULT_OPTIONS, CONF_EXCLUDED_USERS: ["secret-id"]}])
 async def test_diagnostics_redacts_users(
-    hass: HomeAssistant, hass_client: ClientSessionGenerator, setup_integration: MockConfigEntry
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
 ) -> None:
     """Diagnostics show the recorder check and jobs with user ids redacted."""
     jobs = setup_integration.runtime_data.jobs
-    jobs.async_start(RecapKey(scope="user", year=2025, user_id="secret-id"))
+    jobs.async_start(RecapKey(scope="user", year=2025, user_id=hass_admin_user.id))
     await hass.async_block_till_done(wait_background_tasks=True)
 
     diag = await get_diagnostics_for_config_entry(hass, hass_client, setup_integration)

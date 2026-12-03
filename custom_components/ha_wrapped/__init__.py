@@ -8,11 +8,13 @@ from homeassistant.components.recorder import get_instance
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
 from .models import JobManager, WrappedConfigEntry, WrappedData
 from .panel import async_register_frontend, async_register_static, async_unregister_frontend
+from .privacy import SIGNAL_PRIVACY_CHANGED, PrivacyPreferences
 from .services import async_setup_services
 from .storage import RecapStorage
 from .websocket_api import async_register as async_register_websocket
@@ -68,8 +70,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
         dialect=dialect.value if dialect else None,
         bundle_url=bundle_url,
     )
+    await entry.runtime_data.jobs.privacy.async_load()
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await async_register_frontend(hass, bundle_url)
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
+    """Refresh connected clients without restarting or losing their running job."""
+    entry.runtime_data.jobs.recaps.clear()
+    async_dispatcher_send(hass, SIGNAL_PRIVACY_CHANGED)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> bool:
@@ -83,3 +93,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     """Clean up when the integration is removed."""
     ir.async_delete_issue(hass, DOMAIN, ISSUE_UNSUPPORTED_SCHEMA)
     await RecapStorage(hass, entry.entry_id).remove()
+    await PrivacyPreferences(hass, entry.entry_id).async_remove()

@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import { errorMessage, getInfo } from "./api.js";
+import { errorMessage, getInfo, subscribeJobs } from "./api.js";
 import { brand } from "./styles.js";
 import type { CardConfig, HomeAssistant, Scope, WrappedInfo } from "./types.js";
 
@@ -43,6 +43,13 @@ export class WrappedCard extends LitElement {
   };
   private _info: WrappedInfo | null = null;
   private _error = "";
+  private _unsubscribe: Promise<() => Promise<void>> | undefined;
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    void this._unsubscribe?.then((stop) => stop()).catch(() => undefined);
+    this._unsubscribe = undefined;
+    this._connection = undefined;
+  }
   private _owner = "";
   private _connection: HomeAssistant["connection"] | undefined;
   static getStubConfig(): CardConfig {
@@ -80,13 +87,35 @@ export class WrappedCard extends LitElement {
     this._connection = hass.connection;
     this._info = null;
     this._error = "";
-    void getInfo(hass)
+    void this._unsubscribe?.then((stop) => stop()).catch(() => undefined);
+    this._unsubscribe = subscribeJobs(
+      hass,
+      () => undefined,
+      () => {
+        this._info = null;
+        void this._refreshInfo(hass);
+      },
+    );
+    this._unsubscribe.catch((err: unknown) => {
+      this._error = errorMessage(err);
+    });
+    void this._refreshInfo(hass);
+  }
+  private async _refreshInfo(hass: HomeAssistant): Promise<void> {
+    await getInfo(hass)
       .then((info) => {
-        if (this.hass?.user.id === hass.user.id && this.isConnected)
+        if (
+          this.hass?.user.id === hass.user.id &&
+          this.hass.connection === hass.connection &&
+          this.isConnected
+        )
           this._info = info;
       })
       .catch((err: unknown) => {
-        if (this.hass?.user.id === hass.user.id)
+        if (
+          this.hass?.user.id === hass.user.id &&
+          this.hass.connection === hass.connection
+        )
           this._error = errorMessage(err);
       });
   }

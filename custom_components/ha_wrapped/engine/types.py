@@ -117,6 +117,7 @@ class Inputs:
     capabilities: set[Capability] = field(default_factory=set)
     statistics: dict[str, Statistic] = field(default_factory=dict)
     energy: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    incomplete_energy: set[str] = field(default_factory=set)
     devices: tuple[datetime, ...] = ()
     integrations: tuple[datetime, ...] = ()
     backups: tuple[datetime, ...] = ()

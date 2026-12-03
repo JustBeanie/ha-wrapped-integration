@@ -234,6 +234,11 @@ class ActivityProvider:
                 )
                 if not self.policy.permits_cause(attribution.user_id):
                     continue
+                if attribution == UNKNOWN and self.policy.has_user_exclusions:
+                    ctx.inputs.unavailable["S3.privacy"] = (
+                        "Changes with unresolved actors are omitted while user exclusions apply."
+                    )
+                    continue
                 local = dt_util.utc_from_timestamp(row.hour * 3600).astimezone(
                     ZoneInfo(ctx.period.timezone)
                 )
@@ -257,12 +262,55 @@ class ActivityProvider:
                     item.seconds[state] = item.seconds.get(state, 0.0) + seconds
 
     def _sql_events(self, ctx: PeriodContext, start: datetime, end: datetime) -> None:
-        from .recorder_queries import aggregate_rows, event_statement  # noqa: PLC0415
+        from homeassistant.components.recorder.db_schema import Events, EventTypes  # noqa: PLC0415
+        from homeassistant.components.recorder.util import session_scope  # noqa: PLC0415
+        from sqlalchemy import select  # noqa: PLC0415
+
+        from .recorder_queries import EVENT_TYPES, aggregate_rows, context_nodes, event_statement  # noqa: PLC0415
+
+        with session_scope(hass=self.hass, read_only=True) as session:
+            contexts = list(
+                session.scalars(
+                    select(Events.context_id_bin)
+                    .join(EventTypes)
+                    .where(
+                        Events.time_fired_ts >= start.timestamp(),
+                        Events.time_fired_ts < end.timestamp(),
+                        EventTypes.event_type.in_(EVENT_TYPES),
+                        Events.context_id_bin.is_not(None),
+                    )
+                    .distinct()
+                    .limit(MAX_CONTEXTS + 1)
+                )
+            )
+        if len(contexts) > MAX_CONTEXTS and end - start > timedelta(seconds=1):
+            middle = start + (end - start) / 2
+            self._sql_events(ctx, start, middle)
+            self._sql_events(ctx, middle, end)
+            return
+        resolver = ContextResolver(partial(context_nodes, self.hass))
+        resolver.prime(context.hex() for context in contexts[:MAX_CONTEXTS] if context)
 
         dialect = get_instance(self.hass).dialect_name
         for rows in aggregate_rows(self.hass, event_statement(start, end, str(dialect))):
-            for event_type, event_entity_id, user, count in rows:
+            for event_type, event_entity_id, user, context, parent, count in rows:
                 if not self.policy.permits_cause(user.hex() if user else None):
+                    continue
+                attribution = (
+                    UNKNOWN
+                    if context and context.hex() not in resolver.nodes
+                    else resolver.resolve(
+                        context.hex() if context else None,
+                        user.hex() if user else None,
+                        parent.hex() if parent else None,
+                    )
+                )
+                if not self.policy.permits_cause(attribution.user_id):
+                    continue
+                if attribution == UNKNOWN and self.policy.has_user_exclusions:
+                    ctx.inputs.unavailable["S4.privacy"] = (
+                        "Events with unresolved actors are omitted while user exclusions apply."
+                    )
                     continue
                 entity_id = (
                     "homeassistant" if event_type == "homeassistant_start" else event_entity_id
@@ -314,10 +362,16 @@ class ActivityProvider:
                     and previous.state not in INVALID
                     and start <= value.last_updated < end
                     and self.policy.scope == "home"
+                    and not self.policy.has_user_exclusions
                 ):
                     local = value.last_updated.astimezone(ZoneInfo(ctx.period.timezone))
                     self._entity(ctx, entity_id).add(
                         "unknown", 1, local.hour, local.date().isoformat(), int(value.state == "on")
+                    )
+                if self.policy.has_user_exclusions:
+                    ctx.inputs.unavailable["S3.privacy"] = (
+                        "Fallback state counts cannot enforce user attribution exclusions "
+                        "and are omitted."
                     )
                 if previous is not None:
                     self._duration(
@@ -361,6 +415,15 @@ class ActivityProvider:
             entity_id = record.get("entity_id")
             domain = record.get("domain")
             when = record.get("when")
+            if (
+                domain == "script"
+                and self.policy.has_user_exclusions
+                and not record.get("context_user_id")
+            ):
+                ctx.inputs.unavailable["S4.privacy"] = (
+                    "Script events without a proven user are omitted while user exclusions apply."
+                )
+                continue
             if (
                 domain not in {"automation", "script"}
                 or "state" in record

@@ -94,8 +94,9 @@ remain open; browser emulation is not that exit check. AI preview remains explic
 **In progress (2026-12-03):** the recorder foundation implements SELECT-only schema-53
 aggregates, bounded context ancestry and the history/logbook fallback. Ten Home detail insights
 use retained counts and durations with explicit coverage limits. Queries are executed against
-SQLite, MariaDB 11.4 and PostgreSQL 17 fixtures. Nightly roll-ups, personal providers and insights,
-the in-panel opt-out and the remaining Home catalogue are still pending. The real-instance
+SQLite, MariaDB 11.4 and PostgreSQL 17 fixtures. Persistent in-panel opt-out, provider exclusions,
+privacy-aware cache invalidation and publication checks are implemented. Nightly roll-ups,
+personal providers and insights and the remaining Home catalogue are still pending. The real-instance
 logbook comparison and M0/M5 performance measurements remain separate exit checks.
 
 ## M5: Scale + polish

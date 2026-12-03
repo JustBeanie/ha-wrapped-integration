@@ -13,8 +13,16 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.engine.types import Capability, PeriodContext
+from custom_components.ha_wrapped.permissions import PermissionDeniedError
+
+from .access import SourcePolicy
 
 PLACEHOLDER_YEAR = 1970
+
+
+def _require_home(ctx: PeriodContext) -> None:
+    if ctx.scope != "home":
+        raise PermissionDeniedError("other_user")
 
 
 class RegistryProvider:
@@ -22,21 +30,28 @@ class RegistryProvider:
 
     id = "S5"
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, policy: SourcePolicy | None = None) -> None:
         """Bind the provider."""
         self.hass = hass
+        self.policy = policy or SourcePolicy()
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Read the in-memory registries, never entity creation churn."""
+        _require_home(ctx)
         devices = dr.async_get(self.hass).devices
         entries = devices.values() if isinstance(devices, Mapping) else devices
         ctx.inputs.devices = tuple(
-            item.created_at for item in entries if item.created_at.year > PLACEHOLDER_YEAR
+            item.created_at
+            for item in entries
+            if item.created_at.year > PLACEHOLDER_YEAR
+            and item.id not in self.policy.blocked_devices
         )
         ctx.inputs.integrations = tuple(
             item.created_at
             for item in self.hass.config_entries.async_entries()
-            if item.domain != "ha_wrapped" and item.created_at.year > PLACEHOLDER_YEAR
+            if item.domain != "ha_wrapped"
+            and item.created_at.year > PLACEHOLDER_YEAR
+            and item.entry_id not in self.policy.blocked_entries
         )
         ctx.inputs.capabilities.add(Capability.REGISTRIES)
 
@@ -46,12 +61,14 @@ class EnergyProvider:
 
     id = "S6"
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, policy: SourcePolicy | None = None) -> None:
         """Bind the provider."""
         self.hass = hass
+        self.policy = policy or SourcePolicy()
 
     async def collect(self, ctx: PeriodContext) -> None:
         """No setup means no household energy claims; individual meters still work."""
+        _require_home(ctx)
         if "energy" not in self.hass.config.components:
             ctx.inputs.unavailable[self.id] = "Energy dashboard is not configured."
             return
@@ -90,7 +107,13 @@ class EnergyProvider:
                 if charged := source.get("stat_energy_to"):
                     groups["battery_charge"].append(charged)
         groups["device"].extend(item["stat_consumption"] for item in prefs["device_consumption"])
-        ctx.inputs.energy = {key: tuple(sorted(set(ids))) for key, ids in groups.items()}
+        ctx.inputs.incomplete_energy = {
+            key for key, ids in groups.items() if any(not self.policy.allows(sid) for sid in ids)
+        }
+        ctx.inputs.energy = {
+            key: () if key in ctx.inputs.incomplete_energy else tuple(sorted(set(ids)))
+            for key, ids in groups.items()
+        }
         ctx.inputs.capabilities.add(Capability.ENERGY)
 
 
@@ -99,14 +122,21 @@ class UserProvider:
 
     id = "S7"
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, policy: SourcePolicy | None = None) -> None:
         """Bind the provider."""
         self.hass = hass
+        self.policy = policy or SourcePolicy()
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Count eligible users without persisting IDs or names."""
+        _require_home(ctx)
         users = await self.hass.auth.async_get_users()
-        ctx.inputs.user_count = sum(not user.system_generated and user.is_active for user in users)
+        ctx.inputs.user_count = sum(
+            not user.system_generated
+            and user.is_active
+            and user.id not in self.policy.excluded_users
+            for user in users
+        )
         ctx.inputs.capabilities.add(Capability.USERS)
 
 
@@ -121,6 +151,7 @@ class SystemProvider:
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Read backup dates only; absence never prevents a statistics recap."""
+        _require_home(ctx)
         ctx.inputs.core_version = __version__
         ctx.inputs.capabilities.add(Capability.SYSTEM)
         if "backup" not in self.hass.config.components:

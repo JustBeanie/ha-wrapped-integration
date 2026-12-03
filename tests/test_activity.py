@@ -228,7 +228,9 @@ async def test_personal_reduction_and_exclusions(
         ),
     ).collect(excluded)
     assert set(excluded.inputs.activity) == {"light.kitchen"}
-    assert excluded.inputs.activity["light.kitchen"].changes == 3
+    assert excluded.inputs.activity["light.kitchen"].changes == 2
+    assert "script_started" not in excluded.inputs.events
+    assert "unresolved actors" in excluded.inputs.unavailable["S3.privacy"]
     assert "automation_triggered" not in excluded.inputs.events
 
 
