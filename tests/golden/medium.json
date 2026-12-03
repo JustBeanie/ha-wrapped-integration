@@ -250,17 +250,17 @@
       "id": "24cd1bbf72374db0"
     },
     {
-      "insight_id": "energy_totals",
+      "insight_id": "biggest_energy_month",
       "category": "energy",
-      "visual": "monthly_bars",
-      "headline": "sensor.device",
+      "visual": "big_number",
+      "headline": "sensor.device: biggest observed month, 2025-01",
       "subline": "33.60 kWh",
       "fact": {
-        "insight_id": "energy_totals",
+        "insight_id": "biggest_energy_month",
         "value": 33.6,
         "unit": "kWh",
         "subject": "sensor.device",
-        "label": "sensor.device",
+        "label": "sensor.device: biggest observed month, 2025-01",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -277,19 +277,198 @@
         },
         "comparison": null,
         "details": {
-          "group": "meter",
-          "monthly": [
-            {
-              "label": "2025-01",
-              "value": 33.6
-            }
-          ],
+          "month": "2025-01",
+          "method": "Observed monthly consumption; missing hours are not extrapolated.",
           "statistic_ids": [
             "sensor.device"
           ]
         }
       },
-      "id": "cf16c70615a7ad70"
+      "id": "5d8ba730d9a36337"
+    },
+    {
+      "insight_id": "biggest_energy_month",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0092: biggest observed month, 2025-01",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "biggest_energy_month",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0092",
+        "label": "sensor.fixture_energy_0092: biggest observed month, 2025-01",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "month": "2025-01",
+          "method": "Observed monthly consumption; missing hours are not extrapolated.",
+          "statistic_ids": [
+            "sensor.fixture_energy_0092"
+          ]
+        }
+      },
+      "id": "6feec66cc74dbc0e"
+    },
+    {
+      "insight_id": "batteries_replaced",
+      "category": "devices",
+      "visual": "big_number",
+      "headline": "Possible battery replacements",
+      "subline": "1.00 count",
+      "fact": {
+        "insight_id": "batteries_replaced",
+        "value": 1.0,
+        "unit": "count",
+        "subject": "sensor.battery",
+        "label": "Possible battery replacements",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "method": "Hourly mean increased by at least 40 percentage points; charging can also qualify.",
+          "statistic_ids": [
+            "sensor.battery"
+          ]
+        }
+      },
+      "id": "b3e600f50e7e2dcb"
+    },
+    {
+      "insight_id": "biggest_energy_month",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0020: biggest observed month, 2025-01",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "biggest_energy_month",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0020",
+        "label": "sensor.fixture_energy_0020: biggest observed month, 2025-01",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "month": "2025-01",
+          "method": "Observed monthly consumption; missing hours are not extrapolated.",
+          "statistic_ids": [
+            "sensor.fixture_energy_0020"
+          ]
+        }
+      },
+      "id": "e886df908349409b"
+    },
+    {
+      "insight_id": "biggest_energy_month",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0069: biggest observed month, 2025-01",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "biggest_energy_month",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0069",
+        "label": "sensor.fixture_energy_0069: biggest observed month, 2025-01",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "month": "2025-01",
+          "method": "Observed monthly consumption; missing hours are not extrapolated.",
+          "statistic_ids": [
+            "sensor.fixture_energy_0069"
+          ]
+        }
+      },
+      "id": "d25e3dca2c32082e"
+    },
+    {
+      "insight_id": "biggest_energy_month",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0090: biggest observed month, 2025-01",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "biggest_energy_month",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0090",
+        "label": "sensor.fixture_energy_0090: biggest observed month, 2025-01",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "month": "2025-01",
+          "method": "Observed monthly consumption; missing hours are not extrapolated.",
+          "statistic_ids": [
+            "sensor.fixture_energy_0090"
+          ]
+        }
+      },
+      "id": "67ef481d8fe5e79f"
     },
     {
       "insight_id": "energy_totals",
@@ -334,42 +513,6 @@
       "id": "cae08216171bfb75"
     },
     {
-      "insight_id": "batteries_replaced",
-      "category": "devices",
-      "visual": "big_number",
-      "headline": "Possible battery replacements",
-      "subline": "1.00 count",
-      "fact": {
-        "insight_id": "batteries_replaced",
-        "value": 1.0,
-        "unit": "count",
-        "subject": "sensor.battery",
-        "label": "Possible battery replacements",
-        "period": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2026-01-01T00:00:00+00:00",
-          "timezone": "UTC"
-        },
-        "sources": [
-          "S1"
-        ],
-        "coverage": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2025-01-15T00:00:00+00:00",
-          "fraction": 0.038356,
-          "note": "Observed hourly statistics; missing hours are not extrapolated."
-        },
-        "comparison": null,
-        "details": {
-          "method": "Hourly mean increased by at least 40 percentage points; charging can also qualify.",
-          "statistic_ids": [
-            "sensor.battery"
-          ]
-        }
-      },
-      "id": "b3e600f50e7e2dcb"
-    },
-    {
       "insight_id": "energy_totals",
       "category": "energy",
       "visual": "monthly_bars",
@@ -412,174 +555,6 @@
       "id": "57da9283b46d9206"
     },
     {
-      "insight_id": "energy_totals",
-      "category": "energy",
-      "visual": "monthly_bars",
-      "headline": "sensor.fixture_energy_0080",
-      "subline": "33.60 kWh",
-      "fact": {
-        "insight_id": "energy_totals",
-        "value": 33.6,
-        "unit": "kWh",
-        "subject": "sensor.fixture_energy_0080",
-        "label": "sensor.fixture_energy_0080",
-        "period": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2026-01-01T00:00:00+00:00",
-          "timezone": "UTC"
-        },
-        "sources": [
-          "S1"
-        ],
-        "coverage": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2025-01-15T00:00:00+00:00",
-          "fraction": 0.038356,
-          "note": "Observed hourly statistics; missing hours are not extrapolated."
-        },
-        "comparison": null,
-        "details": {
-          "group": "meter",
-          "monthly": [
-            {
-              "label": "2025-01",
-              "value": 33.6
-            }
-          ],
-          "statistic_ids": [
-            "sensor.fixture_energy_0080"
-          ]
-        }
-      },
-      "id": "c1c80bdeb4c715aa"
-    },
-    {
-      "insight_id": "energy_totals",
-      "category": "energy",
-      "visual": "monthly_bars",
-      "headline": "sensor.fixture_energy_0034",
-      "subline": "33.60 kWh",
-      "fact": {
-        "insight_id": "energy_totals",
-        "value": 33.6,
-        "unit": "kWh",
-        "subject": "sensor.fixture_energy_0034",
-        "label": "sensor.fixture_energy_0034",
-        "period": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2026-01-01T00:00:00+00:00",
-          "timezone": "UTC"
-        },
-        "sources": [
-          "S1"
-        ],
-        "coverage": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2025-01-15T00:00:00+00:00",
-          "fraction": 0.038356,
-          "note": "Observed hourly statistics; missing hours are not extrapolated."
-        },
-        "comparison": null,
-        "details": {
-          "group": "meter",
-          "monthly": [
-            {
-              "label": "2025-01",
-              "value": 33.6
-            }
-          ],
-          "statistic_ids": [
-            "sensor.fixture_energy_0034"
-          ]
-        }
-      },
-      "id": "71af2da34958f5f9"
-    },
-    {
-      "insight_id": "energy_totals",
-      "category": "energy",
-      "visual": "monthly_bars",
-      "headline": "sensor.fixture_energy_0062",
-      "subline": "33.60 kWh",
-      "fact": {
-        "insight_id": "energy_totals",
-        "value": 33.6,
-        "unit": "kWh",
-        "subject": "sensor.fixture_energy_0062",
-        "label": "sensor.fixture_energy_0062",
-        "period": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2026-01-01T00:00:00+00:00",
-          "timezone": "UTC"
-        },
-        "sources": [
-          "S1"
-        ],
-        "coverage": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2025-01-15T00:00:00+00:00",
-          "fraction": 0.038356,
-          "note": "Observed hourly statistics; missing hours are not extrapolated."
-        },
-        "comparison": null,
-        "details": {
-          "group": "meter",
-          "monthly": [
-            {
-              "label": "2025-01",
-              "value": 33.6
-            }
-          ],
-          "statistic_ids": [
-            "sensor.fixture_energy_0062"
-          ]
-        }
-      },
-      "id": "11b36160da3789fe"
-    },
-    {
-      "insight_id": "energy_totals",
-      "category": "energy",
-      "visual": "monthly_bars",
-      "headline": "sensor.fixture_energy_0041",
-      "subline": "33.60 kWh",
-      "fact": {
-        "insight_id": "energy_totals",
-        "value": 33.6,
-        "unit": "kWh",
-        "subject": "sensor.fixture_energy_0041",
-        "label": "sensor.fixture_energy_0041",
-        "period": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2026-01-01T00:00:00+00:00",
-          "timezone": "UTC"
-        },
-        "sources": [
-          "S1"
-        ],
-        "coverage": {
-          "start": "2025-01-01T00:00:00+00:00",
-          "end": "2025-01-15T00:00:00+00:00",
-          "fraction": 0.038356,
-          "note": "Observed hourly statistics; missing hours are not extrapolated."
-        },
-        "comparison": null,
-        "details": {
-          "group": "meter",
-          "monthly": [
-            {
-              "label": "2025-01",
-              "value": 33.6
-            }
-          ],
-          "statistic_ids": [
-            "sensor.fixture_energy_0041"
-          ]
-        }
-      },
-      "id": "4372bb83b0ab8117"
-    },
-    {
       "id": "summary",
       "visual": "summary_grid",
       "headline": "Your home at a glance",
@@ -590,14 +565,14 @@
         "7153265611fcf1fd",
         "b78175c0a94bd14f",
         "24cd1bbf72374db0",
-        "cf16c70615a7ad70",
-        "cae08216171bfb75",
+        "5d8ba730d9a36337",
+        "6feec66cc74dbc0e",
         "b3e600f50e7e2dcb",
-        "57da9283b46d9206",
-        "c1c80bdeb4c715aa",
-        "71af2da34958f5f9",
-        "11b36160da3789fe",
-        "4372bb83b0ab8117"
+        "e886df908349409b",
+        "d25e3dca2c32082e",
+        "67ef481d8fe5e79f",
+        "cae08216171bfb75",
+        "57da9283b46d9206"
       ]
     },
     {
@@ -622,7 +597,19 @@
     "attribution_share": "Missing capabilities: activity",
     "automation_runs": "Missing capabilities: activity",
     "script_runs": "Missing capabilities: activity",
-    "core_starts": "Missing capabilities: activity"
+    "core_starts": "Missing capabilities: activity",
+    "quietest_day": "Missing capabilities: activity",
+    "motion_per_area": "Missing capabilities: activity",
+    "media_sources": "Missing capabilities: activity",
+    "automation_cadence": "Missing capabilities: activity",
+    "peak_power": "Insufficient matching data or coverage for this period.",
+    "utility_totals": "Insufficient matching data or coverage for this period.",
+    "room_temperature_extremes": "Insufficient matching data or coverage for this period.",
+    "areas_created": "Missing capabilities: registries",
+    "recording_time": "Missing capabilities: system_history",
+    "vacuum_runs": "Missing capabilities: activity",
+    "doorbell_rings": "Missing capabilities: activity",
+    "coffee_cycles": "Missing capabilities: activity"
   },
   "capabilities": [
     "statistics"

@@ -259,6 +259,14 @@ async def test_recorder_golden_stories(
     grid = next(fact for fact in facts if fact["subject"] == "sensor.grid")
     assert grid["value"] == days * 24
     assert grid["coverage"]["fraction"] == pytest.approx(days / 365, abs=1e-6)
+    if size == "small":
+        month = next(
+            fact
+            for fact in facts
+            if fact["insight_id"] == "biggest_energy_month" and fact["subject"] == "sensor.grid"
+        )
+        assert month["value"] == 31 * 24
+        assert month["details"]["month"] == "2025-01"
     assert len([card for card in story.cards if "fact" in card]) <= 14
     assert (
         story.cards

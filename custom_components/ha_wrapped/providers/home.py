@@ -9,7 +9,7 @@ from homeassistant.components.backup import async_get_manager as async_get_backu
 from homeassistant.components.energy.data import async_get_manager as async_get_energy_manager
 from homeassistant.const import __version__
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import area_registry as ar, device_registry as dr
 from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.engine.types import Capability, PeriodContext
@@ -53,6 +53,19 @@ class RegistryProvider:
             and item.created_at.year > PLACEHOLDER_YEAR
             and item.entry_id not in self.policy.blocked_entries
         )
+        areas = ar.async_get(self.hass).areas.values()
+        ctx.inputs.areas = tuple(
+            item.created_at
+            for item in areas
+            if item.created_at.year > PLACEHOLDER_YEAR and item.id not in self.policy.excluded_areas
+        )
+        ctx.inputs.area_temperatures = {
+            item.temperature_entity_id: item.name
+            for item in areas
+            if item.temperature_entity_id
+            and item.id not in self.policy.excluded_areas
+            and self.policy.allows(item.temperature_entity_id)
+        }
         ctx.inputs.capabilities.add(Capability.REGISTRIES)
 
 
@@ -84,6 +97,8 @@ class EnergyProvider:
             "battery": [],
             "battery_charge": [],
             "battery_discharge": [],
+            "gas": [],
+            "water": [],
         }
         for typed_source in prefs["energy_sources"]:
             # HA 2026.10 migrated grid flow lists to one import/export pair per source.
@@ -106,6 +121,10 @@ class EnergyProvider:
                 groups["battery_discharge"].append(source["stat_energy_from"])
                 if charged := source.get("stat_energy_to"):
                     groups["battery_charge"].append(charged)
+            elif source["type"] in {"gas", "water"} and (
+                consumed := source.get("stat_energy_from")
+            ):
+                groups[source["type"]].append(consumed)
         groups["device"].extend(item["stat_consumption"] for item in prefs["device_consumption"])
         ctx.inputs.incomplete_energy = {
             key for key, ids in groups.items() if any(not self.policy.allows(sid) for sid in ids)

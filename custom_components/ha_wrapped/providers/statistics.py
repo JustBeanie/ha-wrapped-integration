@@ -12,6 +12,7 @@ from homeassistant.components.recorder import get_instance, statistics as record
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import AreaConverter, PowerConverter, VolumeConverter
 
 from custom_components.ha_wrapped.engine.types import Capability, PeriodContext, Statistic
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
@@ -21,6 +22,8 @@ from .access import SourcePolicy
 BATCH_SIZE = 32
 CHUNK_DAYS = 7
 BATTERY_RISE = 40
+CUMULATIVE = frozenset({"energy", "steps", "volume", "area"})
+CANONICAL_UNITS = {"energy": "kWh", "temperature": "°C", "power": "W", "volume": "m³", "area": "m²"}
 
 
 def _number(value: Any) -> float | None:
@@ -38,11 +41,15 @@ def statistic_kind(unit: str, device_class: str, statistic_id: str) -> str:
         return "energy"
     if unit in {"°C", "°F", "K"}:
         return "temperature"
+    for converter, kind in (
+        (PowerConverter, "power"),
+        (VolumeConverter, "volume"),
+        (AreaConverter, "area"),
+    ):
+        if unit in converter.VALID_UNITS:
+            return kind
     if unit == "%":
-        if "battery" in hint:
-            return "battery"
-        if "humidity" in hint:
-            return "humidity"
+        return "battery" if "battery" in hint else "humidity" if "humidity" in hint else ""
     return "co2" if unit == "ppm" and ("carbon_dioxide" in hint or "co2" in hint) else ""
 
 
@@ -88,7 +95,7 @@ class StatisticsProvider:
                 str(entity.device_class or entity.original_device_class or "") if entity else "",
                 sid,
             )
-            if not kind or (kind in {"energy", "steps"} and not meta.get("has_sum")):
+            if not kind or (kind in CUMULATIVE and not meta.get("has_sum")):
                 continue
             if (ctx.scope == "home" and kind == "steps") or (
                 ctx.scope == "user" and kind not in {"steps", "battery"}
@@ -101,7 +108,7 @@ class StatisticsProvider:
                     or (entity.name or entity.original_name if entity else "")
                     or sid
                 ),
-                "kWh" if kind == "energy" else "°C" if kind == "temperature" else unit,
+                CANONICAL_UNITS.get(kind, unit),
                 kind,
             )
         ids = list(selected)
@@ -129,7 +136,7 @@ class StatisticsProvider:
             end,
             set(batch),
             "hour",
-            {"energy": "kWh", "temperature": "°C"},
+            CANONICAL_UNITS,
             {"sum", "mean", "min", "max"},
         )
         timezone = ZoneInfo(ctx.period.timezone)
@@ -145,7 +152,7 @@ class StatisticsProvider:
                     _number(row.get(key)) is not None for key in ("sum", "mean", "min", "max")
                 ):
                     continue
-                if stat.kind in {"energy", "steps"} and stat.previous_sum is None:
+                if stat.kind in CUMULATIVE and stat.previous_sum is None:
                     # A single cumulative reading is a baseline, not measured consumption.
                     stat.previous_sum = summed
                     continue

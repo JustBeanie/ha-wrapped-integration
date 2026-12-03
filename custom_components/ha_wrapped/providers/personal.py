@@ -27,6 +27,7 @@ from custom_components.ha_wrapped.privacy import PersonalSources
 
 from .access import SourcePolicy, async_source_policy
 from .activity import HELPER_WINDOW, INVALID, ActivityProvider, day_end
+from .recording import has_boundary, intersect, recording_windows
 
 if TYPE_CHECKING:
     from custom_components.ha_wrapped.rollup_storage import RollupStorage
@@ -72,13 +73,7 @@ class PresenceProvider:
         start = max(ctx.period.start, dt_util.utc_from_timestamp(oldest))
         end = min(ctx.period.end, dt_util.utcnow())
         for entity_id in candidates:
-            presence = Presence(entity_id)
-            cursor = start
-            while cursor < end:
-                stop = min(cursor + HELPER_WINDOW, end)
-                await recorder.async_add_executor_job(self._reduce, ctx, presence, cursor, stop)
-                await asyncio.sleep(0)
-                cursor = stop
+            presence = await self._collect_entity(ctx, entity_id, start, end)
             if presence.seconds:
                 presence.coverage = Coverage(
                     start,
@@ -95,15 +90,45 @@ class PresenceProvider:
             "No known presence states in the retained part of this period."
         )
 
+    async def _collect_entity(
+        self, ctx: PeriodContext, entity_id: str, start: datetime, end: datetime
+    ) -> Presence:
+        recorder = get_instance(self.hass)
+        runs = await recorder.async_add_executor_job(recording_windows, self.hass, start, end)
+        presence = Presence(entity_id, recording_verified=runs is not None)
+        if runs is None:
+            ctx.inputs.unavailable["S3.sessions"] = (
+                "Recording-session bounds are unavailable for this schema; "
+                "held states may include downtime."
+            )
+        for span in intersect(runs, start, end):
+            cursor = span.start
+            while cursor < span.end:
+                stop = min(cursor + HELPER_WINDOW, span.end)
+                boundary = await recorder.async_add_executor_job(
+                    has_boundary, self.hass, entity_id, cursor, span.session_start
+                )
+                await recorder.async_add_executor_job(
+                    self._reduce, ctx, presence, cursor, stop, boundary
+                )
+                cursor = stop
+                await asyncio.sleep(0)
+        return presence
+
     def _reduce(
-        self, ctx: PeriodContext, presence: Presence, start: datetime, end: datetime
+        self,
+        ctx: PeriodContext,
+        presence: Presence,
+        start: datetime,
+        end: datetime,
+        include_initial: bool = True,
     ) -> None:
         records = history.get_significant_states(
             self.hass,
             start - timedelta(microseconds=1),
             end,
             [presence.entity_id],
-            include_start_time_state=True,
+            include_start_time_state=include_initial,
             significant_changes_only=False,
             minimal_response=False,
             no_attributes=True,
@@ -185,14 +210,9 @@ class PhoneActivityProvider(PresenceProvider):
             )
             return
         for entity_id in ids:
-            data = Presence(entity_id)
             start = max(ctx.period.start, dt_util.utc_from_timestamp(oldest))
-            end, cursor = min(ctx.period.end, dt_util.utcnow()), start
-            while cursor < end:
-                stop = min(cursor + HELPER_WINDOW, end)
-                await recorder.async_add_executor_job(self._reduce, ctx, data, cursor, stop)
-                cursor = stop
-                await asyncio.sleep(0)
+            end = min(ctx.period.end, dt_util.utcnow())
+            data = await self._collect_entity(ctx, entity_id, start, end)
             allowed: dict[str, float] = {}
             for raw, seconds in data.seconds.items():
                 label = raw.casefold().replace(" ", "_")

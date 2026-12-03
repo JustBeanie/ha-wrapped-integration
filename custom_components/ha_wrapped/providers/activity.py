@@ -24,6 +24,7 @@ from custom_components.ha_wrapped.permissions import PermissionDeniedError
 
 from .access import SourcePolicy
 from .attribution import UNKNOWN, Attribution, ContextResolver
+from .recording import RecordingWindow, has_boundary, intersect, recording_windows
 
 ENTITY_BATCH = 128
 HELPER_BATCH = 32
@@ -31,6 +32,7 @@ HELPER_WINDOW = timedelta(minutes=30)
 DURATION_DOMAINS = frozenset({"light", "switch", "binary_sensor", "media_player", "person"})
 INVALID = frozenset({"unknown", "unavailable", ""})
 MAX_CONTEXTS = 4096
+MAX_MEDIA_SOURCES = 128
 
 
 def day_end(start: datetime, timezone: str) -> datetime:
@@ -65,6 +67,7 @@ class ActivityProvider:
         self.capture = capture
         self.names: dict[str, str] = {}
         self.classes: dict[str, str] = {}
+        self._runs: list[RecordingWindow] | None = None
 
     async def async_oldest(self) -> datetime | None:
         """Find the retained start through the same schema gate as collection."""
@@ -93,6 +96,9 @@ class ActivityProvider:
                 "History helpers do not expose recorder context ancestry; personal action "
                 "attribution is unavailable on the fallback path."
             )
+            ctx.inputs.unavailable["S3.media"] = (
+                "Attribute-free history fallback cannot reconstruct media source/app durations."
+            )
         ids = [entity_id for entity_id in ids if self.policy.allows(entity_id)]
         if oldest is None or newest is None:
             ctx.inputs.unavailable[self.id] = "No retained recorder history."
@@ -106,6 +112,25 @@ class ActivityProvider:
         if end <= start:
             ctx.inputs.unavailable[self.id] = "The requested period is outside retained history."
             return
+        self._runs = await recorder.async_add_executor_job(recording_windows, self.hass, start, end)
+        if self._runs is None:
+            ctx.inputs.unavailable["S3.sessions"] = (
+                "Recording-session bounds are unavailable for this schema; held-state "
+                "durations may include downtime."
+            )
+        elif ctx.scope == "home" and not self.manual_only:
+            ctx.inputs.uptime_seconds = sum(
+                (span.end - span.start).total_seconds() for span in self._runs
+            )
+            ctx.inputs.uptime_coverage = Coverage(
+                start,
+                end,
+                None,
+                "Verified recording sessions only; crashed sessions and gaps are omitted. "
+                "This is a lower bound on HA running time, not host uptime.",
+            )
+            ctx.inputs.uptime_sources = ("S3.sessions",)
+            ctx.inputs.capabilities.add(Capability.SYSTEM_HISTORY)
         ctx.inputs.activity_coverage = Coverage(
             start,
             end,
@@ -124,17 +149,7 @@ class ActivityProvider:
         cursor = start
         while cursor < end:
             stop = min(day_end(cursor, ctx.period.timezone), end)
-            if use_sql:
-                for offset in range(0, len(ids), ENTITY_BATCH):
-                    batch = ids[offset : offset + ENTITY_BATCH]
-                    await recorder.async_add_executor_job(
-                        self._sql_changes, ctx, batch, cursor, stop
-                    )
-                    await asyncio.sleep(0)
-                if self.policy.scope == "home" and not self.manual_only:
-                    await recorder.async_add_executor_job(self._sql_events, ctx, cursor, stop)
-            else:
-                await self._collect_helpers(ctx, ids, cursor, stop)
+            await self._collect_day(ctx, ids, cursor, stop, use_sql=use_sql)
             await asyncio.sleep(0)
             cursor = stop
         if ctx.inputs.activity or ctx.inputs.events:
@@ -143,6 +158,21 @@ class ActivityProvider:
             ctx.inputs.unavailable[self.id] = (
                 "No eligible changes, durations or events in this period."
             )
+
+    async def _collect_day(
+        self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime, *, use_sql: bool
+    ) -> None:
+        if not use_sql:
+            await self._collect_helpers(ctx, ids, start, end)
+            return
+        recorder = get_instance(self.hass)
+        for offset in range(0, len(ids), ENTITY_BATCH):
+            await recorder.async_add_executor_job(
+                self._sql_changes, ctx, ids[offset : offset + ENTITY_BATCH], start, end
+            )
+            await asyncio.sleep(0)
+        if self.policy.scope == "home" and not self.manual_only:
+            await recorder.async_add_executor_job(self._sql_events, ctx, start, end)
 
     def _entity(self, ctx: PeriodContext, entity_id: str) -> EntityActivity:
         return ctx.inputs.activity.setdefault(
@@ -155,8 +185,6 @@ class ActivityProvider:
         )
 
     def _prepare_rooms(self, ctx: PeriodContext) -> None:
-        if ctx.scope != "user":
-            return
         devices, areas = dr.async_get(self.hass), ar.async_get(self.hass)
         for entity in er.async_get(self.hass).entities.values():
             device = devices.async_get(entity.device_id) if entity.device_id else None
@@ -214,7 +242,6 @@ class ActivityProvider:
             attribution_condition,
             changes_statement,
             context_nodes,
-            duration_statement,
         )
 
         with session_scope(hass=self.hass, read_only=True) as session:
@@ -286,6 +313,7 @@ class ActivityProvider:
                     continue
                 # MariaDB returns SUM(integer CASE) as Decimal; keep all facts/storage JSON-safe.
                 changes, opened = int(row.changes), int(row.opened)
+                cleaning = int(row.cleaning_starts)
                 first, last = float(row.first), float(row.last)
                 local = dt_util.utc_from_timestamp(float(row.hour) * 3600).astimezone(
                     ZoneInfo(ctx.period.timezone)
@@ -293,6 +321,7 @@ class ActivityProvider:
                 self._entity(ctx, row.entity_id).add(
                     attribution.cause, changes, local.hour, local.date().isoformat(), opened
                 )
+                self._entity(ctx, row.entity_id).cleaning_starts += cleaning
                 self._record_actor(
                     ctx,
                     attribution.user_id,
@@ -310,7 +339,15 @@ class ActivityProvider:
                     opened=opened,
                     first=first,
                     last=last,
+                    cleaning_starts=cleaning,
                 )
+        self._sql_durations(ctx, ids, start, end)
+
+    def _sql_durations(
+        self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime
+    ) -> None:
+        from .recorder_queries import aggregate_rows, duration_statement  # noqa: PLC0415
+
         # Personal duration sources require proven ownership. Ordinary entities supply actions only.
         duration_ids = [
             entity_id
@@ -322,11 +359,53 @@ class ActivityProvider:
                 or self.policy.owners.get(entity_id) == self.policy.user_id
             )
         ]
-        if duration_ids:
-            for rows in aggregate_rows(self.hass, duration_statement(start, end, duration_ids)):
-                for entity_id, state, seconds in rows:
-                    item = self._entity(ctx, entity_id)
-                    item.seconds[state] = item.seconds.get(state, 0.0) + float(seconds)
+        media_ids = [
+            entity_id for entity_id in duration_ids if entity_id.startswith("media_player.")
+        ]
+        for span in intersect(self._runs, start, end):
+            if duration_ids:
+                for rows in aggregate_rows(
+                    self.hass,
+                    duration_statement(
+                        span.start, span.end, duration_ids, baseline_start=span.session_start
+                    ),
+                ):
+                    for entity_id, state, seconds in rows:
+                        item = self._entity(ctx, entity_id)
+                        item.seconds[state] = item.seconds.get(state, 0.0) + float(seconds)
+            if media_ids:
+                self._sql_media(ctx, media_ids, span)
+
+    def _sql_media(self, ctx: PeriodContext, ids: list[str], span: RecordingWindow) -> None:
+        from .recorder_queries import aggregate_rows, duration_statement  # noqa: PLC0415
+
+        dialect = str(get_instance(self.hass).dialect_name)
+        for rows in aggregate_rows(
+            self.hass,
+            duration_statement(
+                span.start,
+                span.end,
+                ids,
+                media=True,
+                dialect=dialect,
+                baseline_start=span.session_start,
+            ),
+        ):
+            for entity_id, label, seconds in rows:
+                item = self._entity(ctx, entity_id)
+                if not isinstance(label, str) or item.media_incomplete:
+                    continue
+                name = " ".join(label.split())[:80]
+                if not name or any(part in name.lower() for part in ("://", "token=", "password=")):
+                    continue
+                if name not in item.media_sources and len(item.media_sources) >= MAX_MEDIA_SOURCES:
+                    item.media_incomplete = True
+                    item.media_sources.clear()
+                    ctx.inputs.unavailable["S3.media"] = (
+                        "Source/app labels exceeded the bounded breakdown; this player is omitted."
+                    )
+                    continue
+                item.media_sources[name] = item.media_sources.get(name, 0.0) + float(seconds)
 
     def _check_manual_actor(self, ctx: PeriodContext, attribution: Attribution) -> None:
         if (self.manual_only or self.capture) and attribution == UNKNOWN:
@@ -343,12 +422,13 @@ class ActivityProvider:
         opened: int,
         first: float,
         last: float,
+        cleaning_starts: int = 0,
     ) -> None:
         if self.capture:
             bucket = ctx.inputs.rollup_changes.setdefault(
                 (entity_id, attribution.cause, attribution.user_id), ActorActivity()
             )
-            bucket.add(hour, count, opened, first, last)
+            bucket.add(hour, count, opened, first, last, cleaning_starts=cleaning_starts)
 
     def _capture_event(
         self,
@@ -359,7 +439,10 @@ class ActivityProvider:
         direct_user: str | None,
         attribution: Attribution,
         count: int,
+        day: str,
     ) -> None:
+        days = ctx.inputs.event_days.setdefault(event_type, {}).setdefault(entity_id, {})
+        days[day] = days.get(day, 0) + count
         if self.capture:
             key = (event_type, entity_id, direct_user, attribution.user_id, attribution.cause)
             ctx.inputs.rollup_events[key] = ctx.inputs.rollup_events.get(key, 0) + count
@@ -449,6 +532,7 @@ class ActivityProvider:
                     direct_user=user.hex() if user else None,
                     attribution=attribution,
                     count=int(count),
+                    day=start.astimezone(ZoneInfo(ctx.period.timezone)).date().isoformat(),
                 )
 
     async def _collect_helpers(
@@ -458,17 +542,30 @@ class ActivityProvider:
         cursor = start
         while cursor < end:
             stop = min(cursor + HELPER_WINDOW, end)
-            for offset in range(0, len(ids), HELPER_BATCH):
-                await recorder.async_add_executor_job(
-                    self._history, ctx, ids[offset : offset + HELPER_BATCH], cursor, stop
-                )
-                await asyncio.sleep(0)
+            for span in intersect(self._runs, cursor, stop):
+                for offset in range(0, len(ids), HELPER_BATCH):
+                    await recorder.async_add_executor_job(
+                        self._history,
+                        ctx,
+                        ids[offset : offset + HELPER_BATCH],
+                        span.start,
+                        span.end,
+                        span.session_start,
+                    )
+                    await asyncio.sleep(0)
             if self.policy.scope == "home":
                 await recorder.async_add_executor_job(self._logbook, ctx, cursor, stop)
             await asyncio.sleep(0)
             cursor = stop
 
-    def _history(self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime) -> None:
+    def _history(
+        self,
+        ctx: PeriodContext,
+        ids: list[str],
+        start: datetime,
+        end: datetime,
+        session_start: datetime | None = None,
+    ) -> None:
         values = history.get_significant_states(
             self.hass,
             start - timedelta(microseconds=1),
@@ -480,9 +577,14 @@ class ActivityProvider:
             no_attributes=True,
         )
         for entity_id, states in values.items():
+            boundary = session_start is None or has_boundary(
+                self.hass, entity_id, start, session_start
+            )
             previous: State | None = None
             for value in states:
                 if not isinstance(value, State):
+                    continue
+                if not boundary and value.last_updated < start:
                     continue
                 if (
                     previous is not None
@@ -497,6 +599,11 @@ class ActivityProvider:
                     self._entity(ctx, entity_id).add(
                         "unknown", 1, local.hour, local.date().isoformat(), int(value.state == "on")
                     )
+                    cleaning = int(
+                        value.state == "cleaning"
+                        and previous.state in {"docked", "idle", "off", "standby"}
+                    )
+                    self._entity(ctx, entity_id).cleaning_starts += cleaning
                     self._capture_change(
                         ctx,
                         entity_id,
@@ -506,6 +613,7 @@ class ActivityProvider:
                         opened=int(value.state == "on"),
                         first=value.last_updated.timestamp(),
                         last=value.last_updated.timestamp(),
+                        cleaning_starts=cleaning,
                     )
                 if self.policy.has_user_exclusions:
                     ctx.inputs.unavailable["S3.privacy"] = (
@@ -588,4 +696,8 @@ class ActivityProvider:
                 if user
                 else UNKNOWN,
                 count=1,
+                day=dt_util.utc_from_timestamp(when)
+                .astimezone(ZoneInfo(ctx.period.timezone))
+                .date()
+                .isoformat(),
             )

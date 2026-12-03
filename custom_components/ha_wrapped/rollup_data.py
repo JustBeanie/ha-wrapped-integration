@@ -11,6 +11,8 @@ from homeassistant.util import dt as dt_util
 from .engine.types import Capability, Coverage, EntityActivity, Inputs, PeriodContext, Presence
 from .providers.access import SourcePolicy
 
+LEGACY_CHANGE_FIELDS = 6
+
 
 def encode(ctx: PeriodContext, policy: SourcePolicy) -> dict[str, Any]:
     """Keep actor buckets separable so later exclusions do not destroy unrelated counts."""
@@ -21,6 +23,8 @@ def encode(ctx: PeriodContext, policy: SourcePolicy) -> dict[str, Any]:
             "class": item.device_class,
             "seconds": dict(item.seconds),
             "changes": [],
+            "media_sources": dict(item.media_sources),
+            "media_incomplete": item.media_incomplete,
         }
         for entity_id, item in ctx.inputs.activity.items()
     }
@@ -33,6 +37,7 @@ def encode(ctx: PeriodContext, policy: SourcePolicy) -> dict[str, Any]:
                 bucket.opened,
                 bucket.first,
                 bucket.last,
+                bucket.cleaning_starts,
             ]
         )
     return {
@@ -43,6 +48,11 @@ def encode(ctx: PeriodContext, policy: SourcePolicy) -> dict[str, Any]:
         else None,
         "sources": list(ctx.inputs.activity_sources),
         "event_sources": list(ctx.inputs.event_sources),
+        "session_bounds": True,
+        "uptime_seconds": ctx.inputs.uptime_seconds,
+        "uptime_coverage": ctx.inputs.uptime_coverage.as_dict()
+        if ctx.inputs.uptime_coverage
+        else None,
         "entities": entities,
         "events": [[*key, count] for key, count in ctx.inputs.rollup_events.items()],
         "unavailable": dict(ctx.inputs.unavailable),
@@ -56,6 +66,7 @@ def encode_presence(data: Presence) -> dict[str, Any]:
     return {
         "entity_id": data.entity_id,
         "entity_ids": sorted(data.entity_ids or {data.entity_id}),
+        "recording_verified": data.recording_verified,
         "seconds": dict(data.seconds),
         "home_days": sorted(data.home_days),
         "away_days": sorted(data.away_days),
@@ -128,10 +139,22 @@ def merge_activity(target: Inputs, source: Inputs) -> None:
         aggregate.device_class = item.device_class or aggregate.device_class
         aggregate.changes += item.changes
         aggregate.opened += item.opened
+        aggregate.cleaning_starts += item.cleaning_starts
+        aggregate.cleaning_complete &= item.cleaning_complete
+        aggregate.media_incomplete |= item.media_incomplete
         for key in ("causes", "hours", "days", "seconds"):
             _merge_counts(getattr(aggregate, key), getattr(item, key))
+        if not aggregate.media_incomplete:
+            _merge_counts(aggregate.media_sources, item.media_sources)
+        else:
+            aggregate.media_sources.clear()
     for event_type, counts in source.events.items():
         _merge_counts(target.events.setdefault(event_type, {}), counts)
+    for event_type, entities in source.event_days.items():
+        for entity_id, days in entities.items():
+            _merge_counts(
+                target.event_days.setdefault(event_type, {}).setdefault(entity_id, {}), days
+            )
     for day, (first, last) in source.action_days.items():
         old_first, old_last = target.action_days.get(day, (first, last))
         target.action_days[day] = (min(first, old_first), max(last, old_last))
@@ -144,6 +167,9 @@ def merge_activity(target: Inputs, source: Inputs) -> None:
         sorted(set(target.activity_sources) | set(source.activity_sources))
     )
     target.event_sources = tuple(sorted(set(target.event_sources) | set(source.event_sources)))
+    target.uptime_seconds += source.uptime_seconds
+    target.uptime_coverage = combine_coverage(target.uptime_coverage, source.uptime_coverage)
+    target.uptime_sources = tuple(sorted(set(target.uptime_sources) | set(source.uptime_sources)))
 
 
 def reduce_activity(
@@ -169,7 +195,8 @@ def reduce_activity(
         item = EntityActivity(
             entity_id, names.get(entity_id, entity_id), device_class=record["class"]
         )
-        for cause, user_id, hours, opened, first, last in record["changes"]:
+        for row in record["changes"]:
+            cause, user_id, hours, opened, first, last = row[:LEGACY_CHANGE_FIELDS]
             if manual_only and cause == "unknown":
                 inputs.unavailable["S4.attribution"] = (
                     "Some saved manual actors could not be resolved."
@@ -183,6 +210,10 @@ def reduce_activity(
                 continue
             item.changes += sum(hours.values())
             item.opened += opened
+            item.cleaning_starts += (
+                row[LEGACY_CHANGE_FIELDS] if len(row) > LEGACY_CHANGE_FIELDS else 0
+            )
+            item.cleaning_complete &= len(row) > LEGACY_CHANGE_FIELDS
             item.causes[cause] = item.causes.get(cause, 0) + sum(hours.values())
             _merge_counts(item.hours, {int(hour): count for hour, count in hours.items()})
             item.days[day] = item.days.get(day, 0) + sum(hours.values())
@@ -193,19 +224,45 @@ def reduce_activity(
             if ctx.scope == "user":
                 old_first, old_last = inputs.action_days.get(day, (first, last))
                 inputs.action_days[day] = (min(old_first, first), max(old_last, last))
-        if not manual_only and (ctx.scope == "home" or record.get("owner") == ctx.user_id):
+        if (
+            data.get("session_bounds")
+            and not manual_only
+            and (ctx.scope == "home" or record.get("owner") == ctx.user_id)
+        ):
             item.seconds = dict(record["seconds"])
+            item.media_sources = dict(record.get("media_sources", {}))
+            item.media_incomplete = record.get(
+                "media_incomplete",
+                entity_id.startswith("media_player.") and "media_sources" not in record,
+            )
         if item.changes or item.seconds:
             inputs.activity[entity_id] = item
     if ctx.scope == "home" and not manual_only:
         _reduce_events(inputs, data, policy)
+        _reduce_uptime(inputs, data)
     inputs.activity_coverage = coverage(data["coverage"])
     inputs.activity_sources = ("S12",)
     inputs.event_sources = ("S12",) if ctx.scope == "home" else ()
     inputs.unavailable.update(data["unavailable"])
+    _check_saved_sessions(inputs, data)
     if inputs.activity or inputs.events:
         inputs.capabilities.add(Capability.ACTIVITY)
     merge_activity(ctx.inputs, inputs)
+
+
+def _reduce_uptime(inputs: Inputs, data: dict[str, Any]) -> None:
+    inputs.uptime_seconds = data.get("uptime_seconds", 0)
+    inputs.uptime_coverage = coverage(data.get("uptime_coverage"))
+    if inputs.uptime_coverage is not None:
+        inputs.uptime_sources = ("S12",)
+        inputs.capabilities.add(Capability.SYSTEM_HISTORY)
+
+
+def _check_saved_sessions(inputs: Inputs, data: dict[str, Any]) -> None:
+    if not data.get("session_bounds"):
+        inputs.unavailable["S12.sessions"] = (
+            "Older saved activity lacks recording-session bounds; only its change counts are used."
+        )
 
 
 def _reduce_events(inputs: Inputs, data: dict[str, Any], policy: SourcePolicy) -> None:
@@ -220,6 +277,14 @@ def _reduce_events(inputs: Inputs, data: dict[str, Any], policy: SourcePolicy) -
             continue
         counts = inputs.events.setdefault(event_type, {})
         counts[entity_id] = counts.get(entity_id, 0) + count
+        day = (
+            datetime.fromisoformat(data["period"]["start"])
+            .astimezone(ZoneInfo(data["timezone"]))
+            .date()
+            .isoformat()
+        )
+        days = inputs.event_days.setdefault(event_type, {}).setdefault(entity_id, {})
+        days[day] = days.get(day, 0) + count
 
 
 def decode_presence(value: dict[str, Any]) -> Presence:
@@ -238,6 +303,7 @@ def decode_presence(value: dict[str, Any]) -> Presence:
         if value["observed_until"]
         else None,
         entity_ids=set(value["entity_ids"]),
+        recording_verified=value.get("recording_verified"),
     )
 
 
@@ -258,6 +324,11 @@ def merge_presence(left: Presence | None, right: Presence, start: datetime) -> P
         left.away_prefix += right.away_prefix
     left.prefix_open = left.prefix_open and contiguous and right.prefix_open
     left.observed_until = right.observed_until
+    left.recording_verified = (
+        left.recording_verified and right.recording_verified
+        if left.recording_verified is not None and right.recording_verified is not None
+        else None
+    )
     left.entity_id = right.entity_id
     _merge_counts(left.seconds, right.seconds)
     left.home_days |= right.home_days

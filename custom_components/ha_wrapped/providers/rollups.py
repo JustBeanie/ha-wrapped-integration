@@ -137,6 +137,18 @@ class SavedPersonalProvider:
             )
             partial = PeriodContext(window, Inputs(), ctx.scope, ctx.user_id)
             values = saved.get(self.kind, {}).get(ctx.user_id) if saved else None
+            if values and (
+                (self.kind == "presence" and "recording_verified" not in values)
+                or (
+                    self.kind == "phone"
+                    and any("recording_verified" not in item for item in values.values())
+                )
+            ):
+                values = None
+                partial.inputs.unavailable["S12.sessions"] = (
+                    "Older saved presence lacks recording-session bounds; "
+                    "retained history is used when available."
+                )
             if values and self.kind == "presence" and not self._allowed(values["entity_id"]):
                 values = None
             if values is None:

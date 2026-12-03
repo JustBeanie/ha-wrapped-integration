@@ -142,7 +142,7 @@ def energy_totals(ctx: PeriodContext) -> list[Fact]:
 
 def self_sufficiency(ctx: PeriodContext) -> list[Fact]:
     """Compute consumption covered without grid import, including net battery storage."""
-    if ctx.inputs.incomplete_energy - {"device"}:
+    if ctx.inputs.incomplete_energy - {"device", "gas", "water"}:
         return []
     grid, solar = _energy_group(ctx, "import"), _energy_group(ctx, "solar")
     exported = _energy_group(ctx, "export")

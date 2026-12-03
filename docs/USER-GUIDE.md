@@ -223,6 +223,11 @@ new version.
 
 ## Known limitations
 
+- **Recorded durations:** known recorder shutdown gaps are excluded. Verified recording hours
+  are a lower bound on Home Assistant running time, not host uptime. A crashed recording session
+  cannot prove its duration. Media source cards use recorded app/source labels, never titles.
+  Automation cadence describes triggers, and does not establish successful completion.
+
 - **Preview:** Home stories are available. Personal insights, detailed activity, and attribution
   arrive in M4. Some visual types therefore appear only when a later provider supplies their data.
 - **Companion apps:** automated browser checks cover responsive layouts and mobile interactions.

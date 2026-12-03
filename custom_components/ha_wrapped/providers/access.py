@@ -27,6 +27,7 @@ class SourcePolicy:
     known_entities: frozenset[str] | None = None
     blocked_devices: frozenset[str] = frozenset()
     blocked_entries: frozenset[str] = frozenset()
+    excluded_areas: frozenset[str] = frozenset()
     explicit_exclusions: frozenset[str] | None = None
 
     @property
@@ -155,4 +156,5 @@ async def async_source_policy(
         policy,
         blocked_devices=frozenset(blocked_devices),
         blocked_entries=frozenset(blocked_entries),
+        excluded_areas=excluded_areas,
     )

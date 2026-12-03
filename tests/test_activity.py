@@ -13,6 +13,7 @@ from homeassistant.components.recorder.db_schema import (
     EventData,
     Events,
     EventTypes,
+    RecorderRuns,
     States,
     StatesMeta,
 )
@@ -63,6 +64,16 @@ def binary(number: int) -> bytes:
 def seed_activity(engine: Engine) -> None:
     """Independent eight-hour timeline with known transitions, causes and durations."""
     with engine.begin() as conn:
+        conn.execute(
+            RecorderRuns.__table__.insert(),
+            {
+                "run_id": 9000,
+                "start": START - timedelta(hours=1),
+                "end": START + timedelta(hours=8),
+                "closed_incorrect": False,
+                "created": START - timedelta(hours=1),
+            },
+        )
         for index, entity_id in enumerate(
             ("light.kitchen", "person.owner", "media_player.tv", "sensor.counter"), 9000
         ):

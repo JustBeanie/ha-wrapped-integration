@@ -23,6 +23,7 @@ class Capability(StrEnum):
     TODO = "todo"
     MANUAL_SHARE = "manual_share"
     PHONE = "phone"
+    SYSTEM_HISTORY = "system_history"
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +127,8 @@ class Inputs:
     devices: tuple[datetime, ...] = ()
     integrations: tuple[datetime, ...] = ()
     backups: tuple[datetime, ...] = ()
+    areas: tuple[datetime, ...] = ()
+    area_temperatures: dict[str, str] = field(default_factory=dict)
     user_count: int = 0
     core_version: str = ""
     unavailable: dict[str, str] = field(default_factory=dict)
@@ -134,6 +137,7 @@ class Inputs:
     activity_sources: tuple[str, ...] = ()
     events: dict[str, dict[str, int]] = field(default_factory=dict)
     event_sources: tuple[str, ...] = ()
+    event_days: dict[str, dict[str, dict[str, int]]] = field(default_factory=dict)
     action_days: dict[str, tuple[float, float]] = field(default_factory=dict)
     rooms: dict[str, str] = field(default_factory=dict)
     presence: Presence | None = None
@@ -145,6 +149,9 @@ class Inputs:
     source_names: dict[str, str] = field(default_factory=dict)
     presence_sources: tuple[str, ...] = ()
     phone_sources: tuple[str, ...] = ()
+    uptime_seconds: float = 0
+    uptime_coverage: Coverage | None = None
+    uptime_sources: tuple[str, ...] = ()
     rollup_changes: dict[tuple[str, str, str | None], ActorActivity] = field(default_factory=dict)
     rollup_events: dict[tuple[str, str, str | None, str | None, str], int] = field(
         default_factory=dict
@@ -159,13 +166,24 @@ class ActorActivity:
     opened: int = 0
     first: float | None = None
     last: float | None = None
+    cleaning_starts: int = 0
 
-    def add(self, hour: int, count: int, opened: int, first: float, last: float) -> None:
+    def add(
+        self,
+        hour: int,
+        count: int,
+        opened: int,
+        first: float,
+        last: float,
+        *,
+        cleaning_starts: int = 0,
+    ) -> None:
         """Reduce query chunks before a daily record reaches storage."""
         self.hours[hour] = self.hours.get(hour, 0) + count
         self.opened += opened
         self.first = min(self.first, first) if self.first is not None else first
         self.last = max(self.last, last) if self.last is not None else last
+        self.cleaning_starts += cleaning_starts
 
 
 @dataclass(slots=True)
@@ -183,6 +201,7 @@ class Presence:
     prefix_open: bool = True
     observed_until: datetime | None = None
     entity_ids: set[str] = field(default_factory=set)
+    recording_verified: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,6 +237,10 @@ class EntityActivity:
     days: dict[str, int] = field(default_factory=dict)
     seconds: dict[str, float] = field(default_factory=dict)
     device_class: str = ""
+    cleaning_starts: int = 0
+    media_sources: dict[str, float] = field(default_factory=dict)
+    media_incomplete: bool = False
+    cleaning_complete: bool = True
 
     def add(self, cause: str, count: int, hour: int, day: str, opened: int = 0) -> None:
         """Accumulate aggregate rows from either source without keeping raw history."""

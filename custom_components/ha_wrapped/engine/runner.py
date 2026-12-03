@@ -13,6 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from sqlalchemy.exc import SQLAlchemyError
 
 from custom_components.ha_wrapped.insights.activity import DETAIL_INSIGHTS
+from custom_components.ha_wrapped.insights.catalogue import CATALOGUE_INSIGHTS
 from custom_components.ha_wrapped.insights.home import INSIGHTS
 from custom_components.ha_wrapped.insights.personal import PERSONAL_INSIGHTS
 from custom_components.ha_wrapped.privacy import PersonalSources
@@ -70,7 +71,12 @@ async def generate(
     progress: Callable[[float], None],
     *,
     providers: Sequence[Provider] | None = None,
-    insights: Sequence[Insight] = (*INSIGHTS, *DETAIL_INSIGHTS, *PERSONAL_INSIGHTS),
+    insights: Sequence[Insight] = (
+        *INSIGHTS,
+        *DETAIL_INSIGHTS,
+        *CATALOGUE_INSIGHTS,
+        *PERSONAL_INSIGHTS,
+    ),
     period: Period | None = None,
     excluded_users: frozenset[str] = frozenset(),
     excluded_entities: tuple[str, ...] = (),
