@@ -64,7 +64,7 @@ jobs:
       - name: Native libraries for the real Core fixture
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++ ffmpeg libturbojpeg
+          sudo apt-get install -y --no-install-recommends g++ ffmpeg libturbojpeg0
       - name: Recovery across three fresh Core processes
         timeout-minutes: 10
         run: python -m tools.fixtures.recovery_process --artifacts "$RUNNER_TEMP/ha-wrapped-recovery"

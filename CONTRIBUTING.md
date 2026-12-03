@@ -55,13 +55,15 @@ Commit the rebuilt bundle with your frontend change; CI checks it matches the so
 
 Use an isolated Linux/WSL Python environment with a matching HA harness/Python version from
 [the CI matrix](.github/workflows/ci.yml). Core installs its pinned component requirements into
-that environment. On Ubuntu, install its native prerequisites and run:
+that environment. On Ubuntu 24.04, install its native prerequisites and run:
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends g++ ffmpeg libturbojpeg
 python -m tools.fixtures.recovery_process --artifacts /tmp/ha-wrapped-recovery-check
 ```
+
+On Ubuntu 26.04 (the current CI runner), use `libturbojpeg0` instead of `libturbojpeg`.
 
 Choose a new artifact directory for each run. The verifier creates its own synthetic HA
 configuration and database, then starts three real Core processes to check checkpoint recovery,
