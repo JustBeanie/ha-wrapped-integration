@@ -58,7 +58,23 @@ jobs:
           python-version: ${{ matrix.python }}
           activate-environment: true
       - name: Install
-        run: uv pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-cov home-assistant-frontend
+        run: uv pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-cov
+      - name: Install the frontend required by this Core version
+        timeout-minutes: 10
+        env:
+          UV_HTTP_TIMEOUT: "120"
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+          from importlib.metadata import distribution
+
+          manifest = distribution("homeassistant").locate_file(
+              "homeassistant/components/frontend/manifest.json"
+          )
+          requirements = json.loads(manifest.read_text())["requirements"]
+          subprocess.run(["uv", "pip", "install", *requirements], check=True)
+          PY
       - name: Pytest (coverage >= 95 %)
         run: python -m pytest -q
       - name: Native libraries for the real Core fixture

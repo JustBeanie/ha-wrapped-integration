@@ -85,6 +85,10 @@ HA Wrapped is held to Home Assistant's **Platinum** integration quality level
 - for frontend changes: TypeScript strict and ESLint clean, and the rebuilt bundle committed
 
 The minimum/newer HA CI matrix runs both pytest and the fresh-process recovery verifier.
+It installs the frontend version required by each Core release's own manifest before pytest.
+This avoids installing an unrelated latest frontend and downloading a second wheel during a
+bounded lifecycle check. The explicit frontend setup step has its own download timeout;
+the verifier keeps its existing per-process deadlines.
 
 ## Be kind
 
