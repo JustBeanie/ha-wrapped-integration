@@ -33,6 +33,7 @@ from .engine.types import Period
 from .privacy import SIGNAL_PRIVACY_CHANGED, PersonalSources, PrivacyPreferences
 
 if TYPE_CHECKING:
+    from .observations import ObservationCoordinator
     from .rollup import RollupCoordinator
 
 MONTHS_IN_YEAR = 12
@@ -197,6 +198,7 @@ class JobManager:
 
     def __init__(self, hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
         """Initialise the manager."""
+        from .observation_storage import ObservationStorage  # noqa: PLC0415
         from .rollup_storage import RollupStorage  # noqa: PLC0415
         from .storage import RecapStorage  # noqa: PLC0415
 
@@ -211,6 +213,7 @@ class JobManager:
         self.publication_lock = asyncio.Lock()
         self.work_lock = asyncio.Lock()
         self.rollup_storage = RollupStorage(hass, entry.entry_id)
+        self.observation_storage = ObservationStorage(hass, entry.entry_id)
 
     @property
     def settings(self) -> Settings:
@@ -246,6 +249,7 @@ class JobManager:
             sorted(policy.blocked_entries),
             sorted(policy.unreadable),
             sorted(policy.excluded_users),
+            sorted(policy.eligible_users or ()),
         ]
         if key.scope == "user":
             topology.append(sorted(policy.known_entities or ()))
@@ -266,6 +270,7 @@ class JobManager:
             async with self.publication_lock:
                 await self._storage.purge_user(user_id)
                 await self.rollup_storage.purge_user(user_id)
+                await self.observation_storage.purge_user(user_id)
 
     async def async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
         """Persist selections before invalidating stories generated with previous consent."""
@@ -386,6 +391,7 @@ class JobManager:
                 if value.share_manual_actions
             ),
             rollup_storage=self.rollup_storage,
+            observation_storage=self.observation_storage,
         )
         return Recap(
             key=job.key,
@@ -418,6 +424,7 @@ class WrappedData:
     dialect: str | None
     bundle_url: str
     rollups: RollupCoordinator | None = None
+    observations: ObservationCoordinator | None = None
 
     @property
     def settings(self) -> Settings:

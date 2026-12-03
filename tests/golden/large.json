@@ -618,10 +618,13 @@
     "areas_created": "Missing capabilities: registries",
     "recording_time": "Missing capabilities: system_history",
     "vacuum_runs": "Missing capabilities: activity",
+    "vacuum_area": "Insufficient matching data or coverage for this period.",
     "doorbell_rings": "Missing capabilities: activity",
     "coffee_cycles": "Missing capabilities: activity",
     "days_someone_home": "Missing capabilities: household_presence",
-    "all_tracked_away": "Missing capabilities: household_presence"
+    "all_tracked_away": "Missing capabilities: household_presence",
+    "devices_removed": "Missing capabilities: observations",
+    "core_version_changes": "Missing capabilities: observations"
   },
   "capabilities": [
     "statistics"

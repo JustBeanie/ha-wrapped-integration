@@ -16,6 +16,7 @@ from custom_components.ha_wrapped.insights.activity import DETAIL_INSIGHTS
 from custom_components.ha_wrapped.insights.catalogue import CATALOGUE_INSIGHTS
 from custom_components.ha_wrapped.insights.home import INSIGHTS
 from custom_components.ha_wrapped.insights.household import HOUSEHOLD_INSIGHTS
+from custom_components.ha_wrapped.insights.observations import OBSERVATION_INSIGHTS
 from custom_components.ha_wrapped.insights.personal import PERSONAL_INSIGHTS
 from custom_components.ha_wrapped.privacy import PersonalSources
 from custom_components.ha_wrapped.providers.access import async_source_policy
@@ -27,6 +28,7 @@ from custom_components.ha_wrapped.providers.home import (
     UserProvider,
 )
 from custom_components.ha_wrapped.providers.household import HouseholdPresenceProvider
+from custom_components.ha_wrapped.providers.observations import ObservationProvider
 from custom_components.ha_wrapped.providers.personal import (
     ManualShareProvider,
     PersonalInventoryProvider,
@@ -44,6 +46,7 @@ from .story import Candidate, assemble
 from .types import Inputs, Insight, Period, PeriodContext, Provider
 
 if TYPE_CHECKING:
+    from custom_components.ha_wrapped.observation_storage import ObservationStorage
     from custom_components.ha_wrapped.rollup_storage import RollupStorage
 
 
@@ -79,6 +82,7 @@ async def generate(
         *DETAIL_INSIGHTS,
         *CATALOGUE_INSIGHTS,
         *HOUSEHOLD_INSIGHTS,
+        *OBSERVATION_INSIGHTS,
         *PERSONAL_INSIGHTS,
     ),
     period: Period | None = None,
@@ -89,6 +93,7 @@ async def generate(
     personal_sources: PersonalSources | None = None,
     comparison_consent: frozenset[str] = frozenset(),
     rollup_storage: RollupStorage | None = None,
+    observation_storage: ObservationStorage | None = None,
 ) -> Story:
     """Compute only facts eligible for this scope and the sources actually available."""
     if scope == "user" and not user_id:
@@ -135,6 +140,7 @@ async def generate(
             SavedHouseholdProvider(hass, policy, rollup_storage)
             if rollup_storage is not None
             else HouseholdPresenceProvider(hass, policy),
+            ObservationProvider(hass, policy, observation_storage),
         )
         if scope == "home"
         else (

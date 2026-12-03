@@ -258,6 +258,24 @@ def vacuum_runs(ctx: PeriodContext) -> list[Fact]:
     )
 
 
+def vacuum_area(ctx: PeriodContext) -> list[Fact]:
+    """Use cumulative area meters proven to share a device with an eligible vacuum."""
+    return [
+        statistic_fact(
+            ctx,
+            "vacuum_area",
+            item.total,
+            item.unit,
+            f"{item.name}: recorded cleaning area",
+            [item],
+            method="Cumulative cleaned-area deltas; repeated passes may cover the same floor. "
+            "Last-clean area readings and hourly means are not added together.",
+        )
+        for item in ctx.inputs.statistics.values()
+        if item.kind == "vacuum_area" and item.total > 0
+    ]
+
+
 def doorbell_rings(ctx: PeriodContext) -> list[Fact]:
     """Use the doorbell event device class, without treating button events as rings."""
     return _ranked_entities(
@@ -301,6 +319,7 @@ CATALOGUE_INSIGHTS = tuple(
         ("areas_created", "devices", Capability.REGISTRIES, areas_created),
         ("recording_time", "system", Capability.SYSTEM_HISTORY, recording_time),
         ("vacuum_runs", "fun", Capability.ACTIVITY, vacuum_runs),
+        ("vacuum_area", "fun", Capability.STATISTICS, vacuum_area),
         ("doorbell_rings", "fun", Capability.ACTIVITY, doorbell_rings),
         ("coffee_cycles", "fun", Capability.ACTIVITY, coffee_cycles),
     )

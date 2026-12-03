@@ -22,7 +22,7 @@ from .access import SourcePolicy
 BATCH_SIZE = 32
 CHUNK_DAYS = 7
 BATTERY_RISE = 40
-CUMULATIVE = frozenset({"energy", "steps", "volume", "area"})
+CUMULATIVE = frozenset({"energy", "steps", "volume", "area", "vacuum_area"})
 CANONICAL_UNITS = {"energy": "kWh", "temperature": "°C", "power": "W", "volume": "m³", "area": "m²"}
 
 
@@ -72,6 +72,14 @@ class StatisticsProvider:
             recorder_statistics.list_statistic_ids, self.hass
         )
         registry = er.async_get(self.hass)
+        vacuum_devices = {
+            entity.device_id
+            for entity in registry.entities.values()
+            if entity.domain == "vacuum"
+            and entity.device_id
+            and entity.device_id not in self.policy.blocked_devices
+            and self.policy.allows(entity.entity_id)
+        }
         selected: dict[str, Statistic] = {}
         configured_energy = {
             statistic_id for ids in ctx.inputs.energy.values() for statistic_id in ids
@@ -97,6 +105,9 @@ class StatisticsProvider:
             )
             if not kind or (kind in CUMULATIVE and not meta.get("has_sum")):
                 continue
+            kind = self._area_kind(kind, entity, vacuum_devices)
+            if not kind:
+                continue
             if (ctx.scope == "home" and kind == "steps") or (
                 ctx.scope == "user" and kind not in {"steps", "battery"}
             ):
@@ -108,7 +119,7 @@ class StatisticsProvider:
                     or (entity.name or entity.original_name if entity else "")
                     or sid
                 ),
-                CANONICAL_UNITS.get(kind, unit),
+                "m²" if kind == "vacuum_area" else CANONICAL_UNITS.get(kind, unit),
                 kind,
             )
         ids = list(selected)
@@ -126,6 +137,12 @@ class StatisticsProvider:
             ctx.inputs.capabilities.add(Capability.STATISTICS)
         else:
             ctx.inputs.unavailable[self.id] = "No supported statistics in this period."
+
+    @staticmethod
+    def _area_kind(kind: str, entity: er.RegistryEntry | None, devices: set[str]) -> str:
+        if kind != "area":
+            return kind
+        return "vacuum_area" if entity and entity.device_id in devices else ""
 
     def _reduce(
         self, ctx: PeriodContext, batch: dict[str, Statistic], start: datetime, end: datetime

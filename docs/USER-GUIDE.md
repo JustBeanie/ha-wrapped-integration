@@ -109,6 +109,17 @@ supported per-user pipeline hook was found.
 
 ## Nightly history
 
+The same **Keep nightly rollups** option enables prospective device-removal observations and
+Core-version tracking at startup. The first version is a baseline; later observed transitions
+can include downgrades. Dates show when Wrapped observed a version, not its exact installation
+time. Removals and versions before collection, during downtime or while disabled cannot be
+reconstructed. Device names and attributes are not saved in this journal; current exclusions
+and opt-outs still apply after a device is deleted.
+
+Vacuum cleaning area appears when a cumulative area meter belongs to an eligible vacuum device.
+Last-clean area readings are not added together. The total is cleaned area across passes, which
+can cover the same floor repeatedly.
+
 With **Keep nightly rollups** enabled, Wrapped saves each completed local day at 00:05. Setup
 backfills the recorder history that still exists; starting after downtime catches up on retained
 missed days. A day is replaced on retry, so running twice cannot double its counts. Yesterday is

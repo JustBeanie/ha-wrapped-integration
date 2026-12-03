@@ -1,0 +1,316 @@
+"""Observed events survive reload, respect exclusions and never backfill invented history."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import timedelta
+import json
+from unittest.mock import patch
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.util import dt as dt_util
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.ha_wrapped.const import CONF_ROLLUPS, DEFAULT_OPTIONS
+from custom_components.ha_wrapped.engine.types import Inputs, Period, PeriodContext
+from custom_components.ha_wrapped.insights.observations import core_version_changes, devices_removed
+from custom_components.ha_wrapped.observation_storage import ObservationStorage
+from custom_components.ha_wrapped.permissions import PermissionDeniedError
+from custom_components.ha_wrapped.providers.access import SourcePolicy
+from custom_components.ha_wrapped.providers.observations import ObservationProvider
+
+from .test_activity import OTHER, START, USER, activity_context
+
+
+@pytest.fixture
+def options() -> dict:
+    return {**DEFAULT_OPTIONS, CONF_ROLLUPS: True}
+
+
+def snapshot(**changes: object) -> dict:
+    return {
+        "device": "fixture-device",
+        "entities": ["switch.fixture"],
+        "areas": ["kitchen"],
+        "entries": ["fixture-entry"],
+        "owners": [],
+        "bounded": True,
+        "unresolved": False,
+        **changes,
+    }
+
+
+async def test_baseline_changes_removals_periods_reload_and_removal(hass: HomeAssistant) -> None:
+    store = ObservationStorage(hass, "observed-fixture")
+    await store.start("2025.1.0", START)
+    ctx = activity_context()
+    await ObservationProvider(hass, SourcePolicy(), store).collect(ctx)
+    assert not core_version_changes(ctx)
+    assert not devices_removed(ctx)
+    await store.start("2025.1.0", START + timedelta(hours=1))
+    await store.start("2025.2.0", START + timedelta(hours=2))
+    await store.start(
+        "2025.1.0", START + timedelta(hours=3)
+    )  # A downgrade is a change, not an upgrade.
+    await store.record_removal(START + timedelta(hours=4), snapshot())
+    await store.record_removal(
+        START + timedelta(hours=4), snapshot()
+    )  # Same acknowledged event retries once.
+    await store.record_removal(ctx.period.end, snapshot(device="at-end"))
+    reloaded = ObservationStorage(hass, "observed-fixture")
+    result = activity_context()
+    await ObservationProvider(hass, SourcePolicy(), reloaded).collect(result)
+    assert devices_removed(result)[0].value == 1
+    assert core_version_changes(result)[0].value == 2
+    assert "2025.2.0" in core_version_changes(result)[0].details["ranking"][0]["label"]
+    assert result.inputs.observations_coverage.fraction is None
+    facts = json.dumps(
+        [fact.as_dict() for fact in (*devices_removed(result), *core_version_changes(result))]
+    )
+    assert all(
+        value not in facts for value in ("switch.fixture", "fixture-entry", "fixture-device")
+    )
+    before = PeriodContext(Period(START - timedelta(days=2), START), Inputs())
+    await ObservationProvider(hass, SourcePolicy(), reloaded).collect(before)
+    assert "historical" in before.inputs.unavailable["S13"]
+    await reloaded.remove()
+    assert await ObservationStorage(hass, "observed-fixture").read(START, ctx.period.end) == (
+        None,
+        [],
+    )
+
+
+@pytest.mark.parametrize(
+    "kind", ["entity", "area", "entry", "device", "owner", "deleted", "unresolved", "bounded"]
+)
+async def test_current_privacy_filters_deleted_device_metadata(
+    hass: HomeAssistant, kind: str
+) -> None:
+    store = ObservationStorage(hass, "privacy-fixture")
+    await store.start("2025.1", START)
+    policy = SourcePolicy()
+    source = snapshot()
+    if kind == "entity":
+        policy = replace(policy, patterns=("switch.*",))
+    elif kind == "area":
+        policy = replace(policy, excluded_areas=frozenset({"kitchen"}))
+    elif kind == "entry":
+        policy = replace(policy, blocked_entries=frozenset({"fixture-entry"}))
+    elif kind == "device":
+        policy = replace(policy, blocked_devices=frozenset({"fixture-device"}))
+    elif kind in {"owner", "deleted"}:
+        source = snapshot(owners=[USER])
+        policy = (
+            replace(policy, excluded_users=frozenset({USER}))
+            if kind == "owner"
+            else replace(policy, eligible_users=frozenset({OTHER}))
+        )
+    elif kind == "unresolved":
+        source = snapshot(unresolved=True)
+    else:
+        source = snapshot(bounded=False)
+    await store.record_removal(START + timedelta(hours=1), source)
+    ctx = activity_context()
+    await ObservationProvider(hass, policy, store).collect(ctx)
+    assert not devices_removed(ctx)
+    assert "S13.privacy" in ctx.inputs.unavailable
+
+
+@pytest.mark.parametrize("failure", ["year", "ack"])
+async def test_version_write_ahead_recovers_original_transition_without_duplicates(
+    hass: HomeAssistant,
+    failure: str,
+) -> None:
+    store = ObservationStorage(hass, "failed-version")
+    await store.start("2025.1", START)
+    year_store = store._year(2025)
+    original_save = store._index.async_save
+
+    async def fail_ack(data: dict) -> None:
+        if data["pending"] is None:
+            raise OSError("fixture failure")
+        await original_save(data)
+
+    with (
+        patch.object(store, "_year", return_value=year_store),
+        patch.object(year_store, "async_save", side_effect=OSError("fixture failure"))
+        if failure == "year"
+        else patch.object(store._index, "async_save", side_effect=fail_ack),
+        pytest.raises(OSError, match="fixture failure"),
+    ):
+        await store.start("2025.2", START + timedelta(hours=1))
+    retry = ObservationStorage(hass, "failed-version")
+    await retry.start("2025.2", START + timedelta(hours=3))
+    await retry.start("2025.2", START + timedelta(hours=4))
+    _, years = await retry.read(START, START + timedelta(days=1))
+    assert len(years[0]["versions"]) == 1
+    assert years[0]["versions"][0]["when"] == (START + timedelta(hours=1)).isoformat()
+
+
+async def test_observation_limit_opt_out_and_optional_source(hass: HomeAssistant) -> None:
+    store = ObservationStorage(hass, "bounded-observations")
+    await store.start("2025.1", START)
+    with patch("custom_components.ha_wrapped.observation_storage.MAX_YEAR_EVENTS", 1):
+        await store.record_removal(START + timedelta(hours=1), snapshot(owners=[USER]))
+        await store.record_removal(START + timedelta(hours=2), snapshot(device="overflow"))
+    ctx = activity_context()
+    await ObservationProvider(hass, SourcePolicy(), store).collect(ctx)
+    assert devices_removed(ctx)[0].value == 1
+    assert "S13.limit" in ctx.inputs.unavailable
+    await store.purge_user(USER)
+    _, years = await store.read(START, ctx.period.end)
+    assert USER not in json.dumps(years)
+    missing = activity_context()
+    await ObservationProvider(hass, SourcePolicy(), None).collect(missing)
+    assert "S13" in missing.inputs.unavailable
+    with pytest.raises(PermissionDeniedError):
+        await ObservationProvider(hass, SourcePolicy(), store).collect(
+            activity_context(user_id=USER)
+        )
+    with patch.object(store, "read", side_effect=OSError("fixture failure")):
+        await ObservationProvider(hass, SourcePolicy(), store).collect(missing)
+    assert "could not be read" in missing.inputs.unavailable["S13"]
+
+
+async def test_registry_listener_snapshot_survives_entity_deletion_and_stops_on_disable(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    coordinator = setup_integration.runtime_data.observations
+    assert coordinator.status["enabled"]
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=setup_integration.entry_id,
+        identifiers={("wrapped_fixture", "lamp")},
+        name="Private fixture name",
+    )
+    registry = er.async_get(hass)
+    entity = registry.async_get_or_create(
+        "switch", "wrapped_fixture", "lamp", config_entry=setup_integration, device_id=device.id
+    )
+    await hass.async_block_till_done()
+    registry.async_remove(entity.entity_id)
+    await hass.async_block_till_done()
+    devices.async_remove_device(device.id)
+    await hass.async_block_till_done()
+    await coordinator.async_flush()
+    now = dt_util.utcnow()
+    period = Period(now - timedelta(days=1), now + timedelta(days=1))
+    ctx = PeriodContext(period, Inputs())
+    store = setup_integration.runtime_data.jobs.observation_storage
+    await ObservationProvider(hass, SourcePolicy(), store).collect(ctx)
+    assert devices_removed(ctx)[0].value == 1
+    hidden = PeriodContext(period, Inputs())
+    await ObservationProvider(hass, SourcePolicy(patterns=(entity.entity_id,)), store).collect(
+        hidden
+    )
+    assert not devices_removed(hidden)
+    _, rows = await store.read(period.start, period.end)
+    assert "Private fixture name" not in json.dumps(rows)
+    coordinator.async_stop()
+    assert not coordinator.status["enabled"]
+    second = devices.async_get_or_create(
+        config_entry_id=setup_integration.entry_id, identifiers={("wrapped_fixture", "unobserved")}
+    )
+    devices.async_remove_device(second.id)
+    await hass.async_block_till_done()
+    after = PeriodContext(period, Inputs())
+    await ObservationProvider(hass, SourcePolicy(), store).collect(after)
+    assert devices_removed(after)[0].value == 1
+
+
+async def test_removal_commit_retry_is_idempotent_and_health_recovers(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    coordinator = setup_integration.runtime_data.observations
+    store = setup_integration.runtime_data.jobs.observation_storage
+    original = store.record_removal
+
+    async def fail_after_commit(when, source) -> None:
+        await original(when, source)
+        raise OSError("fixture failure after acknowledged write")
+
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=setup_integration.entry_id, identifiers={("wrapped_fixture", "retry")}
+    )
+    await hass.async_block_till_done()
+    with patch.object(store, "record_removal", side_effect=fail_after_commit):
+        devices.async_remove_device(device.id)
+        await hass.async_block_till_done()
+        await coordinator.async_flush()
+    assert coordinator.status["pending"] == 1
+    assert coordinator.status["error"]
+    await coordinator.async_configure()
+    await coordinator.async_flush()
+    assert coordinator.status["pending"] == 0
+    assert coordinator.status["error"] is None
+    now = dt_util.utcnow()
+    _, years = await store.read(now - timedelta(days=1), now + timedelta(days=1))
+    assert len(years[0]["removals"]) == 1
+
+
+async def test_opt_out_erases_observation_ownership_via_job_manager(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    user = await hass.auth.async_create_user("Fixture person")
+    jobs = setup_integration.runtime_data.jobs
+    now = dt_util.utcnow()
+    await jobs.observation_storage.record_removal(now, snapshot(owners=[user.id]))
+    await jobs.async_set_opt_out(user.id, True)
+    _, years = await jobs.observation_storage.read(now - timedelta(days=1), now + timedelta(days=1))
+    assert user.id not in json.dumps(years)
+
+
+@pytest.mark.parametrize("known", [True, False])
+async def test_mobile_device_owner_is_captured_and_unknown_ownership_fails_closed(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, known: bool
+) -> None:
+    user = await hass.auth.async_create_user("Fixture mobile owner")
+    phone = MockConfigEntry(
+        domain="mobile_app", data={"user_id": user.id} if known else {}, title="PRIVATE_TITLE"
+    )
+    phone.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=phone.entry_id,
+        identifiers={("mobile_app", "phone")},
+        name="PRIVATE_NAME",
+        serial_number="PRIVATE_SERIAL",
+    )
+    er.async_get(hass).async_get_or_create(
+        "sensor", "mobile_app", "phone", config_entry=phone, device_id=device.id
+    )
+    await hass.async_block_till_done()
+    devices.async_remove_device(device.id)
+    await hass.async_block_till_done()
+    await setup_integration.runtime_data.observations.async_flush()
+    jobs = setup_integration.runtime_data.jobs
+    now = dt_util.utcnow()
+    _, years = await jobs.observation_storage.read(now - timedelta(days=1), now + timedelta(days=1))
+    records = [record for year in years for record in year["removals"]]
+    assert len(records) == int(known)
+    raw = json.dumps(years)
+    assert all(secret not in raw for secret in ("PRIVATE_NAME", "PRIVATE_SERIAL", "PRIVATE_TITLE"))
+    if known:
+        assert records[0]["source"]["owners"] == [user.id]
+        await jobs.async_set_opt_out(user.id, True)
+        _, after = await jobs.observation_storage.read(
+            now - timedelta(days=1), now + timedelta(days=1)
+        )
+        assert user.id not in json.dumps(after)
+
+
+async def test_failed_observation_initialization_is_optional_and_recoverable(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    coordinator = setup_integration.runtime_data.observations
+    coordinator.async_stop()
+    with patch.object(coordinator.storage, "start", side_effect=OSError("fixture failure")):
+        await coordinator.async_configure()
+    assert not coordinator.status["enabled"]
+    assert coordinator.status["error"]
+    await coordinator.async_configure()
+    assert coordinator.status["enabled"]
+    assert coordinator.status["error"] is None
