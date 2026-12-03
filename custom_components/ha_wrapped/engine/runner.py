@@ -18,6 +18,7 @@ from custom_components.ha_wrapped.insights.home import INSIGHTS
 from custom_components.ha_wrapped.insights.household import HOUSEHOLD_INSIGHTS
 from custom_components.ha_wrapped.insights.observations import OBSERVATION_INSIGHTS
 from custom_components.ha_wrapped.insights.personal import PERSONAL_INSIGHTS
+from custom_components.ha_wrapped.insights.temperature import TEMPERATURE_INSIGHTS
 from custom_components.ha_wrapped.privacy import PersonalSources
 from custom_components.ha_wrapped.providers.access import async_source_policy
 from custom_components.ha_wrapped.providers.activity import ActivityProvider
@@ -83,6 +84,7 @@ async def generate(
         *CATALOGUE_INSIGHTS,
         *HOUSEHOLD_INSIGHTS,
         *OBSERVATION_INSIGHTS,
+        *TEMPERATURE_INSIGHTS,
         *PERSONAL_INSIGHTS,
     ),
     period: Period | None = None,
@@ -94,6 +96,8 @@ async def generate(
     comparison_consent: frozenset[str] = frozenset(),
     rollup_storage: RollupStorage | None = None,
     observation_storage: ObservationStorage | None = None,
+    indoor_temperatures: tuple[str, ...] = (),
+    outdoor_temperatures: tuple[str, ...] = (),
 ) -> Story:
     """Compute only facts eligible for this scope and the sources actually available."""
     if scope == "user" and not user_id:
@@ -131,7 +135,12 @@ async def generate(
         providers
         if providers is not None
         else (
-            RegistryProvider(hass, policy),
+            RegistryProvider(
+                hass,
+                policy,
+                indoor_temperatures=indoor_temperatures,
+                outdoor_temperatures=outdoor_temperatures,
+            ),
             EnergyProvider(hass, policy),
             UserProvider(hass, policy),
             SystemProvider(hass),

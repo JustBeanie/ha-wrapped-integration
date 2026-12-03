@@ -108,8 +108,10 @@ branch adds unique local home days and simultaneous known-away hours, including 
 proofs, current-roster filtering and opt-out cleanup of the unseparable composite. The system-observations
 branch adds prospective device removals, observed Core-version transitions and proven cumulative
 vacuum-area meters. Initial Core observation is a baseline, not an upgrade; absent registry history
-is not reconstructed. Issue #28 remains open for evidence needed for indoor/outdoor classification
-and automation reliability. The real-instance
+is not reconstructed. The temperature-placement branch adds optional native HA selectors for
+indoor/outdoor sensors, separate classified extrema with current room names, provider exclusions,
+conflict validation and cache invalidation. Issue #28 remains open for the reliability
+definition/evidence. The real-instance
 logbook comparison and M0/M5 performance measurements remain separate exit checks.
 
 ## M5: Scale + polish

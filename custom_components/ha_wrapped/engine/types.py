@@ -131,6 +131,7 @@ class Inputs:
     backups: tuple[datetime, ...] = ()
     areas: tuple[datetime, ...] = ()
     area_temperatures: dict[str, str] = field(default_factory=dict)
+    temperature_places: dict[str, str] = field(default_factory=dict)
     user_count: int = 0
     core_version: str = ""
     unavailable: dict[str, str] = field(default_factory=dict)

@@ -9,7 +9,7 @@ from homeassistant.components.backup import async_get_manager as async_get_backu
 from homeassistant.components.energy.data import async_get_manager as async_get_energy_manager
 from homeassistant.const import __version__
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import area_registry as ar, device_registry as dr
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.engine.types import Capability, PeriodContext
@@ -30,10 +30,18 @@ class RegistryProvider:
 
     id = "S5"
 
-    def __init__(self, hass: HomeAssistant, policy: SourcePolicy | None = None) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        policy: SourcePolicy | None = None,
+        *,
+        indoor_temperatures: tuple[str, ...] = (),
+        outdoor_temperatures: tuple[str, ...] = (),
+    ) -> None:
         """Bind the provider."""
         self.hass = hass
         self.policy = policy or SourcePolicy()
+        self.indoor, self.outdoor = set(indoor_temperatures), set(outdoor_temperatures)
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Read the in-memory registries, never entity creation churn."""
@@ -67,6 +75,34 @@ class RegistryProvider:
             and self.policy.allows(item.temperature_entity_id)
         }
         ctx.inputs.capabilities.add(Capability.REGISTRIES)
+        self._temperature_sources(ctx)
+
+    def _temperature_sources(self, ctx: PeriodContext) -> None:
+        overlap = self.indoor & self.outdoor
+        if overlap:
+            ctx.inputs.unavailable["S5.temperature"] = (
+                "Conflicting indoor/outdoor selections are omitted."
+            )
+        registry, devices, areas = (
+            er.async_get(self.hass),
+            dr.async_get(self.hass),
+            ar.async_get(self.hass),
+        )
+        for place, ids in (("indoor", self.indoor), ("outdoor", self.outdoor)):
+            for sid in sorted(ids - overlap):
+                if not self.policy.allows(sid):
+                    continue
+                ctx.inputs.temperature_places[sid] = place
+                entity = registry.async_get(sid)
+                device = (
+                    devices.async_get(entity.device_id) if entity and entity.device_id else None
+                )
+                area_id = (entity.area_id if entity else None) or (
+                    device.area_id if device else None
+                )
+                area = areas.async_get_area(area_id) if area_id else None
+                if area:
+                    ctx.inputs.rooms[sid] = area.name
 
 
 class EnergyProvider:

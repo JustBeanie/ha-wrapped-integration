@@ -25,6 +25,8 @@ from .const import (
     CONF_EXCLUDED_PATTERNS,
     CONF_EXCLUDED_USERS,
     CONF_HOME_VISIBILITY,
+    CONF_INDOOR_TEMPERATURES,
+    CONF_OUTDOOR_TEMPERATURES,
     CONF_ROLLUPS,
     DEFAULT_OPTIONS,
     VISIBILITY_EVERYONE,
@@ -53,6 +55,8 @@ class Settings:
     excluded_entities: tuple[str, ...] = ()
     excluded_areas: frozenset[str] = frozenset()
     rollups_enabled: bool = True
+    indoor_temperatures: tuple[str, ...] = ()
+    outdoor_temperatures: tuple[str, ...] = ()
 
     @classmethod
     def from_options(cls, options: Mapping[str, Any]) -> Settings:
@@ -67,11 +71,20 @@ class Settings:
             ),
             excluded_areas=frozenset(merged[CONF_EXCLUDED_AREAS]),
             rollups_enabled=bool(merged[CONF_ROLLUPS]),
+            indoor_temperatures=tuple(sorted(set(merged[CONF_INDOOR_TEMPERATURES]))),
+            outdoor_temperatures=tuple(sorted(set(merged[CONF_OUTDOOR_TEMPERATURES]))),
         )
 
     def privacy_token(self, revision: int) -> str:
         """Invalidate cached data when exclusions or personal consent change."""
-        if not (revision or self.excluded_users or self.excluded_entities or self.excluded_areas):
+        if not (
+            revision
+            or self.excluded_users
+            or self.excluded_entities
+            or self.excluded_areas
+            or self.indoor_temperatures
+            or self.outdoor_temperatures
+        ):
             return ""
         raw = json.dumps(
             [
@@ -79,6 +92,8 @@ class Settings:
                 sorted(self.excluded_users),
                 sorted(self.excluded_entities),
                 sorted(self.excluded_areas),
+                self.indoor_temperatures,
+                self.outdoor_temperatures,
             ]
         )
         return hashlib.sha256(raw.encode()).hexdigest()
@@ -383,6 +398,8 @@ class JobManager:
             excluded_users=self.settings.excluded_users,
             excluded_entities=self.settings.excluded_entities,
             excluded_areas=self.settings.excluded_areas,
+            indoor_temperatures=self.settings.indoor_temperatures,
+            outdoor_temperatures=self.settings.outdoor_temperatures,
             user_id=job.key.user_id,
             personal_sources=self.privacy.sources.get(job.key.user_id or "", PersonalSources()),
             comparison_consent=frozenset(

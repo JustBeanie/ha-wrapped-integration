@@ -216,6 +216,8 @@ def _celsius(value: float, unit: str) -> float:
 
 def temperature_extremes(ctx: PeriodContext) -> list[Fact]:
     """Keep both measured extrema and their local dates without mixing temperature units."""
+    if ctx.inputs.temperature_places:
+        return []
     stats = [
         item
         for item in ctx.inputs.statistics.values()

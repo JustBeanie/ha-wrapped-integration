@@ -13,7 +13,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Privacy and history",
+        "title": "Privacy, history and temperatures",
         "data": {
           "home_wrapped_visibility": "Who can see Home Wrapped",
           "admins_can_view_user_wrapped": "Admins can see other users' Wrapped",
@@ -21,7 +21,9 @@
           "excluded_entities": "Leave these entities out",
           "excluded_areas": "Leave these areas out",
           "excluded_entity_patterns": "Entity ID patterns to leave out",
-          "rollups": "Keep nightly rollups"
+          "rollups": "Keep nightly rollups",
+          "indoor_temperature_sensors": "Indoor temperature sensors",
+          "outdoor_temperature_sensors": "Outdoor temperature sensors"
         },
         "data_description": {
           "home_wrapped_visibility": "Home Wrapped covers the whole house: energy, devices, automations.",
@@ -30,9 +32,14 @@
           "excluded_entities": "Applies to statistics, history and inventory. Recaps need regeneration after privacy changes.",
           "excluded_areas": "Entities inherit their device's area unless they have their own area.",
           "excluded_entity_patterns": "Use * for any characters and ? for one character, for example sensor.phone_*.",
-          "rollups": "Save daily activity and owned presence for future recaps beyond recorder retention. Off stops collection; saved history stays available until the integration is removed."
+          "rollups": "Keep daily activity, presence and live system observations for future recaps. Off stops collection; saved history stays until you remove the integration.",
+          "indoor_temperature_sensors": "Use sensors that measure indoor air. Home Assistant area assignments provide room names.",
+          "outdoor_temperature_sensors": "Use sensors that measure outdoor air. Current placement applies to the recap; sensor moves during the period are not tracked."
         }
       }
+    },
+    "error": {
+      "temperature_overlap": "Choose one placement for each sensor. Remove this sensor from either the indoor or outdoor list."
     }
   },
   "selector": {

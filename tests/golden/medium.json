@@ -614,7 +614,9 @@
     "days_someone_home": "Missing capabilities: household_presence",
     "all_tracked_away": "Missing capabilities: household_presence",
     "devices_removed": "Missing capabilities: observations",
-    "core_version_changes": "Missing capabilities: observations"
+    "core_version_changes": "Missing capabilities: observations",
+    "indoor_temperature_extremes": "Insufficient matching data or coverage for this period.",
+    "outdoor_temperature_extremes": "Insufficient matching data or coverage for this period."
   },
   "capabilities": [
     "statistics"
