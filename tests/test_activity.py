@@ -333,6 +333,15 @@ async def test_detail_insights_use_observed_numbers(
     }
     assert facts["busiest_hour"].label.endswith("00:00")
     assert facts["attribution_share"].details["observed_changes"] == 11
+    assert sum(
+        row["value"] for row in facts["attribution_share"].details["ranking"]
+    ) == pytest.approx(100)
+    assert facts["attribution_share"].details["observed_counts"] == {
+        "user": 3,
+        "automation": 1,
+        "device": 6,
+        "unknown": 1,
+    }
     assert facts["automation_runs"].sources == ("S4",)
     assert facts["total_changes"].sources == ("S3",)
     assert all(fact.coverage.fraction is None for fact in facts.values())

@@ -160,7 +160,7 @@ def attribution_share(ctx: PeriodContext) -> list[Fact]:
         "The share of recorded changes made by automations",
         sources=("S3", "S4"),
         ranking=[
-            {"label": label, "value": causes[cause]}
+            {"label": label, "value": 100 * causes[cause] / total}
             for cause, label in (
                 ("automation", "Automations"),
                 ("user", "People"),
@@ -169,6 +169,7 @@ def attribution_share(ctx: PeriodContext) -> list[Fact]:
             )
         ],
         observed_changes=total,
+        observed_counts=causes,
     )
 
 
