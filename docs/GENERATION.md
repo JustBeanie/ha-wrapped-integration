@@ -132,8 +132,8 @@ target version. Changed or invalid requests are discarded, with a generic admini
 message. It schedules one attempt; there is no polling or automatic failure-retry loop.
 
 The new attempt has a fresh `job_id` and `resumed: true`. It keeps the exact year, month or custom
-dates and reuses eligible completed statistics checkpoints. Other providers read their saved
-daily reductions or available current/retained sources again. A version already saved before
+dates and reuses eligible completed statistics, presence and phone-activity checkpoints. Other
+providers read their saved daily reductions or available current/retained sources again. A version already saved before
 shutdown is recognized as complete, so recovery does not generate an extra version even if
 clearing the old request was interrupted.
 
@@ -184,6 +184,31 @@ writes during shutdown, retain the publication lock while a started write drains
 the current privacy snapshot. Opt-out erases all computation checkpoints under that same lock;
 removing the integration erases its checkpoint namespace too. An interrupted index-first write
 remains discoverable for retry, eviction and deletion.
+
+## Presence and phone checkpoints
+
+Owned presence (S3) and mobile activity (S10) also checkpoint completed requested spans per entity
+and local month. Cumulative known durations, local-day sets and away-trip boundary values allow a
+retry to skip completed history queries without splitting a trip at midnight or a month boundary.
+Separate interval keys let multiple raw days coexist in a month when saved daily rollups cover
+the rest of the period. Saved days and retained history keep their existing disjoint selection.
+
+Reuse checks the exact period and retained query bounds, database/schema, verified recording
+windows and incoming reduction. Changed recording-session proofs or an earlier prefix invalidate
+dependent chunks. Live partial months are read again. Explicit regeneration uses the next version
+namespace and rereads history. Names are read from current sources rather than cached.
+
+These records share the bounded, verified storage and current privacy guard described above.
+Malformed flags, non-finite/negative or impossible durations, invalid dates, naive/out-of-range
+timestamps and changed output digests are cache misses, never partially applied reductions.
+Presence keeps the same zone labels used by personal facts. Phone snapshots normalize and retain
+only recognized activity labels; arbitrary phone text, attributes, coordinates and friendly names
+never enter these checkpoint payloads.
+
+Tests interrupt real native SQLite history reductions across months and between phone sources,
+verify cached raw-day gaps, fresh-version reads, live-month refresh, changed recording proofs,
+corruption with a recomputed digest and revoked access. Both supported HA versions run these
+regressions. The separate three-process Core verifier continues to exercise the S1 recovery path.
 
 ## Verified storage commits
 
@@ -255,7 +280,7 @@ Jobs are currently
 in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
 persist, allowing a new authorized attempt after restart.
 Issue #29 still tracks caching the other source reductions. Read execution limits are implemented;
-source/entity/month checkpoint coverage beyond S1 remains incomplete.
+activity/event, household and other source/entity/month checkpoint coverage remains incomplete.
 Neither cancellation nor checkpoint reuse establishes the large-instance performance budgets
 in issue #33.
 

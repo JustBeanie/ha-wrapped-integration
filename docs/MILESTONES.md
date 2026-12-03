@@ -137,6 +137,11 @@ reload; a successful regeneration advances the cache version and reads again. Cu
 metadata, database/schema, full privacy snapshot and incoming reductions guard reuse. Live month
 spans are reread; names are reprobed. Verified index-first storage is bounded, loads one month at
 a time, fails back to recorder, and is erased on opt-out/removal under the publication lock.
+Owned presence and phone activity also checkpoint completed entity/month reductions, including
+trip boundaries and separate raw-day intervals alongside daily rollups. Reuse verifies recording
+windows, incoming state, exact bounds and the current privacy/version namespace. Phone checkpoints
+retain only recognized activity labels. Live partial months, corrupt records and changed session
+proofs are reread; activity/events, household and other source caches remain open in #29.
 Job recovery (#30) is verified across fresh Core processes. A verified single pending request
 now survives integration unload and HA stop, then resumes after HA startup using eligible S1
 checkpoints. Original caller permissions, target eligibility, current consent, exact period,

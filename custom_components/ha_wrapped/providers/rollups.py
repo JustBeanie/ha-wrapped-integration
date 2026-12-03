@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
@@ -31,6 +31,9 @@ from .access import SourcePolicy
 from .activity import ActivityProvider, day_end
 from .household import HouseholdPresenceProvider
 from .personal import PhoneActivityProvider, PresenceProvider, require_owner
+
+if TYPE_CHECKING:
+    from custom_components.ha_wrapped.checkpoints import CheckpointSession
 
 TIMEZONE_NOTE = (
     "Saved local-hour buckets use a different home timezone and cannot be reinterpreted."
@@ -166,9 +169,11 @@ class SavedPersonalProvider:
         policy: SourcePolicy,
         storage: RollupStorage,
         kind: Literal["presence", "phone"],
+        checkpoints: CheckpointSession | None = None,
     ) -> None:
         """Retain the same public history helpers for any uncached period."""
         self.hass, self.policy, self.storage, self.kind = hass, policy, storage, kind
+        self.checkpoints = checkpoints
         self.id = "S3.presence" if kind == "presence" else "S10.activity"
         self._names: dict[str, str] = {}
 
@@ -220,7 +225,7 @@ class SavedPersonalProvider:
 
     async def _raw(self, ctx: PeriodContext) -> None:
         provider = PresenceProvider if self.kind == "presence" else PhoneActivityProvider
-        await provider(self.hass, self.policy).collect(ctx)
+        await provider(self.hass, self.policy, self.checkpoints).collect(ctx)
 
     def _decode(self, ctx: PeriodContext, values: dict[str, Any]) -> None:
         if self.kind == "presence":
