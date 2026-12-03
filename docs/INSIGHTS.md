@@ -119,6 +119,17 @@ primary presence sources break away-streak joins. Source outages do not become f
 
 `tests/test_rollups.py` exercises real recorder purge, persistent reload, startup backfill,
 downtime catch-up, idempotence, partial/raw boundaries, current permissions and privacy cleanup.
+It also covers shared-work queuing, failed setup, cancellation, failed writes, source changes,
+and an opt-out racing a daily publication. The two database tests encode the production daily
+buckets on MariaDB and PostgreSQL; numeric aggregates are normalized at the recorder boundary
+so MariaDB's decimal opening sums cannot leak into JSON storage or facts.
+
+Implementation commit `b506176` passes all seven jobs in
+[CI run 47105564028](https://github.com/JustBeanie/ha-wrapped-integration/actions/runs/47105564028):
+153 backend tests on HA 2026.1.3 and 2026.10.4 with 97.83% coverage, two live isolated database
+checks, 57 Chromium/WebKit browser cases, strict typing/lint, frontend build/bundle consistency,
+Hassfest and HACS validation. The remaining Home catalogue and real-instance logbook/performance
+exit checks are separate pending work.
 
 ## My Wrapped
 
