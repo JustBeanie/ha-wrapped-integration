@@ -131,9 +131,15 @@ WebSocket stop requests, live executor-work updates and cooperative worker check
 job retains its slot until actual work drains. Final publication finishes before unload releases
 its lock, and cancellation preserves the previous recap version. Unchanged privacy saves do not
 stop running work. [GENERATION.md](GENERATION.md) documents the API and lifecycle guarantees.
-Issue #30 remains open for the panel control, status sensor and restart recovery from cached
-computation chunks. The source/entity/month cache, hard query budgets, scheduling, share images,
-entities, repairs and large-instance performance exit check remain pending.
+S1 now checkpoints completed entity batches per local month, retaining counter/battery boundary
+state. Interrupted generations reuse those reductions on the next request, including after
+reload; a successful regeneration advances the cache version and reads again. Current source
+metadata, database/schema, full privacy snapshot and incoming reductions guard reuse. Live month
+spans are reread; names are reprobed. Verified index-first storage is bounded, loads one month at
+a time, fails back to recorder, and is erased on opt-out/removal under the publication lock.
+Issue #30 remains open for the panel control, status sensor and automatic restart recovery.
+Issue #29 remains open for the other source/entity/month caches and SQL time budgets. Scheduling,
+share images, entities, repairs and the large-instance performance exit check remain pending.
 
 ## M6: AI narration
 

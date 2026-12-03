@@ -20,6 +20,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
+from .checkpoints import CheckpointSession, CheckpointStorage
 from .const import (
     CONF_ADMINS_VIEW_USERS,
     CONF_EXCLUDED_AREAS,
@@ -168,6 +169,7 @@ class Job:
     publishing: bool = False
     work_units: int = 0
     signal: Event = field(default_factory=Event, repr=False)
+    snapshot: str = field(default="", repr=False)
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict."""
@@ -247,6 +249,7 @@ class JobManager:
         self.work_lock = asyncio.Lock()
         self.rollup_storage = RollupStorage(hass, entry.entry_id)
         self.observation_storage = ObservationStorage(hass, entry.entry_id)
+        self.checkpoint_storage = CheckpointStorage(hass, entry.entry_id)
 
     @property
     def settings(self) -> Settings:
@@ -308,6 +311,7 @@ class JobManager:
                 await self._storage.purge_user(user_id)
                 await self.rollup_storage.purge_user(user_id)
                 await self.observation_storage.purge_user(user_id)
+                await self.checkpoint_storage.remove()
 
     async def async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
         """Persist selections before invalidating stories generated with previous consent."""
@@ -399,6 +403,7 @@ class JobManager:
             self._check_target(job.key)
             async with self.work_lock:
                 token = await self._async_privacy_token(job.key)
+                job.snapshot = token
                 recap = await self._async_build(job)
             async with self.publication_lock:
                 job.publishing = True
@@ -455,6 +460,15 @@ class JobManager:
         from .engine.runner import generate  # noqa: PLC0415
 
         previous = await self._storage.get(job.key)
+        version = previous.version + 1 if previous else 1
+        checkpoints = CheckpointSession(
+            storage=self.checkpoint_storage,
+            key=job.key.as_dict(),
+            privacy_token=job.snapshot,
+            version=version,
+            publication_lock=self.publication_lock,
+            guard=lambda: self._async_check_privacy(job.key, job.snapshot),
+        )
 
         @callback
         def progress(value: float) -> None:
@@ -481,11 +495,12 @@ class JobManager:
             ),
             rollup_storage=self.rollup_storage,
             observation_storage=self.observation_storage,
+            checkpoints=checkpoints,
         )
         return Recap(
             key=job.key,
             generated=dt_util.utcnow(),
-            version=previous.version + 1 if previous else 1,
+            version=version,
             cards=story.cards,
             skipped=story.skipped,
             capabilities=story.capabilities,

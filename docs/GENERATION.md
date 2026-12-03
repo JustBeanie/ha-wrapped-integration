@@ -63,15 +63,54 @@ Unload rejects new requests, stops nightly collection/listeners, joins recap and
 workers, and drains pending observation writes before removing the frontend. Saved rollup
 and observation publications also retain their publication lock until their write finishes.
 
+## Statistics checkpoints
+
+S1 statistics now save completed entity batches in provider/month files. Each record is a
+reduction through that month, including the previous cumulative reading and adjacent-hour
+battery state. These boundary values let a retry continue across sparse month boundaries
+without losing consumption or counting a battery rise twice. They are not raw hourly history.
+
+If a generation is interrupted, requesting the same period after reload can reuse completed
+statistics reductions for the next unpublished recap version. The request is not automatically
+restarted on setup yet. Generating after a successful recap uses a new version namespace and
+reads statistics again, including historical corrections. Requested month spans whose end has
+not passed are always read again so new readings are included.
+
+Checkpoint identity includes the full period key, privacy/ownership snapshot, home timezone and
+next recap version. Records also verify the recorder database/schema, source unit/kind/mean and
+sum metadata, and incoming reduction. If an earlier prefix changes, later dependent reductions
+are recomputed. An output digest detects changed reduction payloads, including valid JSON with
+corrupted numeric values. Names are reprobed from current metadata rather than saved in checkpoints.
+Current source permissions and exclusions are applied before selecting any cached entity.
+
+The entry retains at most eight period/policy/version namespaces, 128 provider/month files per
+namespace and 4,096 entity reductions per file. It loads one month at a time. Cache failures
+fall back to recorder reads and add a source-status explanation; they do not make otherwise
+available statistics unavailable. Corrupt entity records are recomputed independently. Storage
+failure messages omit raw error payloads.
+
+Index and payload writes are read back before being accepted, because HA's Store can suppress
+disk-write failures. Index verification precedes payload publication. Checkpoints stop accepting
+writes during shutdown, retain the publication lock while a started write drains, and recheck
+the current privacy snapshot. Opt-out erases all computation checkpoints under that same lock;
+removing the integration erases its checkpoint namespace too. An interrupted index-first write
+remains discoverable for retry, eviction and deletion.
+
 ## Remaining M5 work
 
 Issue #30 remains open: the stop control in the panel, status sensor and restart recovery
 from computation checkpoints are still pending. Jobs are currently in memory; after an HA
-restart, only completed recaps and saved daily reductions persist. Issue #29 tracks the
-source/entity/month computation cache and remaining query time budgets. This cancellation
-foundation does not establish the large-instance performance budgets in issue #33.
+restart, completed recaps, saved daily reductions and S1 computation checkpoints persist.
+Issue #29 still tracks caching the other source reductions and enforcing SQL time budgets.
+Neither cancellation nor checkpoint reuse establishes the large-instance performance budgets
+in issue #33.
 
 The normal CI test matrix runs cancellation regressions on the minimum supported HA version
 and the newer pinned harness. Tests hold real executor workers across repeated cancellation
 and actual config-entry unload, exercise the final-save boundary and old-version preservation,
 and verify WebSocket permissions, stale attempt IDs, subscriptions and privacy-safe failures.
+Checkpoint regressions interrupt a production statistics job, reload the integration, prove
+that completed months are skipped, and verify that the next successful regeneration reads
+them again. Sparse counters, cross-month battery events, entity-batch interruption, live months,
+database/metadata changes, corrupt records, write verification, bounded eviction and opt-out
+publication races have dedicated coverage.
