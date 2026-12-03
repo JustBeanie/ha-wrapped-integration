@@ -38,6 +38,22 @@ export interface WrappedInfo {
 
 export type JobState = "generating" | "ready" | "error" | "cancelled";
 
+export interface PersonalSources {
+  calendars: string[];
+  todos: string[];
+  share_manual_actions: boolean;
+}
+
+export interface SourceOptions {
+  enabled: boolean;
+  sources: PersonalSources;
+  candidates: {
+    entity_id: string;
+    name: string;
+    domain: "calendar" | "todo";
+  }[];
+}
+
 export interface Job {
   scope: Scope;
   year: number;
@@ -84,6 +100,8 @@ export interface StoryCard {
   card_ids?: string[];
   insight_count?: number;
   data?: { label: string; value: number }[];
+  display_value?: string;
+  display_unit?: string;
 }
 export interface Status {
   jobs: Job[];

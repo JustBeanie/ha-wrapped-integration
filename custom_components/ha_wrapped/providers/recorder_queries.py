@@ -80,7 +80,7 @@ def event_statement(start: datetime, end: datetime, dialect: str) -> Select[Any]
     )
 
 
-def changes_statement(start: datetime, end: datetime) -> Select[Any]:
+def changes_statement(start: datetime, end: datetime, offset_seconds: float = 0) -> Select[Any]:
     """Count real transitions, not attribute updates, restarts or initial readings."""
     old = aliased(States)
     # Device-originated rows share a null grouping key instead of one group per context.
@@ -91,7 +91,11 @@ def changes_statement(start: datetime, end: datetime) -> Select[Any]:
         ),
         else_=None,
     )
-    hour = cast(func.floor(States.last_updated_ts / 3600), Integer)
+    # Align buckets to local hours, including zones with half/quarter-hour offsets.
+    hour = (
+        cast(func.floor((States.last_updated_ts + offset_seconds) / 3600), Integer)
+        - offset_seconds / 3600
+    )
     opened = case((States.state == "on", 1), else_=0)
     return (
         select(
@@ -102,6 +106,8 @@ def changes_statement(start: datetime, end: datetime) -> Select[Any]:
             States.context_parent_id_bin,
             func.count().label("changes"),
             func.sum(opened).label("opened"),
+            func.min(States.last_updated_ts).label("first"),
+            func.max(States.last_updated_ts).label("last"),
         )
         .join(StatesMeta, States.metadata_id == StatesMeta.metadata_id)
         .join(old, States.old_state_id == old.state_id)

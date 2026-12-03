@@ -8,7 +8,7 @@ import {
   subscribeJobs,
 } from "./api.js";
 import { brand } from "./styles.js";
-import { number } from "./visuals.js";
+import { displayValue, displayUnit, displayContext } from "./visuals.js";
 import type {
   HomeAssistant,
   Job,
@@ -201,7 +201,7 @@ export class WrappedTile extends LitElement {
   protected override render(): TemplateResult {
     const recap = this._recap;
     const busy = this._pending || this._job?.state === "generating";
-    const top = recap?.cards.find((card) => card.fact)?.fact;
+    const top = recap?.cards.find((card) => card.fact);
     return html`${
         this._error
           ? html`<p class="error" role="alert">
@@ -232,11 +232,12 @@ export class WrappedTile extends LitElement {
                 <p>${periodLabel(this.request, this.hass?.language)}</p>
                 ${
                   top
-                    ? html`<p>${top.label}</p>
+                    ? html`<p>${top.headline}</p>
                         <p class="top">
-                          ${number(top.value, this.hass?.language)}
-                          ${top.unit === "count" ? "" : top.unit}
-                        </p>`
+                          ${displayValue(top, this.hass?.language)}
+                          ${displayUnit(top)}
+                        </p>
+                        ${displayContext(top) ? html`<p>${displayContext(top)}</p>` : nothing}`
                     : html`<p>
                         ${recap ? "No insights have enough recorded data for this period." : "Choose a period and generate your recap when you are ready."}
                       </p>`

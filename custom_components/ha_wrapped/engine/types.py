@@ -18,6 +18,11 @@ class Capability(StrEnum):
     SYSTEM = "system"
     BACKUPS = "backups"
     ACTIVITY = "activity"
+    PRESENCE = "presence"
+    CALENDAR = "calendar"
+    TODO = "todo"
+    MANUAL_SHARE = "manual_share"
+    PHONE = "phone"
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +134,38 @@ class Inputs:
     activity_sources: tuple[str, ...] = ()
     events: dict[str, dict[str, int]] = field(default_factory=dict)
     event_sources: tuple[str, ...] = ()
+    action_days: dict[str, tuple[float, float]] = field(default_factory=dict)
+    rooms: dict[str, str] = field(default_factory=dict)
+    presence: Presence | None = None
+    calendars: dict[str, InventoryCount] = field(default_factory=dict)
+    todos: dict[str, InventoryCount] = field(default_factory=dict)
+    manual_share: tuple[int, int] | None = None
+    phone_activity: dict[str, Presence] = field(default_factory=dict)
+    user_action_counts: dict[str, int] = field(default_factory=dict)
+    source_names: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class Presence:
+    """One proven user's retained presence, reduced without coordinates or raw states."""
+
+    entity_id: str
+    seconds: dict[str, float] = field(default_factory=dict)
+    home_days: set[str] = field(default_factory=set)
+    away_days: set[str] = field(default_factory=set)
+    longest_away: float = 0
+    away_stretch: float = 0
+    coverage: Coverage | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class InventoryCount:
+    """A selected calendar/list's dated counts, without item titles or event payloads."""
+
+    entity_id: str
+    name: str
+    count: int
+    coverage: Coverage
 
 
 @dataclass(frozen=True, slots=True)

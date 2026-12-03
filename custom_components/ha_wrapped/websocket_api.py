@@ -9,6 +9,7 @@ from typing import Any
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from ._compat import vol
@@ -22,7 +23,8 @@ from .permissions import (
     check_view,
     eligible_user,
 )
-from .privacy import SIGNAL_PRIVACY_CHANGED
+from .privacy import SIGNAL_PRIVACY_CHANGED, PersonalSources
+from .providers.access import SourcePolicy, async_source_policy
 
 ERR_NOT_LOADED = "not_loaded"
 ERR_ALREADY_RUNNING = "already_running"
@@ -57,6 +59,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_status)
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_privacy_set)
+    websocket_api.async_register_command(hass, ws_sources_get)
+    websocket_api.async_register_command(hass, ws_sources_set)
 
 
 def _entry_or_error(
@@ -168,6 +172,111 @@ async def ws_privacy_set(
     connection.send_result(
         msg["id"], {"opted_out": connection.user.id in entry.runtime_data.jobs.privacy.opted_out}
     )
+
+
+async def _personal_policy(
+    hass: HomeAssistant, entry: WrappedConfigEntry, user_id: str
+) -> SourcePolicy:
+    settings = entry.runtime_data.settings
+    policy = await async_source_policy(
+        hass,
+        "user",
+        user_id,
+        excluded_users=settings.excluded_users,
+        excluded_entities=settings.excluded_entities,
+        excluded_areas=settings.excluded_areas,
+    )
+    if settings != entry.runtime_data.settings:
+        raise PermissionDeniedError("privacy_changed")
+    return policy
+
+
+@websocket_api.websocket_command({vol.Required("type"): "ha_wrapped/sources/get"})
+@websocket_api.async_response
+async def ws_sources_get(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Offer readable list IDs; never fetch their contents or another user's selections."""
+    if (entry := _entry_or_error(hass, connection, msg["id"])) is None:
+        return
+    user_id = connection.user.id
+    if not eligible_user(connection.user):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES["unknown_user"])
+        return
+    enabled = user_id not in entry.runtime_data.settings.excluded_users
+    candidates = []
+    if enabled:
+        try:
+            policy = await _personal_policy(hass, entry, user_id)
+        except PermissionDeniedError as err:
+            connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
+            return
+        candidates = [
+            {"entity_id": state.entity_id, "name": state.name, "domain": state.domain}
+            for domain in ("calendar", "todo")
+            for state in hass.states.async_all(domain)
+            if policy.allows(state.entity_id)
+        ]
+    sources = entry.runtime_data.jobs.privacy.sources.get(user_id, PersonalSources())
+    if enabled:
+        # Removed or newly unreadable selections must not prevent saving remaining sources.
+        available = {item["entity_id"] for item in candidates}
+        sources = PersonalSources(
+            tuple(entity_id for entity_id in sources.calendars if entity_id in available),
+            tuple(entity_id for entity_id in sources.todos if entity_id in available),
+            sources.share_manual_actions,
+        )
+    connection.send_result(
+        msg["id"], {"enabled": enabled, "sources": sources.as_dict(), "candidates": candidates}
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_wrapped/sources/set",
+        vol.Required("calendars"): [cv.entity_id],
+        vol.Required("todos"): [cv.entity_id],
+        vol.Required("share_manual_actions"): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_sources_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Persist only this caller's explicit source selections and comparison consent."""
+    if (entry := _entry_or_error(hass, connection, msg["id"])) is None:
+        return
+    if not eligible_user(connection.user):
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES["unknown_user"])
+        return
+    try:
+        policy = await _personal_policy(hass, entry, connection.user.id)
+        for key, domain in (("calendars", "calendar"), ("todos", "todo")):
+            if any(
+                entity_id.partition(".")[0] != domain or not policy.allows(entity_id)
+                for entity_id in msg[key]
+            ):
+                connection.send_error(
+                    msg["id"],
+                    websocket_api.ERR_UNAUTHORIZED,
+                    "Choose readable calendar or to-do lists.",
+                )
+                return
+        sources = PersonalSources(
+            tuple(sorted(set(msg["calendars"]))),
+            tuple(sorted(set(msg["todos"]))),
+            msg["share_manual_actions"],
+        )
+        await entry.runtime_data.jobs.async_set_sources(connection.user.id, sources)
+    except PermissionDeniedError as err:
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
+        return
+    except OSError:
+        connection.send_error(
+            msg["id"], "storage_error", "Your sources could not be saved. Try again."
+        )
+        return
+    connection.send_result(msg["id"], sources.as_dict())
 
 
 @websocket_api.websocket_command({vol.Required("type"): "ha_wrapped/generate", **KEY_SCHEMA})

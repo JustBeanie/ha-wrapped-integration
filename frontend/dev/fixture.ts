@@ -5,6 +5,7 @@ import type {
   Job,
   Recap,
   StoryCard,
+  PersonalSources,
 } from "../src/types.js";
 import { WrappedCard, WrappedCardEditor } from "../src/card.js";
 import { WrappedPanel } from "../src/panel.js";
@@ -138,6 +139,25 @@ const cards: StoryCard[] = [
     subline: "Built from the history your home recorded.",
   },
 ];
+const personalCards: StoryCard[] = [
+  { id: "personal-intro", visual: "intro", headline: "My Wrapped" },
+  {
+    id: "first-action",
+    visual: "big_number",
+    headline: "Your typical first action of the day",
+    display_value: "07:30",
+    display_unit: "",
+    subline: "America/Denver",
+    fact: fact("my_first_action", 450, "minutes after midnight"),
+  },
+  {
+    id: "personal-summary",
+    visual: "summary_grid",
+    headline: "Your recap at a glance",
+    card_ids: ["first-action"],
+  },
+  { id: "personal-outro", visual: "outro", headline: "That's your Wrapped" },
+];
 const params = new URLSearchParams(location.search);
 document.body.classList.toggle("dark", params.has("dark"));
 const calls: Record<string, unknown>[] = [];
@@ -149,6 +169,9 @@ let privacyRevision = 0;
 let privacyFailure = false;
 let privacyDelay = 0;
 let staleRecaps = false;
+const personalSources = new Map<string, PersonalSources>();
+let sourcesFailure = false;
+let sourcesDelay = 0;
 let sequence = 1;
 const recap: Recap = {
   scope: "home",
@@ -197,6 +220,54 @@ const hass: HomeAssistant = {
         });
         return { opted_out: optedOut.has(hass.user.id) } as T;
       }
+      if (message.type === "ha_wrapped/sources/get") {
+        const result = {
+          enabled: !optedOut.has(hass.user.id) && !params.has("excluded"),
+          sources: personalSources.get(hass.user.id) ?? {
+            calendars: [],
+            todos: [],
+            share_manual_actions: false,
+          },
+          candidates: params.has("no-sources")
+            ? []
+            : [
+                {
+                  entity_id: "calendar.mine",
+                  name: "Personal calendar",
+                  domain: "calendar",
+                },
+                {
+                  entity_id: "todo.mine",
+                  name: "Personal tasks",
+                  domain: "todo",
+                },
+              ],
+        };
+        if (sourcesDelay)
+          await new Promise((resolve) => setTimeout(resolve, sourcesDelay));
+        if (sourcesFailure)
+          throw new Error("Your sources could not be loaded. Try again.");
+        return result as T;
+      }
+      if (message.type === "ha_wrapped/sources/set") {
+        const owner = hass.user.id;
+        if (sourcesDelay)
+          await new Promise((resolve) => setTimeout(resolve, sourcesDelay));
+        if (sourcesFailure)
+          throw new Error("Your sources could not be saved. Try again.");
+        const sources = {
+          calendars: message.calendars,
+          todos: message.todos,
+          share_manual_actions: message.share_manual_actions,
+        } as PersonalSources;
+        personalSources.set(owner, sources);
+        privacyRevision++;
+        staleRecaps = true;
+        listeners.forEach((listener) => {
+          listener({ privacy_changed: true });
+        });
+        return sources as T;
+      }
       if (message.type === "ha_wrapped/recap/get") {
         const result = {
           recap:
@@ -207,7 +278,12 @@ const hass: HomeAssistant = {
                   scope: message.scope,
                   year: message.year,
                   user_id: message.scope === "user" ? hass.user.id : null,
-                  cards: message.scope === "user" ? [] : cards,
+                  cards:
+                    message.scope === "user"
+                      ? params.has("personal")
+                        ? personalCards
+                        : []
+                      : cards,
                   ...(message.month ? { month: message.month } : {}),
                   ...(message.start
                     ? { start: message.start, end: message.end }
@@ -300,6 +376,8 @@ declare global {
       privacyFail: (value: boolean) => void;
       privacyDelay: (ms: number) => void;
       privacy: (value: boolean) => Promise<void>;
+      sourcesFail: (value: boolean) => void;
+      sourcesDelay: (ms: number) => void;
     };
   }
 }
@@ -329,5 +407,11 @@ window.fixture = {
       type: "ha_wrapped/privacy/set",
       opted_out: value,
     });
+  },
+  sourcesFail: (value) => {
+    sourcesFailure = value;
+  },
+  sourcesDelay: (ms) => {
+    sourcesDelay = ms;
   },
 };

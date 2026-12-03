@@ -7,10 +7,10 @@ import hashlib
 import json
 from typing import Any
 
+from .archetypes import choose
 from .types import Fact, Insight, PeriodContext
 
 MAX_CARDS = 14
-GADGET_THRESHOLD = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,22 +70,18 @@ def assemble(ctx: PeriodContext, candidates: list[Candidate]) -> tuple[dict[str,
         {
             "id": "intro",
             "visual": "intro",
-            "headline": "Your Home Wrapped",
+            "headline": "Your Home Wrapped" if ctx.scope == "home" else "My Wrapped",
             "period": ctx.period.as_dict(),
             "insight_count": len(selected),
         },
         *selected,
     ]
-    if any(
-        item.fact.insight_id == "devices_added" and item.fact.value >= GADGET_THRESHOLD
-        for item in candidates
-    ):
+    if archetype := choose(ctx, [item.fact for item in candidates]):
         cards.append(
             {
                 "id": "archetype",
                 "visual": "archetype",
-                "headline": "Gadget Collector",
-                "subline": "You added at least five devices during this period.",
+                **archetype,
             }
         )
     cards.extend(
@@ -93,13 +89,17 @@ def assemble(ctx: PeriodContext, candidates: list[Candidate]) -> tuple[dict[str,
             {
                 "id": "summary",
                 "visual": "summary_grid",
-                "headline": "Your home at a glance",
+                "headline": "Your home at a glance"
+                if ctx.scope == "home"
+                else "Your recap at a glance",
                 "card_ids": [card["id"] for card in selected],
             },
             {
                 "id": "outro",
                 "visual": "outro",
-                "headline": "That's your Home Wrapped",
+                "headline": "That's your Home Wrapped"
+                if ctx.scope == "home"
+                else "That's your Wrapped",
                 "subline": "Based on recorded data, with coverage shown on every insight.",
             },
         ]

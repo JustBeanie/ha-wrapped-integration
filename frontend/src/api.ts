@@ -9,6 +9,8 @@ import type {
   Scope,
   Status,
   WrappedInfo,
+  PersonalSources,
+  SourceOptions,
 } from "./types.js";
 
 export const getInfo = (hass: HomeAssistant): Promise<WrappedInfo> =>
@@ -70,6 +72,18 @@ export const errorMessage = (err: unknown): string => {
   }
   return "Wrapped could not load. Check the connection and try again.";
 };
+
+export const getSources = (hass: HomeAssistant): Promise<SourceOptions> =>
+  hass.connection.sendMessagePromise({ type: "ha_wrapped/sources/get" });
+
+export const setSources = (
+  hass: HomeAssistant,
+  sources: PersonalSources,
+): Promise<PersonalSources> =>
+  hass.connection.sendMessagePromise({
+    type: "ha_wrapped/sources/set",
+    ...sources,
+  });
 
 export const getStatus = (hass: HomeAssistant): Promise<Status> =>
   hass.connection.sendMessagePromise<Status>({ type: "ha_wrapped/status" });

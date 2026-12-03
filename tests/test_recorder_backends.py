@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import os
 from unittest.mock import patch
 
@@ -13,9 +14,10 @@ from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
+from custom_components.ha_wrapped.providers.access import SourcePolicy
 from custom_components.ha_wrapped.providers.activity import ActivityProvider
 
-from .test_activity import activity_context, seed_activity
+from .test_activity import START, USER, activity_context, seed_activity
 
 
 @pytest.mark.parametrize("backend", ["MARIADB", "POSTGRESQL"])
@@ -47,6 +49,14 @@ async def test_live_database_queries(
             patch.object(recorder_mock, "dialect_name", engine.dialect.name),
         ):
             await ActivityProvider(hass).collect(ctx)
+            personal = activity_context(user_id=USER)
+            await ActivityProvider(hass, SourcePolicy(scope="user", user_id=USER)).collect(personal)
+            local = replace(
+                ctx,
+                inputs=type(ctx.inputs)(),
+                period=replace(ctx.period, timezone="Asia/Kathmandu"),
+            )
+            await ActivityProvider(hass).collect(local)
         event.remove(engine, "before_cursor_execute", capture)
         light = ctx.inputs.activity["light.kitchen"]
         assert light.changes == 6
@@ -54,6 +64,11 @@ async def test_live_database_queries(
         assert light.seconds == {"on": 14400, "off": 10800}
         assert light.hours == {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 7: 1}
         assert ctx.inputs.activity["sensor.counter"].hours == {0: 1}
+        assert personal.inputs.action_days == {
+            "2025-01-01": (START.timestamp(), START.timestamp() + 7 * 3600)
+        }
+        assert personal.inputs.user_action_counts == {USER: 3}
+        assert local.inputs.activity["sensor.counter"].hours == {6: 1}
         assert ctx.inputs.events["automation_triggered"] == {"automation.motion": 1}
         assert ctx.inputs.events["homeassistant_start"] == {"homeassistant": 2}
         assert statements
