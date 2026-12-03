@@ -10,6 +10,7 @@ from homeassistant.components.recorder.db_schema import (
     EventData,
     Events,
     EventTypes,
+    StateAttributes,
     States,
     StatesMeta,
 )
@@ -18,6 +19,7 @@ from homeassistant.core import HomeAssistant
 from sqlalchemy import JSON, Integer, Select, case, cast, func, or_, select, type_coerce, union_all
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy.sql.selectable import Subquery
 
 from .attribution import ContextNode, merge_node
 
@@ -97,6 +99,10 @@ def changes_statement(start: datetime, end: datetime, offset_seconds: float = 0)
         - offset_seconds / 3600
     )
     opened = case((States.state == "on", 1), else_=0)
+    cleaning = case(
+        ((States.state == "cleaning") & old.state.in_(("docked", "idle", "off", "standby")), 1),
+        else_=0,
+    )
     return (
         select(
             StatesMeta.entity_id,
@@ -106,6 +112,7 @@ def changes_statement(start: datetime, end: datetime, offset_seconds: float = 0)
             States.context_parent_id_bin,
             func.count().label("changes"),
             func.sum(opened).label("opened"),
+            func.sum(cleaning).label("cleaning_starts"),
             func.min(States.last_updated_ts).label("first"),
             func.max(States.last_updated_ts).label("last"),
         )
@@ -128,8 +135,26 @@ def changes_statement(start: datetime, end: datetime, offset_seconds: float = 0)
     )
 
 
-def duration_statement(start: datetime, end: datetime, entity_ids: list[str]) -> Select[Any]:
-    """Integrate known state intervals, including the retained boundary state once."""
+def state_intervals(
+    start: datetime,
+    end: datetime,
+    entity_ids: list[str],
+    *,
+    media: bool = False,
+    dialect: str = "",
+    baseline_start: datetime | None = None,
+) -> Subquery:
+    """Build bounded intervals; media mode selects only source/app scalars, never titles."""
+    attrs = (
+        cast(StateAttributes.shared_attrs, JSON)
+        if dialect == "postgresql"
+        else type_coerce(StateAttributes.shared_attrs, JSON)
+    )
+    detail = (
+        func.coalesce(attrs["app_name"].as_string(), attrs["source"].as_string())
+        if media
+        else States.state
+    )
     previous_id = (
         select(States.state_id)
         .where(
@@ -141,12 +166,24 @@ def duration_statement(start: datetime, end: datetime, entity_ids: list[str]) ->
         .scalar_subquery()
     )
     prior = (
-        select(StatesMeta.entity_id, States.state_id, States.state, States.last_updated_ts)
+        select(
+            StatesMeta.entity_id,
+            States.state_id,
+            States.state,
+            States.last_updated_ts,
+            detail.label("detail"),
+        )
         .join(States, States.state_id == previous_id)
         .where(StatesMeta.entity_id.in_(entity_ids))
     )
     current = (
-        select(StatesMeta.entity_id, States.state_id, States.state, States.last_updated_ts)
+        select(
+            StatesMeta.entity_id,
+            States.state_id,
+            States.state,
+            States.last_updated_ts,
+            detail.label("detail"),
+        )
         .join(States, States.metadata_id == StatesMeta.metadata_id)
         .where(
             StatesMeta.entity_id.in_(entity_ids),
@@ -154,10 +191,20 @@ def duration_statement(start: datetime, end: datetime, entity_ids: list[str]) ->
             States.last_updated_ts < end.timestamp(),
         )
     )
+    if media:
+        prior = prior.outerjoin(
+            StateAttributes, States.attributes_id == StateAttributes.attributes_id
+        )
+        current = current.outerjoin(
+            StateAttributes, States.attributes_id == StateAttributes.attributes_id
+        )
+    if baseline_start is not None:
+        prior = prior.where(States.last_updated_ts >= baseline_start.timestamp())
     points = union_all(prior, current).subquery()
-    intervals = select(
+    return select(
         points.c.entity_id,
         points.c.state,
+        points.c.detail,
         case(
             (points.c.last_updated_ts < start.timestamp(), start.timestamp()),
             else_=points.c.last_updated_ts,
@@ -170,15 +217,37 @@ def duration_statement(start: datetime, end: datetime, entity_ids: list[str]) ->
             end.timestamp(),
         ).label("end"),
     ).subquery()
-    return (
+
+
+def duration_statement(
+    start: datetime,
+    end: datetime,
+    entity_ids: list[str],
+    *,
+    media: bool = False,
+    dialect: str = "",
+    baseline_start: datetime | None = None,
+) -> Select[Any]:
+    """Integrate recorded state or playing-source intervals, including one boundary state."""
+    intervals = state_intervals(
+        start, end, entity_ids, media=media, dialect=dialect, baseline_start=baseline_start
+    )
+    statement = (
         select(
             intervals.c.entity_id,
-            intervals.c.state,
+            intervals.c.detail.label("state"),
             func.sum(intervals.c.end - intervals.c.start).label("seconds"),
         )
         .where(intervals.c.state.not_in(INVALID), intervals.c.end > intervals.c.start)
-        .group_by(intervals.c.entity_id, intervals.c.state)
+        .group_by(intervals.c.entity_id, intervals.c.detail)
     )
+    if media:
+        statement = statement.where(
+            intervals.c.state == "playing",
+            intervals.c.detail.is_not(None),
+            intervals.c.detail != "",
+        )
+    return statement
 
 
 def context_nodes(hass: HomeAssistant, ids: set[str]) -> dict[str, ContextNode]:

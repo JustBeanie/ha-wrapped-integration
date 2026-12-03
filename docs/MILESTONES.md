@@ -101,8 +101,11 @@ archetypes are implemented on the personal-recaps branch. Calendars count schedu
 not attendance; Assist counts are unavailable because no supported per-user hook was found.
 Nightly roll-ups are implemented on the rollup branch: completed local days, startup backfill,
 downtime catch-up, idempotent daily files, current-policy filtering and opt-out cleanup. Saved
-counts and owned presence feed recaps without overlapping raw history. The remaining Home
-catalogue is still pending. The real-instance
+counts and owned presence feed recaps without overlapping raw history. The home-catalogue branch
+adds thirteen Home plugins, daily trigger buckets, media source/app durations, normalized
+power/volume statistics and verified recording-session bounds for durations. Issue #28 remains
+open for household presence, device-removal/Core-version observations, vacuum area and the
+evidence needed for indoor/outdoor classification and automation reliability. The real-instance
 logbook comparison and M0/M5 performance measurements remain separate exit checks.
 
 ## M5: Scale + polish

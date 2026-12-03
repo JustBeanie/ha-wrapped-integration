@@ -42,7 +42,7 @@ and an outro. M2 supports Gadget Collector when at least five retained devices w
 
 The Home provider also reduces retained history into these ten insight plugins. They describe
 the observed window, including partial years; the integration never multiplies ten days of
-history into an annual estimate. My Wrapped and nightly retention roll-ups remain M4 work.
+history into an annual estimate. My Wrapped and nightly retention roll-ups are described below.
 
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
@@ -51,11 +51,41 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups remai
 | `busiest_hour` | Most changes at a local clock hour | S3 | The repeated hour when DST ends is combined |
 | `most_toggled` | Top five lights and switches by transition count | S3 | Measures changes, not turn-on service calls |
 | `doors_opened` | Top five opening-class binary sensors by transitions to on | S3 | Door/window/opening/garage-door classes only; no motion heuristic |
-| `media_played` | Sum of playing intervals, including a retained boundary state | S3 | Paused, unknown and unavailable intervals are excluded; no app/source inference |
+| `media_played` | Sum of playing intervals, including a retained boundary state | S3 | Paused, unknown and unavailable intervals are excluded; known recording-session gaps are excluded |
 | `attribution_share` | Automation-attributed changes / all observed changes | S3, S4 | People, devices and unknown ancestry are shown alongside automations; unavailable if all causes are unknown |
 | `automation_runs` | Retained `automation_triggered` events, with top five entities | S4 | A trigger does not prove successful completion |
 | `script_runs` | Retained `script_started` events, with top five entities | S4 | Does not depend on `call_service` being recorded |
 | `core_starts` | Retained `homeassistant_start` events | S4 | Includes cold starts and restarts; does not establish uptime |
+
+## Additional Home catalogue (M4, in progress)
+
+| Insight ID | Calculation | Sources | Limits |
+| --- | --- | --- | --- |
+| `quietest_day` | Fewest changes among observed local days | S3/S12 | Unobserved days are never filled with zero; partial days can qualify |
+| `motion_per_area` | Motion-class binary sensor activations grouped by current area | S3/S12 | Overlapping sensors can count the same movement; no unique-visit claim |
+| `media_sources` | Playing hours per player and app name, otherwise source | S3/S12 | Only those two attribute scalars are selected; no titles or content IDs; missing labels are omitted; a bounded breakdown that overflows is suppressed |
+| `automation_cadence` | Highest recorded automation trigger count on a local day | S4/S12 | Cadence does not prove successful completion or reliability |
+| `biggest_energy_month` | Largest monthly grid-import delta, or separate labelled meters without Energy preferences | S1/S6 | Missing hours are not extrapolated; incomplete configured groups are omitted |
+| `peak_power` | Per-meter largest hourly power maximum, normalized to W | S1 | Reports the hour; the exact instant is not retained; separate meters' peaks are never summed |
+| `utility_totals` | Configured gas/water meter deltas in a common unit | S1/S6 | Never guesses meter roles from names or combines incompatible units; a missing configured meter suppresses its group |
+| `room_temperature_extremes` | Min/max and local dates for each area's configured temperature sensor | S1/S5 | Uses current area configuration; does not infer indoor/outdoor placement |
+| `areas_created` | Retained area creation dates in the period | S5 | Placeholder dates and excluded areas are omitted; deleted areas may be missing |
+| `recording_time` | Sum of verified recorder sessions, in hours | S3.sessions/S12 | A lower bound on HA running time, not host uptime; crashed sessions and gaps are omitted |
+| `vacuum_runs` | Transitions from docked/idle/off/standby into cleaning | S3/S12 | Pause/resume is not another start; old saved buckets without the start counter cannot support this card |
+| `doorbell_rings` | State changes of doorbell-class event entities | S3/S12 | Buttons and motion events are excluded; unavailable/unknown and initial states are not rings |
+| `coffee_cycles` | Coffee-labelled switches turning on | S3/S12 | Explicitly an estimate of switch activations, not cups brewed |
+
+Known recorder session boundaries also constrain personal presence and phone-activity durations.
+A state observed before shutdown cannot establish a duration in the next session. Unsupported
+schemas retain the public history fallback with an explicit unverified-session limitation.
+Older saved activity keeps its transition counts but cannot supply durations without session
+bounds. Older saved personal presence falls back to retained history. Coverage remains unknown
+where observation completeness cannot be established.
+
+Issue #28 remains open. The original catalogue still needs household presence composites,
+prospective device-removal/Core-version observations, and vacuum-area evidence. Indoor/outdoor
+classification and automation reliability also require evidence beyond an area name or trigger
+count. These requirements are not satisfied by renaming the existing measurements.
 
 Queries use the recorder's connection and executor, and issue only SELECT statements. The
 integration does not ask for database credentials. SQL aggregation is enabled only for tested

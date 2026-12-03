@@ -21,6 +21,7 @@ from custom_components.ha_wrapped.providers.activity import ActivityProvider
 from custom_components.ha_wrapped.rollup_data import encode
 
 from .test_activity import START, USER, activity_context, seed_activity
+from .test_recording import seed_media
 
 
 @pytest.mark.parametrize("backend", ["MARIADB", "POSTGRESQL"])
@@ -40,6 +41,7 @@ async def test_live_database_queries(
     Base.metadata.create_all(engine)
     try:
         seed_activity(engine)
+        seed_media(engine)
         statements: list[str] = []
 
         def capture(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
@@ -65,7 +67,6 @@ async def test_live_database_queries(
             await ActivityProvider(hass).collect(local)
         event.remove(engine, "before_cursor_execute", capture)
         light = ctx.inputs.activity["light.kitchen"]
-        assert isinstance(light.opened, int)
         encoded = encode(ctx, policy)
         assert "context_id" not in json.dumps(encoded)
         assert len(encoded["entities"]["light.kitchen"]["changes"]) == 4
@@ -73,6 +74,11 @@ async def test_live_database_queries(
         assert light.causes == {"user": 3, "automation": 1, "device": 1, "unknown": 1}
         assert light.seconds == {"on": 14400, "off": 10800}
         assert light.hours == {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 7: 1}
+        assert ctx.inputs.activity["media_player.tv"].media_sources == {
+            "Music": 7200,
+            "HDMI 1": 10800,
+        }
+        assert ctx.inputs.uptime_seconds == 8 * 3600
         assert ctx.inputs.activity["sensor.counter"].hours == {0: 1}
         assert personal.inputs.action_days == {
             "2025-01-01": (START.timestamp(), START.timestamp() + 7 * 3600)

@@ -138,7 +138,8 @@ async def test_saved_counts_and_presence_survive_real_recorder_purge(
         side_effect=AssertionError("owned presence must use its saved day"),
     ):
         await SavedPersonalProvider(hass, own_policy, storage, "presence").collect(personal)
-    assert personal.inputs.presence.seconds == {"home": 72000, "not_home": 7200, "Work": 7200}
+    # The fixture recorder stops after eight hours; no state is held through the remaining day.
+    assert personal.inputs.presence.seconds == {"home": 14400, "not_home": 7200, "Work": 7200}
     assert personal.inputs.presence.longest_away == 14400
     assert personal.inputs.presence_sources == ("S12",)
     assert "latitude" not in json.dumps(captured)

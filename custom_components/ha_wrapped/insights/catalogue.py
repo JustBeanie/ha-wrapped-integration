@@ -1,0 +1,307 @@
+"""Additional Home cards with explicitly bounded observations and source semantics."""
+
+from __future__ import annotations
+
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext
+
+from .activity import _fact as activity_fact, _ranked_entities
+from .home import ENERGY_FACTORS, HomeInsight, _fact as statistic_fact, _inventory
+
+
+def quietest_day(ctx: PeriodContext) -> list[Fact]:
+    """Choose among days with observations; absent days are never zero-filled."""
+    days: dict[str, int] = {}
+    for item in ctx.inputs.activity.values():
+        for day, count in item.days.items():
+            days[day] = days.get(day, 0) + count
+    if not days:
+        return []
+    day = min(days, key=lambda key: (days[key], key))
+    return activity_fact(
+        ctx,
+        "quietest_day",
+        days[day],
+        "changes",
+        f"Your quietest observed day: {day}",
+        observed_day=day,
+        method="Only days with recorded eligible changes are compared.",
+    )
+
+
+def motion_per_area(ctx: PeriodContext) -> list[Fact]:
+    """Count motion sensor rising edges in currently assigned areas, not unique visits."""
+    counts: dict[str, int] = {}
+    for item in ctx.inputs.activity.values():
+        area = ctx.inputs.rooms.get(item.entity_id)
+        if area and item.entity_id.startswith("binary_sensor.") and item.device_class == "motion":
+            counts[area] = counts.get(area, 0) + item.opened
+    ranking = [
+        {"label": area, "value": count}
+        for area, count in sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+        if count > 0
+    ][:5]
+    return activity_fact(
+        ctx,
+        "motion_per_area",
+        sum(counts.values()),
+        "detections",
+        "Recorded motion by area",
+        ranking=ranking,
+        method="Sensor activations using current area assignments; "
+        "overlapping sensors may count the same movement.",
+    )
+
+
+def media_sources(ctx: PeriodContext) -> list[Fact]:
+    """Compare app/source playing time separately for each player, without media titles."""
+    ranking: list[dict[str, Any]] = [
+        {"label": f"{item.name}: {name}", "value": seconds / 3600, "subject": item.entity_id}
+        for item in ctx.inputs.activity.values()
+        if item.entity_id.startswith("media_player.") and not item.media_incomplete
+        for name, seconds in item.media_sources.items()
+        if seconds > 0
+    ]
+    ranking.sort(key=lambda item: (-item["value"], item["label"]))
+    return activity_fact(
+        ctx,
+        "media_sources",
+        ranking[0]["value"] if ranking else 0,
+        "hours",
+        "Your most-played recorded app or source",
+        ranking=ranking[:5],
+        method="App name, otherwise source, while playing; "
+        "missing labels and recording gaps are omitted.",
+    )
+
+
+def automation_cadence(ctx: PeriodContext) -> list[Fact]:
+    """Report the highest observed daily trigger count, without claiming reliability."""
+    days = ctx.inputs.event_days.get("automation_triggered", {})
+    ranking: list[dict[str, Any]] = [
+        {"label": f"{entity_id}: {day}", "subject": entity_id, "value": count, "day": day}
+        for entity_id, counts in days.items()
+        for day, count in counts.items()
+        if count > 0
+    ]
+    ranking.sort(key=lambda item: (-item["value"], item["subject"], item["day"]))
+    return activity_fact(
+        ctx,
+        "automation_cadence",
+        ranking[0]["value"] if ranking else 0,
+        "triggers/day",
+        "Your busiest recorded automation day",
+        sources=ctx.inputs.event_sources,
+        ranking=ranking[:5],
+        method="Observed daily triggers measure cadence, not successful completion or reliability.",
+    )
+
+
+def biggest_energy_month(ctx: PeriodContext) -> list[Fact]:
+    """Compare monthly import deltas, or separate meters without household preferences."""
+    stats = ctx.inputs.statistics
+    ids = ctx.inputs.energy.get("import", ())
+    if ids and any(sid not in stats or stats[sid].kind != "energy" for sid in ids):
+        return []
+    groups = (
+        [("Grid import", [stats[sid] for sid in ids])]
+        if ids
+        else [(item.name, [item]) for item in stats.values() if item.kind == "energy"]
+        if not ctx.inputs.energy
+        else []
+    )
+    facts = []
+    for name, items in groups:
+        months: dict[str, float] = {}
+        for item in items:
+            for month, value in item.months.items():
+                months[month] = months.get(month, 0) + value * ENERGY_FACTORS[item.unit]
+        if not months:
+            continue
+        month = min(months, key=lambda key: (-months[key], key))
+        if months[month] > 0:
+            facts.append(
+                statistic_fact(
+                    ctx,
+                    "biggest_energy_month",
+                    months[month],
+                    "kWh",
+                    f"{name}: biggest observed month, {month}",
+                    items,
+                    sources=("S1", "S6") if ids else ("S1",),
+                    month=month,
+                    method="Observed monthly consumption; missing hours are not extrapolated.",
+                )
+            )
+    return facts
+
+
+def peak_power(ctx: PeriodContext) -> list[Fact]:
+    """Keep each meter's largest hourly maximum, without adding nonsimultaneous peaks."""
+    return [
+        statistic_fact(
+            ctx,
+            "peak_power",
+            item.maximum,
+            item.unit,
+            f"{item.name}: peak power in the hour of "
+            f"{item.maximum_at.astimezone(ZoneInfo(ctx.period.timezone)):%Y-%m-%d %H:%M %Z}",
+            [item],
+            hour=item.maximum_at.astimezone(ZoneInfo(ctx.period.timezone)).isoformat(),
+            method="Maximum recorded within this hour; statistics do not retain the exact instant.",
+        )
+        for item in ctx.inputs.statistics.values()
+        if item.kind == "power"
+        and item.maximum is not None
+        and item.maximum > 0
+        and item.maximum_at
+    ]
+
+
+def utility_totals(ctx: PeriodContext) -> list[Fact]:
+    """Use complete configured gas/water groups, never guess from meter names."""
+    facts = []
+    for group in ("gas", "water"):
+        ids = ctx.inputs.energy.get(group, ())
+        if not ids or any(sid not in ctx.inputs.statistics for sid in ids):
+            continue
+        stats = [ctx.inputs.statistics[sid] for sid in ids]
+        units = {item.unit for item in stats}
+        kinds = {"volume"} if group == "water" else {"energy", "volume"}
+        if len(units) != 1 or any(item.kind not in kinds for item in stats):
+            continue
+        value = sum(item.total for item in stats)
+        if value > 0:
+            facts.append(
+                statistic_fact(
+                    ctx,
+                    "utility_totals",
+                    value,
+                    stats[0].unit,
+                    f"Recorded {group} consumption",
+                    stats,
+                    sources=("S1", "S6"),
+                    group=group,
+                )
+            )
+    return facts
+
+
+def room_temperature_extremes(ctx: PeriodContext) -> list[Fact]:
+    """Use only area-configured temperature sensors as room evidence."""
+    return [
+        statistic_fact(
+            ctx,
+            "room_temperature_extremes",
+            item.maximum,
+            item.unit,
+            f"{area}: recorded temperature extremes",
+            [item],
+            minimum=item.minimum,
+            maximum=item.maximum,
+            minimum_date=item.minimum_at.astimezone(ZoneInfo(ctx.period.timezone))
+            .date()
+            .isoformat(),
+            maximum_date=item.maximum_at.astimezone(ZoneInfo(ctx.period.timezone))
+            .date()
+            .isoformat(),
+            method="Current area temperature sensor; indoor/outdoor placement is not inferred.",
+        )
+        for sid, area in ctx.inputs.area_temperatures.items()
+        if (item := ctx.inputs.statistics.get(sid)) is not None
+        and item.kind == "temperature"
+        and item.minimum is not None
+        and item.maximum is not None
+        and item.minimum_at
+        and item.maximum_at
+    ]
+
+
+def areas_created(ctx: PeriodContext) -> list[Fact]:
+    """Count retained area creation dates with the same placeholder checks as devices."""
+    return _inventory(ctx, "areas_created", ctx.inputs.areas, "Areas created", "S5")
+
+
+def recording_time(ctx: PeriodContext) -> list[Fact]:
+    """Expose verified recorder sessions as a conservative running-time lower bound."""
+    if ctx.inputs.uptime_coverage is None or ctx.inputs.uptime_seconds <= 0:
+        return []
+    return [
+        Fact(
+            "recording_time",
+            ctx.inputs.uptime_seconds / 3600,
+            "hours",
+            None,
+            "Verified Home Assistant recording time",
+            ctx.period,
+            ctx.inputs.uptime_sources,
+            ctx.inputs.uptime_coverage,
+            {
+                "method": "Recording sessions only; crashed sessions and gaps are omitted. "
+                "Host uptime is not measured."
+            },
+        )
+    ]
+
+
+def vacuum_runs(ctx: PeriodContext) -> list[Fact]:
+    """Count starts from idle/docked states; pause/resume is not another run."""
+    return _ranked_entities(
+        ctx,
+        "vacuum_runs",
+        "Recorded vacuum cleaning starts",
+        "starts",
+        predicate=lambda item: item.entity_id.startswith("vacuum.") and item.cleaning_complete,
+        value=lambda item: item.cleaning_starts,
+    )
+
+
+def doorbell_rings(ctx: PeriodContext) -> list[Fact]:
+    """Use the doorbell event device class, without treating button events as rings."""
+    return _ranked_entities(
+        ctx,
+        "doorbell_rings",
+        "Recorded doorbell events",
+        "events",
+        predicate=lambda item: (
+            item.entity_id.startswith("event.") and item.device_class == "doorbell"
+        ),
+        value=lambda item: item.changes,
+    )
+
+
+def coffee_cycles(ctx: PeriodContext) -> list[Fact]:
+    """Label coffee-named switch activations as a heuristic, never cups brewed."""
+    return _ranked_entities(
+        ctx,
+        "coffee_cycles",
+        "Coffee-labelled switch activations (estimate)",
+        "switch-ons",
+        predicate=lambda item: (
+            item.entity_id.startswith("switch.")
+            and "coffee" in f"{item.entity_id} {item.name}".lower()
+        ),
+        value=lambda item: item.opened,
+    )
+
+
+CATALOGUE_INSIGHTS = tuple(
+    HomeInsight(name, category, frozenset({capability}), build)
+    for name, category, capability, build in (
+        ("quietest_day", "activity", Capability.ACTIVITY, quietest_day),
+        ("motion_per_area", "activity", Capability.ACTIVITY, motion_per_area),
+        ("media_sources", "media", Capability.ACTIVITY, media_sources),
+        ("automation_cadence", "automation", Capability.ACTIVITY, automation_cadence),
+        ("biggest_energy_month", "energy", Capability.STATISTICS, biggest_energy_month),
+        ("peak_power", "energy", Capability.STATISTICS, peak_power),
+        ("utility_totals", "energy", Capability.STATISTICS, utility_totals),
+        ("room_temperature_extremes", "comfort", Capability.STATISTICS, room_temperature_extremes),
+        ("areas_created", "devices", Capability.REGISTRIES, areas_created),
+        ("recording_time", "system", Capability.SYSTEM_HISTORY, recording_time),
+        ("vacuum_runs", "fun", Capability.ACTIVITY, vacuum_runs),
+        ("doorbell_rings", "fun", Capability.ACTIVITY, doorbell_rings),
+        ("coffee_cycles", "fun", Capability.ACTIVITY, coffee_cycles),
+    )
+)
