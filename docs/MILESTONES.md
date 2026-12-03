@@ -30,6 +30,10 @@ rules, and CI (hassfest, HACS, `mypy --strict`, ruff, coverage ≥ 95 %) is gree
 - Choose the minimum HA version (at least the AI Task release) and the supported recorder schema versions.
 - Output: `docs/M0-FINDINGS.md` with the numbers, and edits to SPEC §3, §5 and §9 where reality differs.
 
+**Status (2026-12-03):** findings written in [M0-FINDINGS.md](M0-FINDINGS.md) and folded into the
+spec; minimum HA is 2026.1. Still open: the fresh default install and the in-Core loop, memory and
+commit-delay measurements. They run on the M1 dev instance, so M0 closes when those numbers are in.
+
 ## M1: Integration skeleton
 
 - `custom_components/ha_wrapped/`: manifest, single-entry config flow, options flow, reconfigure

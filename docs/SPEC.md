@@ -1,7 +1,10 @@
 # HA Wrapped: specification
 
-Status: **draft v0.3** (2026-12-02). Private until the first public release (see [MILESTONES.md](MILESTONES.md), M7).
+Status: **draft v0.4** (2026-12-03). Private until the first public release (see [MILESTONES.md](MILESTONES.md), M7).
 
+> **v0.4 change:** M0 numbers folded into §3, §5, §6.4, §9 and §13; minimum HA is 2026.1. See
+> [M0-FINDINGS.md](M0-FINDINGS.md).
+>
 > **v0.3 change:** HA Wrapped is now a **custom integration** (installed with HACS) that ships its
 > own sidebar panel and a dashboard card. It is no longer a Supervisor app. All AI features go through
 > Home Assistant's own **AI Task** (`ai_task.generate_data`). See §13 for the reasoning.
@@ -72,11 +75,11 @@ providers call Home Assistant's Python APIs directly instead of going over the n
 
 | # | Source | Access in Core | Gives us | Retention / caveat |
 |---|---|---|---|---|
-| S1 | Long-term statistics | `recorder.statistics.statistics_during_period`, `list_statistic_ids` on the recorder executor | Hourly mean/min/max (measurement) and sum/state (total, total_increasing) **forever**. Energy, temperatures, humidity, CO₂, power, water, gas, any `state_class` sensor | Only entities with `state_class`; starts when the entity first had one |
+| S1 | Long-term statistics | `recorder.statistics.statistics_during_period`, `list_statistic_ids` on the recorder executor | Hourly mean/min/max (measurement) and sum/state (total, total_increasing) **forever**. Energy, temperatures, humidity, CO₂, power, water, gas, any `state_class` sensor | Only entities with `state_class`; starts when the entity first had one. M0: 39 % of IDs covered a full year, so coverage is per insight. Removed or renamed entities keep their IDs: match on `statistic_id`, not live entities |
 | S2 | Short-term statistics | same, `period="5minute"` | 5-min resolution for fine-grained peaks | ~10 days |
 | S3 | Recorder states | Read-only recorder session (§5.2), or `recorder.history` helpers | Every state change: toggles, open/close counts, on-time, media playing time, person home/away | `purge_keep_days` (default 10). Usually the limiting factor |
-| S4 | Recorder events + context | Read-only recorder session on `events`, `states.context_user_id_bin`, `context_parent_id_bin` | Automation and script runs, who caused a change (user attribution), HA start/stop, Assist/intent events | Same purge window. Which event types are recorded varies by version; M0 verifies |
-| S5 | Registries | `entity_registry`, `device_registry`, `area_registry`, `floor_registry`, `label_registry`, config entries | Names, areas, floors, labels, integrations, **`created_at` / `modified_at`** (devices and entities added this year) | Current state only, no history of deletions |
+| S4 | Recorder events + context | Read-only recorder session on `events`, `states.context_user_id_bin`, `context_parent_id_bin` | Automation and script runs, who caused a change (user attribution), HA start/stop, Assist/intent events | Same purge window. M0: `call_service` is often excluded by users, so no insight depends on it alone. **Assist/intent is never recorded** (see the assist row in §6.4). Mobile app events always carry the user |
+| S5 | Registries | `entity_registry`, `device_registry`, `area_registry`, `floor_registry`, `label_registry`, config entries | Names, areas, floors, labels, integrations, **`created_at` / `modified_at`** (devices and entities added this year) | Pre-2024 entries hold the placeholder `1970-01-01`: ignore it. Entity `created_at` is mostly churn, so count devices and config entries instead. `deleted_devices` / `deleted_entities` keep removals with `modified_at` |
 | S6 | Energy config | `energy.data.async_get_manager(hass)` | Which statistics are grid import/export, solar, battery, gas, water, individual devices | Only if the Energy dashboard is set up |
 | S7 | Users | `hass.auth.async_get_users()` | Users, admin flag, display names | — |
 | S8 | System | `hass.config`, `homeassistant_start` events, `hassio` helpers **only when present** | Core version, restarts, backups (count, sizes, dates) where available | Backup and Supervisor data only on OS/Supervised installs |
@@ -126,8 +129,8 @@ footnote, and the status view lists what was unavailable and why.
 - **Storage:** `.storage/ha_wrapped` (settings, per-user opt-outs, recap index) via `Store`;
   larger data (recaps, roll-ups, caches) in `.storage/ha_wrapped/` per year so a year is loaded only
   when needed. All of it is included in normal HA backups.
-- **Min HA version:** at least the release that added AI Task (2025.8); the final floor is decided in
-  M0 from the recorder APIs we depend on.
+- **Min HA version:** **2026.1** (decided in M0). Recorder schema 53 has been unchanged since 2025.12,
+  so there is one schema to support at launch.
 
 ### 4.1 Entities
 
@@ -172,10 +175,11 @@ Instead, providers run **aggregate** SQL (`COUNT`, `GROUP BY metadata_id, day`) 
 recorder's own read-only session (`session_scope(..., read_only=True)`). This works on SQLite,
 MariaDB and PostgreSQL with no extra credentials, because the recorder already has the connection.
 
-- **Schema gate:** read the recorder schema version at start-up. Unknown version → disable the SQL
-  path, fall back to history helpers over shorter windows, and say so in the status view.
-- Queries run in **per-day or per-week chunks** with a pause between them, so the recorder's own
-  writes never queue behind us.
+- **Schema gate:** read the recorder schema version at start-up and check it against a constant list
+  of tested versions (at launch: `{53}`). Unknown version → disable the SQL path, fall back to history
+  helpers over shorter windows, and say so in the status view.
+- Queries run in **per-day chunks** with a pause between them, so the recorder's own writes never
+  queue behind us. M0: one day of ~390,000 rows / 3,300 entities aggregated in ~1 s on MariaDB.
 - Only aggregates come back into Python, never whole rows.
 - Recorder internals are not a stable API. CI runs the test suite against the minimum supported HA
   version and the current beta (§11).
@@ -187,13 +191,20 @@ My Wrapped depends on knowing who did what:
 - `context_user_id` → the user who caused a change from the UI, the app, or a voice command tied to
   that user.
 - `context_parent_id` chains → changes caused by an automation (credited to the automation, not
-  the user).
+  the user). A change made by a script that a **user** started carries only the parent, never the
+  user, so the engine walks the chain to its root context (cached per chunk).
 - No user and no parent → physical/device-originated (wall switch, sensor). Shown in Home Wrapped as
   "the house did it itself".
 
+**M0 reality check:** only 0.12 % of state rows carried a user (about 10 actions a day across two
+users); 95.6 % came from devices on their own. So My Wrapped is built on **presence first**
+(`person`, zones, mobile app events, which always carry the user), with attributed actions, steps
+and to-dos after that. See `docs/M0-FINDINGS.md`.
+
 ### 5.4 Nightly roll-ups (making next year complete)
 
-With default retention the detailed data covers only ~10 days. Shortly after midnight the
+With default retention the detailed data covers only ~10 days, and even a generous 45 days is
+about 12 % of a year (M0). Shortly after midnight the
 integration rolls up the previous day: per-entity change counts, on-durations for binary-like
 domains, per-user attributed action counts, automation run counts, HA starts. These are tiny
 (KB/day) and let the next recap cover a full year without raising `purge_keep_days`. The first run
@@ -253,7 +264,7 @@ attributed actions after 22:00), *Automator* (share of changes caused by automat
 | energy | Grid import, export, solar produced, self-sufficiency %, biggest month | S1+S6 |
 | energy | Top consuming device; peak power moment; gas / water totals | S1+S6 |
 | comfort | Hottest/coldest indoor day and room; outdoor extremes; humidity range; CO₂ peaks | S1 |
-| devices | Devices and integrations added this year; areas created; total entity count change | S5 |
+| devices | Devices and integrations added this year (devices + config entries, never entity `created_at`); devices removed; areas created | S5 |
 | devices | Batteries replaced (battery % jumps up ≥ 40) | S1/S3 |
 | system | Uptime, restarts, Core versions upgraded through, backups taken (where available) | S4/S8/S9 |
 | presence | Days someone was home; empty-house hours | S3 |
@@ -267,7 +278,7 @@ attributed actions after 22:00), *Automator* (share of changes caused by automat
 | activity | Your first and latest actions of the day (median), busiest weekday | S4 |
 | presence | Days home vs away, zones visited, longest trip, time at each zone | S3 `person.*` / `device_tracker` |
 | health | Steps / activity totals if the phone reports them | S10 / S1 |
-| assist | Voice / Assist commands sent, top intent | S4 |
+| assist | Voice / Assist commands sent, top intent | **No recorder source (M0).** Needs a live counter in the roll-up (S12) if M1 finds a hook; otherwise dropped from v1 |
 | chores | To-do items completed, calendar events attended | S11 |
 | social | Your share of the household's manual actions (only if every user involved opts in) | S4 |
 
@@ -347,6 +358,10 @@ and a test fixture.
 | Memory | Peak increase under 150 MB during generation, back to baseline after |
 | Speed | Home Wrapped for a year on a 1,000-entity / 5 GB DB in under 15 minutes |
 | Idle cost | Nothing running between the nightly roll-up and generations |
+
+M0 measured the speed side: ~0.8 s per day of aggregated state changes on a 390,000-rows/day
+MariaDB instance, so a full year of chunks is about 5 minutes. Loop, memory and commit-delay numbers
+need code inside Core and are measured on the M1 dev instance.
 
 ## 10. Privacy and security
 
@@ -463,4 +478,6 @@ Decided 2026-12-02:
 6. **Code quality: Platinum** on Home Assistant's integration quality scale, enforced in CI from M1
    (§11.1).
 
-Still open: the exact minimum HA version (decided in M0).
+Decided 2026-12-03 (M0):
+
+7. **Minimum Home Assistant 2026.1**, recorder schema 53 only at launch (`docs/M0-FINDINGS.md` §6).
