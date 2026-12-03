@@ -12,7 +12,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from sqlalchemy.exc import SQLAlchemyError
 
+from custom_components.ha_wrapped.insights.activity import DETAIL_INSIGHTS
 from custom_components.ha_wrapped.insights.home import INSIGHTS
+from custom_components.ha_wrapped.providers.access import async_source_policy
+from custom_components.ha_wrapped.providers.activity import ActivityProvider
 from custom_components.ha_wrapped.providers.home import (
     EnergyProvider,
     RegistryProvider,
@@ -52,14 +55,16 @@ async def generate(
     progress: Callable[[float], None],
     *,
     providers: Sequence[Provider] | None = None,
-    insights: Sequence[Insight] = INSIGHTS,
+    insights: Sequence[Insight] = (*INSIGHTS, *DETAIL_INSIGHTS),
     period: Period | None = None,
+    excluded_users: frozenset[str] = frozenset(),
 ) -> Story:
     """Compute only facts eligible for this scope and the sources actually available."""
     # M4 adds personal providers. Household data must never enter a personal recap.
     if scope != "home":
         return Story((), {"personal_insights": "Personal insights arrive with M4."}, (), {})
     ctx = PeriodContext(period or year_period(year, hass.config.time_zone), Inputs())
+    policy = await async_source_policy(hass, scope, None, excluded_users=excluded_users)
     sources = (
         providers
         if providers is not None
@@ -69,6 +74,7 @@ async def generate(
             UserProvider(hass),
             SystemProvider(hass),
             StatisticsProvider(hass),
+            ActivityProvider(hass, policy),
         )
     )
     for index, provider in enumerate(sources):

@@ -245,6 +245,7 @@ class JobManager:
             job.key.year,
             progress,
             period=job.key.period(self._hass.config.time_zone),
+            excluded_users=Settings.from_options(self._entry.options).excluded_users,
         )
         return Recap(
             key=job.key,

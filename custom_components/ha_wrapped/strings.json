@@ -44,7 +44,7 @@
   "issues": {
     "unsupported_recorder_schema": {
       "title": "HA Wrapped hasn't been tested with this recorder version",
-      "description": "Your recorder database uses schema version {version}; this release of HA Wrapped is tested with {supported}. Recaps still work from long-term statistics, but detailed counting is turned off until HA Wrapped is updated."
+      "description": "Your recorder database uses schema version {version}; this release of HA Wrapped is tested with {supported}. Recaps still use long-term statistics. Detailed counts use Home Assistant's history helpers, with limited attribution and coverage, until HA Wrapped is updated."
     }
   },
   "exceptions": {

@@ -22,6 +22,28 @@ from custom_components.ha_wrapped.const import (
 pytestmark = pytest.mark.usefixtures("setup_integration")
 
 
+async def test_exclusion_blocks_cached_personal_recap(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    setup_integration: MockConfigEntry,
+) -> None:
+    """Exclusion also revokes reads, even for an administrator's own recap."""
+    client = await hass_ws_client(hass)
+    started = await _call(client, type="ha_wrapped/generate", scope="user", year=2025)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    hass.config_entries.async_update_entry(
+        setup_integration,
+        options={
+            **DEFAULT_OPTIONS,
+            CONF_EXCLUDED_USERS: [started["result"]["job"]["user_id"]],
+            CONF_ADMINS_VIEW_USERS: True,
+        },
+    )
+    response = await _call(client, type="ha_wrapped/recap/get", scope="user", year=2025)
+    assert not response["success"]
+    assert response["error"]["code"] == "unauthorized"
+
+
 async def _call(client: Any, **msg: Any) -> dict[str, Any]:
     await client.send_json_auto_id(msg)
     return await client.receive_json()  # type: ignore[no-any-return]
