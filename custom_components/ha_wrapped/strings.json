@@ -119,5 +119,42 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "idle": "Idle",
+          "generating": "Generating",
+          "ready": "Ready",
+          "error": "Error"
+        },
+        "state_attributes": {
+          "progress": {
+            "name": "Progress"
+          },
+          "last_generated": {
+            "name": "Last generated"
+          }
+        }
+      }
+    },
+    "button": {
+      "generate": {
+        "name": "Generate"
+      }
+    },
+    "event": {
+      "recap": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "recap_ready": "Recap ready"
+            }
+          }
+        }
+      }
+    }
   }
 }

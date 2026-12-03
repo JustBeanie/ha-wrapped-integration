@@ -191,6 +191,29 @@ technology. The admin Generation status view shows progress, recorder support, c
 and insight, skipped reasons, and a button to regenerate the selected period. AI send preview
 explains that narration is currently off; no facts are sent.
 
+## Native entities
+
+HA Wrapped creates one service device named **HA Wrapped**, with three entities. They are
+enabled by default because each provides a primary control or status function. Home Assistant
+can rename or disable them in the entity settings; the IDs below are the initial English IDs.
+
+| Entity | Function |
+|---|---|
+| `sensor.ha_wrapped_status` | Diagnostic status: `idle`, `generating`, `ready` or `error`. `progress` runs from 0 to 1; `last_generated` is the last successful completion timestamp. |
+| `button.ha_wrapped_generate` | Generates Home Wrapped for the default year. Signed-in callers must be active administrators; automations can also press it. |
+| `event.ha_wrapped` | Emits `recap_ready` after a recap has been saved and verified. Its attributes include `scope` (`home` or `user`) and `period` (`start`, `end`, `timezone`). |
+
+These push updates do not poll the recorder. Cancellation returns the status to `idle`; failures
+show `error` and preserve the previous completion time. After a reload, status starts at `idle`
+until a new or resumed job runs. The completion time survives reloads; old ready events are not
+emitted again. Unloading makes the entities unavailable and removes their job listeners.
+
+Entity states are shared operational metadata under HA's normal entity permissions. They contain
+no owner IDs, source IDs, recap cards or error payloads. A personal completion reports only the
+`user` scope and requested period; it does not identify whose recap completed. Use the authenticated
+Wrapped panel to read a recap or view detailed administrator status. Automation consumers should
+filter the event's scope and period; this shared event cannot target a named person's completion.
+
 ## Actions
 
 ### `ha_wrapped.generate`

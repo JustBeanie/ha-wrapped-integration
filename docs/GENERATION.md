@@ -154,9 +154,29 @@ recovery retains the original transition identity and does not duplicate events.
 Tests inject `WriteError` into HA's low-level writer, where the normal Store logs the error and
 returns. This verifies the real failure boundary rather than only making `async_save` raise.
 
+## Native generation entities
+
+The diagnostic enum status sensor mirrors the runner's push notifications. Its only operational
+attributes are fractional `progress` and `last_generated`; it restores the completion timestamp,
+never an in-flight job state. The generate button delegates to `ha_wrapped.generate` with the
+original HA context, retaining active-user/admin checks and the normal busy error.
+
+The event entity emits `recap_ready` once per newly completed attempt, only after verified recap
+publication and runner finalization. It includes scope and the exact UTC period bounds plus home
+timezone. No owner, actor, request ID, source ID, story or exception enters shared entity state.
+Failures and cancellations emit no ready event. Entity enable/reload does not replay old jobs.
+Each entity has a stable unique ID, translated names/states/icons, and belongs to the one fixed
+service device. Listeners attach on entity addition and detach on removal; all platforms unload
+before the runtime is stopped. A failed platform unload leaves the runner alive.
+
+The standard minimum/latest HA CI matrix includes entity lifecycle, button permissions,
+busy/cancelled/failed generation, publication barriers, personal metadata redaction, duplicate
+notifications and restore-state regressions. Entity state restoration is HA's standard mechanism;
+it is not a second recap index or proof that a particular recap remains readable after exclusions.
+
 ## Remaining M5 work
 
-Issue #30 remains open for the stop control in the panel and status sensor. Jobs are currently
+Issue #30 remains open for the stop control in the panel. Jobs are currently
 in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
 persist, allowing a new authorized attempt after restart.
 Issue #29 still tracks caching the other source reductions and enforcing SQL time budgets.
