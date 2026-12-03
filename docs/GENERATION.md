@@ -96,6 +96,24 @@ the current privacy snapshot. Opt-out erases all computation checkpoints under t
 removing the integration erases its checkpoint namespace too. An interrupted index-first write
 remains discoverable for retry, eviction and deletion.
 
+## Verified storage commits
+
+Recaps, privacy preferences, daily rollups, observations and computation checkpoints use the
+same verified Store wrapper. JSON normalization runs off the event loop; each save is read back
+through a fresh Store before the caller updates its committed state. Started writes drain
+before cancellation propagates, and shutdown-deferred writes are rejected.
+
+A failed recap save reports `error` and keeps the previous version both in memory and on disk.
+A failed privacy save does not acknowledge consent or advance its revision. Privacy requests
+drain their complete operation, including opt-out deletion, even if their caller is cancelled.
+If deletion fails after consent has been saved, reads stay revoked and cleanup can be retried.
+Daily index failures cannot publish unindexed payloads; indexed failed payloads remain retryable.
+Observation write-ahead records are acknowledged only after verified yearly publication, so
+recovery retains the original transition identity and does not duplicate events.
+
+Tests inject `WriteError` into HA's low-level writer, where the normal Store logs the error and
+returns. This verifies the real failure boundary rather than only making `async_save` raise.
+
 ## Remaining M5 work
 
 Issue #30 remains open: the stop control in the panel, status sensor and restart recovery

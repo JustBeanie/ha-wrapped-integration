@@ -74,6 +74,8 @@ Home recaps need regeneration after privacy changes. Open panels and dashboard c
 cached stories when notified. A running job checks the current privacy policy before publishing.
 If saving or cleanup fails, the panel refreshes the stored preference and offers a retry beside
 the control; an opt-out already saved remains enforced while cleanup is retried.
+Saved changes are acknowledged after storage verification. An interrupted privacy request finishes
+its storage and deletion work before stopping, so caller cancellation cannot abandon cleanup.
 
 Exclusions apply before facts are computed. Excluding a meter can make a composite energy total
 unavailable. With user exclusions, historical statistics lacking current ownership metadata are

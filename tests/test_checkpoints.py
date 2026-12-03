@@ -286,7 +286,7 @@ async def test_unverified_index_write_never_publishes_an_unindexed_payload(
 ) -> None:
     storage = CheckpointStorage(hass, "unverified")
     with (
-        patch.object(storage.index, "async_save"),
+        patch.object(storage.index, "_async_write_data"),
         pytest.raises(OSError, match="verified"),
     ):
         await storage.put(digest("attempt"), "S1", "2025-01", {"sensor.private": {}})

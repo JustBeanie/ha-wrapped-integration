@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .storage_helpers import VerifiedStore as Store
 
 SIGNAL_PRIVACY_CHANGED = f"{DOMAIN}_privacy_changed"
 

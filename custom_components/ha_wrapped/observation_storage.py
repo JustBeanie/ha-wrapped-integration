@@ -7,10 +7,10 @@ from datetime import datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .providers.access import SourcePolicy
+from .storage_helpers import VerifiedStore as Store
 
 MAX_YEAR_EVENTS = 2048
 

@@ -141,6 +141,13 @@ Issue #30 remains open for the panel control, status sensor and automatic restar
 Issue #29 remains open for the other source/entity/month caches and SQL time budgets. Scheduling,
 share images, entities, repairs and the large-instance performance exit check remain pending.
 
+Storage fault injection also exposed false success when HA Store logged and suppressed a disk
+write failure. All Wrapped stores now verify readback before publishing ready, acknowledging
+consent, advancing daily indexes or clearing observation write-ahead state. Failed recap writes
+preserve the prior version; failed preference writes preserve the prior revision. Opt-out and
+source-selection requests drain their authorized operation before caller cancellation propagates.
+Tests inject failures at the low-level HA writer and check recovery and immutable prior data.
+
 ## M6: AI narration
 
 - Fact-sheet redaction and placeholder substitution; send preview in the status view.

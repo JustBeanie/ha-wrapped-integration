@@ -10,10 +10,10 @@ import logging
 import re
 from typing import Any
 
-from homeassistant.core import CoreState, HomeAssistant
-from homeassistant.helpers.storage import Store
+from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .storage_helpers import VerifiedStore as Store
 from .work import async_join
 
 FORMAT = 1
@@ -47,16 +47,6 @@ class CheckpointStorage:
             raise ValueError("Invalid computation checkpoint key")
         return Store(self.hass, FORMAT, f"{self.prefix}/{attempt}/{source}/{month}")
 
-    async def _save[T: dict[str, Any]](self, store: Store[T], data: T) -> None:
-        # Store defers writes during stopping and may log/suppress disk write errors.
-        # A checkpoint index must be durable before any private payload is written.
-        if self.hass.state in {CoreState.stopping, CoreState.final_write, CoreState.stopped}:
-            raise OSError("Computation checkpoint writes stopped during shutdown")
-        await store.async_save(data)
-        reloaded: Store[T] = Store(self.hass, FORMAT, store.key)
-        if await reloaded.async_load() != data:
-            raise OSError("Computation checkpoint write could not be verified")
-
     async def get(self, attempt: str, source: str, month: str) -> dict[str, Any]:
         """Load one provider/month, never an entire year or every abandoned attempt."""
         async with self.lock:
@@ -75,14 +65,14 @@ class CheckpointStorage:
                 if len(files) >= MAX_FILES:
                     raise ValueError("Computation checkpoint file bound exceeded")
                 files.append(file)
-                await self._save(self.index, index)
+                await self.index.async_save(index)
             # Keep interrupted evictions discoverable until their files are deleted.
             while len(index) > MAX_ATTEMPTS:
                 oldest = next(key for key in index if key != attempt)
                 await self._remove_attempt(oldest, index[oldest])
                 del index[oldest]
-                await self._save(self.index, index)
-            await self._save(store, data)
+                await self.index.async_save(index)
+            await store.async_save(data)
 
     async def _remove_attempt(self, attempt: str, files: list[str]) -> None:
         for file in files:
