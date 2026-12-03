@@ -22,8 +22,9 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.14"
+          activate-environment: true
       - name: Install
-        run: uv pip install --system pytest-homeassistant-custom-component==0.13.375 mypy ruff
+        run: uv pip install pytest-homeassistant-custom-component==0.13.375 mypy ruff
       - name: Ruff
         run: |
           ruff check .
@@ -55,8 +56,9 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ matrix.python }}
+          activate-environment: true
       - name: Install
-        run: uv pip install --system pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-cov
+        run: uv pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-cov home-assistant-frontend
       - name: Pytest (coverage >= 95 %)
         run: python -m pytest -q
 
