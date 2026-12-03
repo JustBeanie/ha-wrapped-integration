@@ -25,6 +25,7 @@ class Capability(StrEnum):
     PHONE = "phone"
     SYSTEM_HISTORY = "system_history"
     HOUSEHOLD_PRESENCE = "household_presence"
+    OBSERVATIONS = "observations"
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +155,9 @@ class Inputs:
     uptime_coverage: Coverage | None = None
     uptime_sources: tuple[str, ...] = ()
     household: HouseholdPresence | None = None
+    removed_devices: int = 0
+    version_changes: tuple[dict[str, str], ...] = ()
+    observations_coverage: Coverage | None = None
     rollup_changes: dict[tuple[str, str, str | None], ActorActivity] = field(default_factory=dict)
     rollup_events: dict[tuple[str, str, str | None, str | None, str], int] = field(
         default_factory=dict

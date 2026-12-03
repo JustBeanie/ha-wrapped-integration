@@ -72,6 +72,7 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `areas_created` | Retained area creation dates in the period | S5 | Placeholder dates and excluded areas are omitted; deleted areas may be missing |
 | `recording_time` | Sum of verified recorder sessions, in hours | S3.sessions/S12 | A lower bound on HA running time, not host uptime; crashed sessions and gaps are omitted |
 | `vacuum_runs` | Transitions from docked/idle/off/standby into cleaning | S3/S12 | Pause/resume is not another start; old saved buckets without the start counter cannot support this card |
+| `vacuum_area` | Cumulative cleaned-area meter deltas normalized to m² | S1 | Requires a meter sharing a device with an eligible vacuum; last-clean readings, non-vacuum area meters and blocked vacuum devices are omitted; repeated passes can cover the same floor |
 | `doorbell_rings` | State changes of doorbell-class event entities | S3/S12 | Buttons and motion events are excluded; unavailable/unknown and initial states are not rings |
 | `coffee_cycles` | Coffee-labelled switches turning on | S3/S12 | Explicitly an estimate of switch activations, not cups brewed |
 
@@ -109,8 +110,29 @@ reuse a previous group's all-away total. Saved days and retained raw gaps never 
 or empty saved household evidence and partial-day requests use retained history when available;
 a home-timezone mismatch never reinterprets another zone's date buckets.
 
-Issue #28 remains open. The original catalogue still needs prospective
-device-removal/Core-version observations and vacuum-area evidence. Indoor/outdoor
+Live system and registry observations add two further Home plugins:
+
+| Insight ID | Calculation | Sources | Limits |
+| --- | --- | --- | --- |
+| `devices_removed` | Eligible device-registry removal events observed while collection was enabled | S13 | Retains minimal source identifiers for later exclusions; current registry inventory cannot reconstruct earlier removals |
+| `core_version_changes` | Changes between Core versions observed at startup, including downgrades | S13 | First observation establishes a baseline; intermediate unseen versions and exact installation times are unknown |
+
+The live journal starts after successful frontend setup and follows **Keep nightly rollups**.
+It uses registry event listeners, with no polling. Disabling collection or unloading removes
+listeners; already-started publications finish before entry task cancellation. Facts do not
+backfill events or versions into years preceding collection. A write-ahead Core baseline and
+stable event identities let failed commits recover their original dates without double counting.
+
+Each year holds at most 2,048 events; each device snapshot holds bounded entity, area, config-entry
+and owner references. Names, locations, connection addresses, serial numbers and device attributes
+are not retained. Larger or unresolved snapshots are omitted. A bounded pending queue reports
+overflow, and a journal-year limit records partial evidence. Coverage remains unknown across
+downtime, disabled collection and lost observations. Current exclusions and active-user ownership
+apply before facts are computed, including after devices/entities are deleted. Opt-out purges
+matching ownership records under the publication lock. Removing the integration deletes the
+indexed journal and baseline. Diagnostics and admin status expose health without source identifiers.
+
+Issue #28 remains open. Indoor/outdoor
 classification and automation reliability also require evidence beyond an area name or trigger
 count. These requirements are not satisfied by renaming the existing measurements.
 

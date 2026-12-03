@@ -13,6 +13,8 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
 from .models import JobManager, WrappedConfigEntry, WrappedData
+from .observation_storage import ObservationStorage
+from .observations import ObservationCoordinator
 from .panel import async_register_frontend, async_register_static, async_unregister_frontend
 from .privacy import SIGNAL_PRIVACY_CHANGED, PrivacyPreferences
 from .rollup import RollupCoordinator
@@ -75,9 +77,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
     await entry.runtime_data.jobs.privacy.async_load()
     rollups = RollupCoordinator(hass, entry, entry.runtime_data.jobs)
     entry.runtime_data.rollups = rollups
+    observations = ObservationCoordinator(hass, entry, entry.runtime_data.jobs)
+    entry.runtime_data.observations = observations
+    entry.async_on_unload(observations.async_stop)
     entry.async_on_unload(rollups.async_stop)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await async_register_frontend(hass, bundle_url)
+    await observations.async_configure()
     rollups.async_configure()
     return True
 
@@ -87,6 +93,8 @@ async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry)
     entry.runtime_data.jobs.recaps.clear()
     if entry.runtime_data.rollups is not None:
         entry.runtime_data.rollups.async_configure()
+    if entry.runtime_data.observations is not None:
+        await entry.runtime_data.observations.async_configure()
     async_dispatcher_send(hass, SIGNAL_PRIVACY_CHANGED)
 
 
@@ -95,6 +103,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     entry.runtime_data.jobs.async_cancel()
     if entry.runtime_data.rollups is not None:
         entry.runtime_data.rollups.async_stop()
+    if entry.runtime_data.observations is not None:
+        entry.runtime_data.observations.async_stop()
+        await entry.runtime_data.observations.async_flush()
     async_unregister_frontend(hass, entry.runtime_data.bundle_url)
     return True
 
@@ -105,3 +116,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     await RecapStorage(hass, entry.entry_id).remove()
     await PrivacyPreferences(hass, entry.entry_id).async_remove()
     await RollupStorage(hass, entry.entry_id).remove()
+    await ObservationStorage(hass, entry.entry_id).remove()

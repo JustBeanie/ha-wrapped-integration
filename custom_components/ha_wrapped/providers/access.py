@@ -29,6 +29,7 @@ class SourcePolicy:
     blocked_entries: frozenset[str] = frozenset()
     excluded_areas: frozenset[str] = frozenset()
     explicit_exclusions: frozenset[str] | None = None
+    eligible_users: frozenset[str] | None = None
 
     @property
     def has_user_exclusions(self) -> bool:
@@ -157,4 +158,5 @@ async def async_source_policy(
         blocked_devices=frozenset(blocked_devices),
         blocked_entries=frozenset(blocked_entries),
         excluded_areas=excluded_areas,
+        eligible_users=frozenset(eligible_ids),
     )

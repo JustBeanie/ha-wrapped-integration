@@ -87,6 +87,7 @@ providers call Home Assistant's Python APIs directly instead of going over the n
 | S10 | Mobile app sensors | Entities from `mobile_app` devices, mapped to users via device registry | Steps, battery, activity, connection type (only if recorded) | Per-device opt-in on the phone side |
 | S11 | Calendar and to-do | `calendar.get_events`, `todo.get_items` services | Events and chores completed (if the to-do lists keep completed items) | Provider dependent |
 | S12 | **Own roll-ups** | The integration's own storage (§5.4) | Daily S3/S4 activity plus owned presence/phone reductions so next year's recap isn't limited by the purge window | Since installation, plus history still retained when backfilled; gaps remain unknown |
+| S13 | Live observations | Device-registry events and observed Core versions at startup, saved in the integration's own yearly journal | Eligible device removals and observed version transitions | Prospective only; first version is a baseline, disabled collection/downtime and unobserved intermediate versions remain unknown; does not replace S9 update-entity history |
 
 **Coverage reporting.** For every recap the engine records, per insight, which sources and date range
 it actually used. The panel shows a "based on 47 days of detailed history and 3 years of statistics"
