@@ -3,7 +3,7 @@
 M2 generates Home Wrapped from long-term statistics and optional in-memory sources. Each fact
 contains its source IDs, query period, observed coverage, value and unit. Unavailable insights
 appear under `skipped` with a reason; missing data never becomes a fabricated zero or an estimate
-of a whole year. Personal insights arrive in M4.
+of a whole year. Personal insights and daily retained evidence are described below.
 
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
@@ -88,7 +88,37 @@ inputs suppress incomplete composite insights. When user exclusions apply, unmap
 statistics are omitted except configured household energy meters, and unknown actors are omitted
 from counts. Fallback state counts cannot enforce actor exclusions and are therefore unavailable
 under that policy. Source availability explains these omissions. Ownership and permission changes
-also invalidate cached recaps. Nightly roll-ups remain M4 work.
+also invalidate cached recaps.
+
+## Daily retained evidence (S12)
+
+Completed local days are reduced at 00:05, with retained-history backfill on setup and catch-up
+on restart. A daily file stores per-entity actor/cause/hour counts, opening counts, first/latest
+action bounds, durations and allowlisted event counts. Owned presence and phone activity retain
+only known-duration reductions and boundary metadata needed to join contiguous away observations.
+There are no event/task titles, coordinates, raw state rows or context identifiers in these files.
+
+Files are lazy per day and year, with a small date/timezone index. Writes replace the whole day;
+the prior day is refreshed for late commits, and older successful days are reused. An indexed
+interrupted write remains discoverable for retry and deletion. Recorder work is serialized with
+recap generation one day at a time and yields between chunks. Disable/unload removes the timer
+and cancels pending work. Turning collection off preserves existing history; integration removal
+deletes indexed daily files and their index.
+
+Saved days and contiguous raw gaps are disjoint. Partial-day requests use raw history rather
+than a whole-day bucket. Source S12 appears on facts backed by saved reductions. Stored actors
+and captured private ownership are checked against current source policies before reduction;
+this also protects removed phone entities. Personal opt-out physically purges owned private
+records, actor buckets and presence/phone reductions, including uncertain ancestry. Unrelated
+device and automation totals remain available.
+
+Daily boundaries follow the home's timezone, including 23/25-hour DST days. Old local-hour
+buckets are never reinterpreted after a timezone change. Saved coverage reports observed bounds
+with unknown completeness: a file is not proof of continuous recording. Unknown gaps and changed
+primary presence sources break away-streak joins. Source outages do not become fabricated zeros.
+
+`tests/test_rollups.py` exercises real recorder purge, persistent reload, startup backfill,
+downtime catch-up, idempotence, partial/raw boundaries, current permissions and privacy cleanup.
 
 ## My Wrapped
 

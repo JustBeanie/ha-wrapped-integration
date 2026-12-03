@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import timedelta
+import json
 import os
 from unittest.mock import patch
 
@@ -16,6 +18,7 @@ from sqlalchemy.orm import sessionmaker
 
 from custom_components.ha_wrapped.providers.access import SourcePolicy
 from custom_components.ha_wrapped.providers.activity import ActivityProvider
+from custom_components.ha_wrapped.rollup_data import encode
 
 from .test_activity import START, USER, activity_context, seed_activity
 
@@ -48,7 +51,10 @@ async def test_live_database_queries(
             patch.object(recorder_mock, "get_session", sessionmaker(bind=engine)),
             patch.object(recorder_mock, "dialect_name", engine.dialect.name),
         ):
-            await ActivityProvider(hass).collect(ctx)
+            policy = SourcePolicy(owners={"person.owner": USER})
+            provider = ActivityProvider(hass, policy, capture=True)
+            assert await provider.async_oldest() == START - timedelta(hours=1)
+            await provider.collect(ctx)
             personal = activity_context(user_id=USER)
             await ActivityProvider(hass, SourcePolicy(scope="user", user_id=USER)).collect(personal)
             local = replace(
@@ -59,6 +65,10 @@ async def test_live_database_queries(
             await ActivityProvider(hass).collect(local)
         event.remove(engine, "before_cursor_execute", capture)
         light = ctx.inputs.activity["light.kitchen"]
+        assert isinstance(light.opened, int)
+        encoded = encode(ctx, policy)
+        assert "context_id" not in json.dumps(encoded)
+        assert len(encoded["entities"]["light.kitchen"]["changes"]) == 4
         assert light.changes == 6
         assert light.causes == {"user": 3, "automation": 1, "device": 1, "unknown": 1}
         assert light.seconds == {"on": 14400, "off": 10800}

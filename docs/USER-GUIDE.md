@@ -49,6 +49,7 @@ immediately, with no reload.
 | Leave these entities out | none | Exclude selected entities from statistics, history and related inventories |
 | Leave these areas out | none | Exclude entities in these areas; an entity's own area overrides its device's area |
 | Entity ID patterns to leave out | none | Match IDs with `*` and `?`, for example `sensor.phone_*` |
+| Keep nightly rollups | On | Save completed days of activity and owned presence/phone activity beyond recorder retention. Off stops collection; existing saved history remains available |
 
 More options, such as automatic generation and AI narration, arrive with the
 features they control.
@@ -97,6 +98,31 @@ only when every identifiable participant has enabled it and attribution can be r
 users' names and individual counts are not shown. Clearing consent invalidates existing stories.
 Assist command counts are unavailable in v1: retained recorder events provide no source and no
 supported per-user pipeline hook was found.
+
+## Nightly history
+
+With **Keep nightly rollups** enabled, Wrapped saves each completed local day at 00:05. Setup
+backfills the recorder history that still exists; starting after downtime catches up on retained
+missed days. A day is replaced on retry, so running twice cannot double its counts. Yesterday is
+refreshed for delayed recorder commits. Current-day data continues to use the recorder directly.
+
+Saved daily counts include state changes by cause, attributed user actions, binary-like state
+durations, automation/script starts and Home Assistant starts. Owned presence and recognized
+phone activity are also reduced daily. Event/task titles, coordinates and raw context IDs are
+not stored. Days live in separate files under Wrapped's own storage, so generating a recap
+loads one day at a time. Normal HA backups include them, and removing the integration deletes them.
+
+Facts can combine saved days with retained history. Each interval has one source: a saved day
+or a recorder query, never both. Missing history, downtime and partial retention stay unknown;
+rollups do not prove a complete year or attendance. Current permissions, ownership and exclusions
+still apply before facts are computed, and an opt-out erases that user's saved daily reductions.
+Changing the home's timezone does not reinterpret old local-hour buckets; retained history can
+be backfilled in the new timezone, while incompatible saved days are omitted.
+
+Turning collection off removes the nightly timer and cancels in-flight rollup work. It keeps
+already saved history available for recaps. Diagnostic downloads and the admin status API report
+the last saved day, current activity and a fixed error message if a retry is needed. A failed
+write is retried at the next startup or nightly run.
 
 ## Who sees what
 

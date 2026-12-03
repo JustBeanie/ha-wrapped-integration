@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, date, datetime, time, timedelta
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from homeassistant.components import calendar, todo
@@ -26,6 +27,9 @@ from custom_components.ha_wrapped.privacy import PersonalSources
 
 from .access import SourcePolicy, async_source_policy
 from .activity import HELPER_WINDOW, INVALID, ActivityProvider, day_end
+
+if TYPE_CHECKING:
+    from custom_components.ha_wrapped.rollup_storage import RollupStorage
 
 
 def require_owner(ctx: PeriodContext, policy: SourcePolicy) -> None:
@@ -107,21 +111,31 @@ class PresenceProvider:
         states = [state for state in records if isinstance(state, State)]
         if not states:
             presence.away_stretch = 0
+            presence.prefix_open = False
+            presence.observed_until = end
         for index, state in enumerate(states):
             left = max(start, state.last_updated)
             right = min(states[index + 1].last_updated if index + 1 < len(states) else end, end)
             if right <= left:
                 continue
+            if left > (presence.observed_until or ctx.period.start):
+                presence.away_stretch = 0
+                presence.prefix_open = False
+            presence.observed_until = right
             if state.state in INVALID:
                 presence.away_stretch = 0
+                presence.prefix_open = False
                 continue
             seconds = (right - left).total_seconds()
             presence.seconds[state.state] = presence.seconds.get(state.state, 0) + seconds
             if state.state == "home":
                 presence.away_stretch = 0
+                presence.prefix_open = False
             else:
                 presence.away_stretch += seconds
                 presence.longest_away = max(presence.longest_away, presence.away_stretch)
+                if presence.prefix_open:
+                    presence.away_prefix += seconds
             cursor = left
             while cursor < right:
                 local_date = cursor.astimezone(ZoneInfo(ctx.period.timezone)).date().isoformat()
@@ -317,9 +331,16 @@ class ManualShareProvider:
 
     id = "S4.comparison"
 
-    def __init__(self, hass: HomeAssistant, policy: SourcePolicy, consent: frozenset[str]) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        policy: SourcePolicy,
+        consent: frozenset[str],
+        storage: RollupStorage | None = None,
+    ) -> None:
         """Keep other users' identities out of the final input snapshot."""
         self.hass, self.policy, self.consent = hass, policy, consent
+        self.storage = storage
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Probe actual participants, requiring every one to consent before publishing totals."""
@@ -339,7 +360,14 @@ class ManualShareProvider:
 
         policy = replace(policy, blocked=policy.blocked | self.policy.blocked)
         aggregate = PeriodContext(ctx.period, Inputs())
-        await ActivityProvider(self.hass, policy, manual_only=True).collect(aggregate)
+        if self.storage is not None:
+            from .rollups import SavedActivityProvider  # noqa: PLC0415
+
+            await SavedActivityProvider(self.hass, policy, self.storage, manual_only=True).collect(
+                aggregate
+            )
+        else:
+            await ActivityProvider(self.hass, policy, manual_only=True).collect(aggregate)
         counts = aggregate.inputs.user_action_counts
         if (
             not counts

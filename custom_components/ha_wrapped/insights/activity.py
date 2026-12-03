@@ -158,7 +158,9 @@ def attribution_share(ctx: PeriodContext) -> list[Fact]:
         100 * causes["automation"] / total,
         "%",
         "The share of recorded changes made by automations",
-        sources=("S3", "S4"),
+        sources=tuple(sorted(set(ctx.inputs.activity_sources) | {"S4"}))
+        if "S3" in ctx.inputs.activity_sources
+        else ctx.inputs.activity_sources or ("S3", "S4"),
         ranking=[
             {"label": label, "value": 100 * causes[cause] / total}
             for cause, label in (

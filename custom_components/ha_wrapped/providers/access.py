@@ -80,12 +80,16 @@ async def async_source_policy(
     if scope == "user" and (user is None or not eligible_user(user) or user_id in excluded_users):
         raise PermissionDeniedError("user_excluded")
     explicit_exclusions = excluded_users
+    users = await hass.auth.async_get_users()
+    eligible_ids = {item.id for item in users if eligible_user(item)}
     excluded_users = excluded_users | frozenset(
-        item.id for item in await hass.auth.async_get_users() if not eligible_user(item)
+        item.id for item in users if not eligible_user(item)
     )
     registry, devices = er.async_get(hass), dr.async_get(hass)
     owners: dict[str, str | None] = {
-        state.entity_id: state.attributes.get("user_id")
+        state.entity_id: owner
+        if isinstance(owner := state.attributes.get("user_id"), str) and owner in eligible_ids
+        else None
         for state in hass.states.async_all("person")
     }
     blocked, unreadable = set(), set()
@@ -107,7 +111,9 @@ async def async_source_policy(
                 else None
             )
             owner = entry.data.get("user_id") if entry else None
-            owners[entity.entity_id] = owner if isinstance(owner, str) else None
+            owners[entity.entity_id] = (
+                owner if isinstance(owner, str) and owner in eligible_ids else None
+            )
         elif entity.domain == "person":
             owners.setdefault(entity.entity_id, None)
     policy = SourcePolicy(
@@ -129,7 +135,7 @@ async def async_source_policy(
     blocked_entries = set()
     for entry in hass.config_entries.async_entries("mobile_app"):
         owner = entry.data.get("user_id")
-        if not isinstance(owner, str) or owner in excluded_users:
+        if not isinstance(owner, str) or owner not in eligible_ids or owner in excluded_users:
             blocked_entries.add(entry.entry_id)
     device_items = (
         devices.devices.values() if isinstance(devices.devices, Mapping) else devices.devices

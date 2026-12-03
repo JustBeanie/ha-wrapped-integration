@@ -38,4 +38,5 @@ async def async_get_config_entry_diagnostics(
         },
         "jobs": [async_redact_data(job.as_dict(), TO_REDACT) for job in data.jobs.jobs.values()],
         "recap_count": len(data.jobs.recaps),
+        "rollups": data.rollups.status if data.rollups is not None else None,
     }

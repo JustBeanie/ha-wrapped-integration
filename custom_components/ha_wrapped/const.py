@@ -25,6 +25,7 @@ CONF_EXCLUDED_USERS: Final = "excluded_users"
 CONF_EXCLUDED_ENTITIES: Final = "excluded_entities"
 CONF_EXCLUDED_AREAS: Final = "excluded_areas"
 CONF_EXCLUDED_PATTERNS: Final = "excluded_entity_patterns"
+CONF_ROLLUPS: Final = "rollups"
 
 VISIBILITY_ADMINS: Final = "admins"
 VISIBILITY_EVERYONE: Final = "everyone"
@@ -36,6 +37,7 @@ DEFAULT_OPTIONS: Final[dict[str, object]] = {
     CONF_EXCLUDED_ENTITIES: [],
     CONF_EXCLUDED_AREAS: [],
     CONF_EXCLUDED_PATTERNS: [],
+    CONF_ROLLUPS: True,
 }
 
 # Recap scopes

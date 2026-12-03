@@ -29,6 +29,7 @@ from .const import (
     CONF_EXCLUDED_PATTERNS,
     CONF_EXCLUDED_USERS,
     CONF_HOME_VISIBILITY,
+    CONF_ROLLUPS,
     DEFAULT_OPTIONS,
     DOMAIN,
     TITLE,
@@ -103,6 +104,7 @@ class WrappedOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_EXCLUDED_PATTERNS, default=current[CONF_EXCLUDED_PATTERNS]
                 ): TextSelector(TextSelectorConfig(multiple=True)),
+                vol.Required(CONF_ROLLUPS, default=current[CONF_ROLLUPS]): BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)
