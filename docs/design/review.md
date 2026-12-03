@@ -179,13 +179,14 @@ clock-time presentations were checked through their PNGs and shared production r
 
 ## Functional verification boundary
 
-The main thread verified 57 full browser cases before the timezone correction and all 18
-targeted source cases after it. Both HA 2026.1.3 and 2026.10.4 passed 135 backend tests with
-98.01% coverage; 54 personal/privacy/API tests were repeated successfully after the final
-eligibility hardening. Two real isolated MariaDB 11.4/PostgreSQL 17 fixture tests also passed,
-including own-actor counts, first/last timestamps and quarter-hour local-hour buckets. Ruff,
-formatting, strict typing and the frontend build pass. The documenter did not execute these
-suites; these results were checked by the main thread. Draft CI is pending. Native-device
+Implementation commit `9373684` passes all seven jobs in
+[CI run 47097156873](https://github.com/JustBeanie/ha-wrapped-integration/actions/runs/47097156873).
+Both HA 2026.1.3 and 2026.10.4 pass 135 backend tests with 97.94% coverage and 100% config-flow
+coverage. Two real isolated MariaDB 11.4/PostgreSQL 17 fixture tests pass, including own-actor
+counts, first/last timestamps and quarter-hour local-hour buckets. All 57 Chromium/WebKit
+browser cases pass, including the timezone correction. Ruff, formatting, strict typing,
+frontend build/bundle consistency, Hassfest and HACS checks pass. The documenter did not execute
+these suites; the main thread verified the CI results. The PR remains a draft, and native-device
 approval remains outside this record.
 
 ## Tooling, preserved system and checked files
@@ -207,5 +208,5 @@ This documenter checked `PRODUCT.md`, `DESIGN.md`, `.impeccable/design.json`,
 Impeccable `reference/document.md` contract. Evidence checked comprises the seven PNGs named
 above, `metrics.json` and `anti-slop.json` in the personal evidence directory. The only writes
 were the new `docs/design/personal-recaps.md` and this appended section. No outstanding scoped
-documentation or material visual issue was found; final suites/CI and native companion checks
-remain the explicit verification limits above.
+documentation or material visual issue was found. Native companion checks, remaining M4 work
+and real-instance measurements remain outside this extension's verdict.
