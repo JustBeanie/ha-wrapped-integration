@@ -295,6 +295,10 @@ stop has not yet been confirmed. An already saved version is not generated again
 - Action `ha_wrapped.generate`.
 - Diagnostics download, with user ids redacted.
 - A repair issue when the recorder's database schema hasn't been tested with this release.
+- A repair issue if enabled daily roll-ups fall more than seven completed local days behind.
+  A new installation gets seven completed days of grace. Only saved day contents in the current
+  home timezone count as progress; the index alone does not. The warning clears after collection
+  catches up, when roll-ups are disabled, or when the integration is removed.
 
 ## Known limitations
 
@@ -329,4 +333,10 @@ stop has not yet been confirmed. An already saved version is not generated again
 | "Another recap is being generated" | Only one runs at a time. Wait for it to finish |
 
 When you report a bug, attach the diagnostics download from **Settings → Devices & services → HA
-Wrapped → ⋮ → Download diagnostics**. User ids are already removed from it.
+Wrapped → ⋮ → Download diagnostics**. User and selected source IDs are redacted. The download
+includes recorder compatibility, job duration, collection health, and capability/coverage summaries
+from completed recaps already cached during this run. Coverage counts refer to the facts on those
+recap cards; unknown coverage remains unknown. Downloading diagnostics does not query recorder or
+load other saved years. It excludes card text, names, coordinates and source metadata. An empty
+generation summary after restart means no recap is currently cached; it does not mean there is no
+saved recap or historical data.

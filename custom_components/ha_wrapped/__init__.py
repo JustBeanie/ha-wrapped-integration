@@ -14,7 +14,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from .checkpoints import CheckpointStorage
-from .const import DOMAIN, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
+from .const import DOMAIN, ISSUE_STALE_ROLLUPS, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
 from .models import JobManager, WrappedConfigEntry, WrappedData
 from .observation_storage import ObservationStorage
 from .observations import ObservationCoordinator
@@ -143,6 +143,7 @@ async def _async_stop_runtime(runtime: WrappedData) -> None:
 async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
     """Clean up when the integration is removed."""
     ir.async_delete_issue(hass, DOMAIN, ISSUE_UNSUPPORTED_SCHEMA)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_STALE_ROLLUPS)
     await RecapStorage(hass, entry.entry_id).remove()
     await PrivacyPreferences(hass, entry.entry_id).async_remove()
     await RollupStorage(hass, entry.entry_id).remove()

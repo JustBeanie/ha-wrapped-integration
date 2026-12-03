@@ -57,6 +57,10 @@
     }
   },
   "issues": {
+    "stale_rollups": {
+      "title": "HA Wrapped's daily collection is behind",
+      "description": "Daily roll-ups are more than seven completed days behind. Check that Recorder is running and Home Assistant's storage is writable. HA Wrapped retries collection at startup and each night at 00:05. If you no longer want daily collection, turn off roll-ups in HA Wrapped's options."
+    },
     "unsupported_recorder_schema": {
       "title": "HA Wrapped hasn't been tested with this recorder version",
       "description": "Your recorder database uses schema version {version}; this release of HA Wrapped is tested with {supported}. Recaps still use long-term statistics. Detailed counts use Home Assistant's history helpers, with limited attribution and coverage, until HA Wrapped is updated."
