@@ -30,8 +30,8 @@ def statistics_coverage(ctx: PeriodContext, stats: Iterable[Statistic]) -> Cover
     ends = [item.last for item in items if item.last is not None]
     fraction = min((min(1.0, item.samples / hours) for item in items), default=0.0)
     return Coverage(
-        max(starts) if starts else None,
-        min(ends) if ends else None,
+        min(starts) if starts else None,
+        max(ends) if ends else None,
         fraction,
         "Observed hourly statistics; missing hours are not extrapolated.",
     )

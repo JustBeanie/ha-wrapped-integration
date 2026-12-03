@@ -26,7 +26,8 @@ consumption. The recorder helper handles meter resets through its normalised `su
 Removed entities remain eligible through their statistic IDs.
 
 Statistics coverage is the number of observed hourly records divided by hours in the requested
-period, including gaps. A composite uses the weakest input's coverage. Retained inventories
+period, including gaps. A composite uses the weakest input's coverage; its date bounds enclose
+all inputs so disjoint sensor histories never produce an inverted range. Retained inventories
 cannot establish historical completeness, so their coverage fraction is `null` with an explicit
 inventory limitation; ranking treats this as uncertain evidence.
 

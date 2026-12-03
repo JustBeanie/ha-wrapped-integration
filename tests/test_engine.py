@@ -199,6 +199,28 @@ def test_calendar_year_and_temperature_units() -> None:
     assert fact.value == pytest.approx(37)
 
 
+def test_composite_coverage_handles_disjoint_sensor_history() -> None:
+    """Extrema from different parts of the year must never produce inverted date bounds."""
+    ctx = context()
+    ctx = replace(ctx, period=year_period(2025, "UTC"))
+    early = replace(
+        ctx.inputs.statistics["temperature"],
+        first=START,
+        last=START + timedelta(days=1),
+        samples=24,
+    )
+    late = replace(
+        ctx.inputs.statistics["fahrenheit"],
+        first=START + timedelta(days=300),
+        last=START + timedelta(days=302),
+        samples=48,
+    )
+    coverage = statistics_coverage(ctx, [early, late])
+    assert coverage.start == early.first
+    assert coverage.end == late.last
+    assert coverage.fraction == pytest.approx(1 / 365)
+
+
 @pytest.mark.parametrize(
     ("unit", "device_class", "sid", "expected"),
     [
