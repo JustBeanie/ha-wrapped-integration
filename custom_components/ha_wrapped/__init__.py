@@ -73,10 +73,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
         bundle_url=bundle_url,
     )
     await entry.runtime_data.jobs.privacy.async_load()
-    entry.runtime_data.rollups = RollupCoordinator(hass, entry, entry.runtime_data.jobs)
-    entry.runtime_data.rollups.async_configure()
+    rollups = RollupCoordinator(hass, entry, entry.runtime_data.jobs)
+    entry.runtime_data.rollups = rollups
+    entry.async_on_unload(rollups.async_stop)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await async_register_frontend(hass, bundle_url)
+    rollups.async_configure()
     return True
 
 

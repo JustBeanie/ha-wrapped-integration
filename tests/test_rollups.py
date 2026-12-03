@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from homeassistant.auth.models import User
 from homeassistant.components.recorder import Recorder
 from homeassistant.components.recorder.db_schema import Events, States
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -27,7 +28,7 @@ from custom_components.ha_wrapped.engine.types import (
     Presence,
 )
 from custom_components.ha_wrapped.insights.personal import my_away_time
-from custom_components.ha_wrapped.models import JobState, RecapKey
+from custom_components.ha_wrapped.models import Job, JobState, Recap, RecapKey
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.privacy import PrivacyPreferences
 from custom_components.ha_wrapped.providers.access import SourcePolicy, async_source_policy
@@ -563,7 +564,7 @@ async def test_recap_waits_for_the_current_rollup_day(
         captured.set()
         await release.wait()
 
-    async def observe_build(job: object) -> object:
+    async def observe_build(job: Job) -> Recap:
         building.set()
         return await original_build(job)
 
@@ -583,3 +584,22 @@ async def test_recap_waits_for_the_current_rollup_day(
         await hass.async_block_till_done(wait_background_tasks=True)
     assert building.is_set()
     assert job.state is JobState.READY
+
+
+async def test_failed_frontend_setup_cannot_leave_a_rollup_timer(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, options={**DEFAULT_OPTIONS, CONF_ROLLUPS: True}
+    )
+    with patch(
+        "custom_components.ha_wrapped.async_register_frontend",
+        side_effect=RuntimeError("fixture setup failed"),
+    ):
+        assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    coordinator = config_entry.runtime_data.rollups
+    assert coordinator._remove_timer is None
+    assert not coordinator.running
