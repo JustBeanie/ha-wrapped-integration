@@ -144,7 +144,12 @@ recorder source and target version are revalidated. Explicit Stop is acknowledge
 durable request clearing; already committed versions are not regenerated. Setup retries unreadable
 recovery metadata, invalid requests are discarded, and administrator status omits stored identities.
 Reload joins in-flight privacy/source/Stop operations before a replacement runtime loads their state.
-Issue #29 remains open for the other source/entity/month caches and SQL time budgets. Scheduling,
+Recorder reads now use leased, bounded read-only sessions, including native statistics/history and
+Logbook helper paths. SQLite VM/busy deadlines and server statement limits preserve stricter
+settings and are cleaned up before a connection returns to HA. Read failures stop publication of
+partial facts; private parameters are hidden from SQL debug and helper-error logs. Compatibility,
+real query interruption and writable connection reuse are tested on SQLite, MariaDB and PostgreSQL.
+Issue #29 remains open for the other source/entity/month caches. Scheduling,
 share images, the removed-AI-entity repair and the large-instance performance exit check remain pending.
 Diagnostics now summarize cached capability/coverage evidence and job duration without exporting
 facts or private source metadata. Enabled daily roll-ups raise a repair after more than seven

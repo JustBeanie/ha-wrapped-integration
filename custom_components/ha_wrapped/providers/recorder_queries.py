@@ -14,7 +14,6 @@ from homeassistant.components.recorder.db_schema import (
     States,
     StatesMeta,
 )
-from homeassistant.components.recorder.util import session_scope
 from homeassistant.core import HomeAssistant
 from sqlalchemy import JSON, Integer, Select, case, cast, func, or_, select, type_coerce, union_all
 from sqlalchemy.orm import aliased
@@ -24,6 +23,7 @@ from sqlalchemy.sql.selectable import Subquery
 from custom_components.ha_wrapped.work import work_checkpoint
 
 from .attribution import ContextNode, merge_node
+from .query_budget import read_session
 
 CONTEXT_BATCH = 400
 ROW_BATCH = 512
@@ -256,7 +256,7 @@ def context_nodes(hass: HomeAssistant, ids: set[str]) -> dict[str, ContextNode]:
     """Use indexed context lookups; never load event payloads or state attributes."""
     found: dict[str, ContextNode] = {}
     ordered = sorted(ids)
-    with session_scope(hass=hass, read_only=True) as session:
+    with read_session(hass) as session:
         for offset in range(0, len(ordered), CONTEXT_BATCH):
             work_checkpoint()
             keys = [bytes.fromhex(key) for key in ordered[offset : offset + CONTEXT_BATCH]]
@@ -305,7 +305,7 @@ def context_nodes(hass: HomeAssistant, ids: set[str]) -> dict[str, ContextNode]:
 
 def aggregate_rows(hass: HomeAssistant, statement: Select[Any]) -> Iterator[Sequence[Any]]:
     """Stream small aggregate partitions; callers reduce each before fetching more."""
-    with session_scope(hass=hass, read_only=True) as session:
+    with read_session(hass) as session:
         work_checkpoint()
         for rows in session.execute(statement.execution_options(yield_per=ROW_BATCH)).partitions():
             work_checkpoint()

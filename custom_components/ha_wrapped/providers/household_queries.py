@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from homeassistant.components.recorder.util import session_scope
 from homeassistant.core import HomeAssistant
 from sqlalchemy import case, func, literal, select, union_all
 
 from custom_components.ha_wrapped.work import work_checkpoint
 
+from .query_budget import read_session
 from .recorder_queries import INVALID, state_intervals
 from .recording import RecordingWindow
 
@@ -46,7 +46,7 @@ def household_intervals(
         func.sum(case((known & (totals.c.home == 0), totals.c.seconds), else_=0)),
         func.sum(case((known, totals.c.seconds), else_=0)),
     ).where(totals.c.seconds > 0)
-    with session_scope(hass=hass, read_only=True) as session:
+    with read_session(hass) as session:
         home_ids = set(
             session.scalars(select(valid.c.entity_id).where(valid.c.state == "home").distinct())
         )

@@ -7,12 +7,13 @@ from datetime import UTC, datetime
 
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.db_schema import RecorderRuns, States, StatesMeta
-from homeassistant.components.recorder.util import session_scope
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from sqlalchemy import func, or_, select
 
 from custom_components.ha_wrapped.const import SUPPORTED_SCHEMA_VERSIONS
+
+from .query_budget import read_session
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +40,7 @@ def recording_windows(
     manager = recorder.recorder_runs_manager
     current = manager.current.run_id if manager.active else None
     result: list[RecordingWindow] = []
-    with session_scope(hass=hass, read_only=True) as session:
+    with read_session(hass) as session:
         rows = session.execute(
             select(
                 RecorderRuns.run_id,
@@ -84,7 +85,7 @@ def has_boundary(
     """Never carry a state observed before a shutdown into a new recording session."""
     if session_start == datetime.min.replace(tzinfo=UTC):
         return True
-    with session_scope(hass=hass, read_only=True) as session:
+    with read_session(hass) as session:
         stamp = session.scalar(
             select(func.max(States.last_updated_ts))
             .join(StatesMeta)

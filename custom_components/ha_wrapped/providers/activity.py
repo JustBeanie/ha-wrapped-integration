@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from zoneinfo import ZoneInfo
 
-from homeassistant.components.recorder import get_instance, history
+from homeassistant.components.recorder import get_instance
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -23,8 +23,11 @@ from custom_components.ha_wrapped.engine.types import (
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
 
+from . import recorder_helpers as history
 from .access import SourcePolicy
 from .attribution import UNKNOWN, Attribution, ContextResolver
+from .query_budget import read_session
+from .recorder_helpers import logbook_events
 from .recording import RecordingWindow, has_boundary, intersect, recording_windows
 
 ENTITY_BATCH = 128
@@ -210,16 +213,37 @@ class ActivityProvider:
 
     def _sql_metadata(self) -> tuple[float | None, float | None, list[str]]:
         from homeassistant.components.recorder.db_schema import Events, States, StatesMeta  # noqa: PLC0415
-        from homeassistant.components.recorder.util import session_scope  # noqa: PLC0415
-        from sqlalchemy import func, select  # noqa: PLC0415
+        from sqlalchemy import select  # noqa: PLC0415
 
-        with session_scope(hass=self.hass, read_only=True) as session:
+        with read_session(self.hass) as session:
             oldest, newest = session.execute(
-                select(func.min(States.last_updated_ts), func.max(States.last_updated_ts))
+                select(
+                    select(States.last_updated_ts)
+                    .where(States.last_updated_ts.is_not(None))
+                    .order_by(States.last_updated_ts)
+                    .limit(1)
+                    .scalar_subquery(),
+                    select(States.last_updated_ts)
+                    .where(States.last_updated_ts.is_not(None))
+                    .order_by(States.last_updated_ts.desc())
+                    .limit(1)
+                    .scalar_subquery(),
+                )
             ).one()
             work_checkpoint()
             event_first, event_last = session.execute(
-                select(func.min(Events.time_fired_ts), func.max(Events.time_fired_ts))
+                select(
+                    select(Events.time_fired_ts)
+                    .where(Events.time_fired_ts.is_not(None))
+                    .order_by(Events.time_fired_ts)
+                    .limit(1)
+                    .scalar_subquery(),
+                    select(Events.time_fired_ts)
+                    .where(Events.time_fired_ts.is_not(None))
+                    .order_by(Events.time_fired_ts.desc())
+                    .limit(1)
+                    .scalar_subquery(),
+                )
             ).one()
             earliest = [value for value in (oldest, event_first) if value is not None]
             latest = [value for value in (newest, event_last) if value is not None]
@@ -236,7 +260,6 @@ class ActivityProvider:
         self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime
     ) -> None:
         from homeassistant.components.recorder.db_schema import States, StatesMeta  # noqa: PLC0415
-        from homeassistant.components.recorder.util import session_scope  # noqa: PLC0415
         from sqlalchemy import or_, select  # noqa: PLC0415
 
         from .recorder_queries import (  # noqa: PLC0415
@@ -246,7 +269,7 @@ class ActivityProvider:
             context_nodes,
         )
 
-        with session_scope(hass=self.hass, read_only=True) as session:
+        with read_session(self.hass) as session:
             contexts = list(
                 session.scalars(
                     select(States.context_id_bin)
@@ -470,12 +493,11 @@ class ActivityProvider:
 
     def _sql_events(self, ctx: PeriodContext, start: datetime, end: datetime) -> None:
         from homeassistant.components.recorder.db_schema import Events, EventTypes  # noqa: PLC0415
-        from homeassistant.components.recorder.util import session_scope  # noqa: PLC0415
         from sqlalchemy import select  # noqa: PLC0415
 
         from .recorder_queries import EVENT_TYPES, aggregate_rows, context_nodes, event_statement  # noqa: PLC0415
 
-        with session_scope(hass=self.hass, read_only=True) as session:
+        with read_session(self.hass) as session:
             contexts = list(
                 session.scalars(
                     select(Events.context_id_bin)
@@ -657,11 +679,7 @@ class ActivityProvider:
                 "Logbook is not loaded; fallback event counts are unavailable."
             )
             return
-        from homeassistant.components.logbook.processor import EventProcessor  # noqa: PLC0415
-
-        records = EventProcessor(
-            self.hass, ("automation_triggered", "script_started"), timestamp=True
-        ).get_events(start - timedelta(microseconds=1), end)
+        records = logbook_events(self.hass, start - timedelta(microseconds=1), end)
         for record in records:
             entity_id = record.get("entity_id")
             domain = record.get("domain")
