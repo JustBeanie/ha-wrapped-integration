@@ -1,0 +1,560 @@
+{
+  "cards": [
+    {
+      "id": "intro",
+      "visual": "intro",
+      "headline": "Your Home Wrapped",
+      "period": {
+        "start": "2025-01-01T00:00:00+00:00",
+        "end": "2026-01-01T00:00:00+00:00",
+        "timezone": "UTC"
+      },
+      "insight_count": 14
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.solar",
+      "subline": "672.00 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 672.0,
+        "unit": "kWh",
+        "subject": "sensor.solar",
+        "label": "sensor.solar",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.solar"
+          ]
+        }
+      },
+      "id": "c590b0366cf1d8ac"
+    },
+    {
+      "insight_id": "co2_peak",
+      "category": "comfort",
+      "visual": "big_number",
+      "headline": "sensor.co2",
+      "subline": "899.99 ppm",
+      "fact": {
+        "insight_id": "co2_peak",
+        "value": 899.98764,
+        "unit": "ppm",
+        "subject": "sensor.co2",
+        "label": "sensor.co2",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "date": "2025-01-05T12:00:00+00:00",
+          "statistic_ids": [
+            "sensor.co2"
+          ]
+        }
+      },
+      "id": "a1b221d3c65a7279"
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.grid",
+      "subline": "336.00 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 336.0,
+        "unit": "kWh",
+        "subject": "sensor.grid",
+        "label": "sensor.grid",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.grid"
+          ]
+        }
+      },
+      "id": "1e37232d10a51541"
+    },
+    {
+      "insight_id": "humidity_range",
+      "category": "comfort",
+      "visual": "comparison",
+      "headline": "Recorded humidity range",
+      "subline": "61.00 %",
+      "fact": {
+        "insight_id": "humidity_range",
+        "value": 60.997991,
+        "unit": "%",
+        "subject": "sensor.humidity",
+        "label": "Recorded humidity range",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "minimum": 39.01366992767662,
+          "statistic_ids": [
+            "sensor.humidity"
+          ]
+        }
+      },
+      "id": "7153265611fcf1fd"
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.export",
+      "subline": "168.00 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 168.0,
+        "unit": "kWh",
+        "subject": "sensor.export",
+        "label": "sensor.export",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.export"
+          ]
+        }
+      },
+      "id": "ecfd8bf13c58c932"
+    },
+    {
+      "insight_id": "temperature_extremes",
+      "category": "comfort",
+      "visual": "comparison",
+      "headline": "Hottest and coldest recorded days",
+      "subline": "25.99 °C",
+      "fact": {
+        "insight_id": "temperature_extremes",
+        "value": 25.985859,
+        "unit": "°C",
+        "subject": null,
+        "label": "Hottest and coldest recorded days",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "maximum_subject": "sensor.temperature",
+          "minimum_subject": "sensor.temperature",
+          "minimum": 19.017366,
+          "maximum_date": "2025-01-06",
+          "minimum_date": "2025-01-12",
+          "statistic_ids": [
+            "sensor.temperature"
+          ]
+        }
+      },
+      "id": "24cd1bbf72374db0"
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.device",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.device",
+        "label": "sensor.device",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.device"
+          ]
+        }
+      },
+      "id": "6bbb8a906b57e634"
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0026",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0026",
+        "label": "sensor.fixture_energy_0026",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.fixture_energy_0026"
+          ]
+        }
+      },
+      "id": "0399bae2873fce1e"
+    },
+    {
+      "insight_id": "batteries_replaced",
+      "category": "devices",
+      "visual": "big_number",
+      "headline": "Possible battery replacements",
+      "subline": "1.00 count",
+      "fact": {
+        "insight_id": "batteries_replaced",
+        "value": 1.0,
+        "unit": "count",
+        "subject": "sensor.battery",
+        "label": "Possible battery replacements",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "method": "Hourly mean increased by at least 40 percentage points; charging can also qualify.",
+          "statistic_ids": [
+            "sensor.battery"
+          ]
+        }
+      },
+      "id": "b3e600f50e7e2dcb"
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0096",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0096",
+        "label": "sensor.fixture_energy_0096",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.fixture_energy_0096"
+          ]
+        }
+      },
+      "id": "a81a28b5faf19be1"
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0053",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0053",
+        "label": "sensor.fixture_energy_0053",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.fixture_energy_0053"
+          ]
+        }
+      },
+      "id": "566fb624151f2723"
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0025",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0025",
+        "label": "sensor.fixture_energy_0025",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.fixture_energy_0025"
+          ]
+        }
+      },
+      "id": "4d7d5695ade3aec9"
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0069",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0069",
+        "label": "sensor.fixture_energy_0069",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.fixture_energy_0069"
+          ]
+        }
+      },
+      "id": "7e98a3066dc6fb8e"
+    },
+    {
+      "insight_id": "energy_totals",
+      "category": "energy",
+      "visual": "big_number",
+      "headline": "sensor.fixture_energy_0074",
+      "subline": "33.60 kWh",
+      "fact": {
+        "insight_id": "energy_totals",
+        "value": 33.6,
+        "unit": "kWh",
+        "subject": "sensor.fixture_energy_0074",
+        "label": "sensor.fixture_energy_0074",
+        "period": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2026-01-01T00:00:00+00:00",
+          "timezone": "UTC"
+        },
+        "sources": [
+          "S1"
+        ],
+        "coverage": {
+          "start": "2025-01-01T00:00:00+00:00",
+          "end": "2025-01-15T00:00:00+00:00",
+          "fraction": 0.038356,
+          "note": "Observed hourly statistics; missing hours are not extrapolated."
+        },
+        "comparison": null,
+        "details": {
+          "group": "meter",
+          "statistic_ids": [
+            "sensor.fixture_energy_0074"
+          ]
+        }
+      },
+      "id": "0be6ad3430bc0f43"
+    },
+    {
+      "id": "summary",
+      "visual": "summary_grid",
+      "headline": "Your home at a glance",
+      "card_ids": [
+        "c590b0366cf1d8ac",
+        "a1b221d3c65a7279",
+        "1e37232d10a51541",
+        "7153265611fcf1fd",
+        "ecfd8bf13c58c932",
+        "24cd1bbf72374db0",
+        "6bbb8a906b57e634",
+        "0399bae2873fce1e",
+        "b3e600f50e7e2dcb",
+        "a81a28b5faf19be1",
+        "566fb624151f2723",
+        "4d7d5695ade3aec9",
+        "7e98a3066dc6fb8e",
+        "0be6ad3430bc0f43"
+      ]
+    },
+    {
+      "id": "outro",
+      "visual": "outro",
+      "headline": "That's your Home Wrapped",
+      "subline": "Based on recorded data, with coverage shown on every insight."
+    }
+  ],
+  "skipped": {
+    "self_sufficiency": "Missing capabilities: energy",
+    "top_consumer": "Missing capabilities: energy",
+    "devices_added": "Missing capabilities: registries",
+    "integrations_added": "Missing capabilities: registries",
+    "backups_taken": "Missing capabilities: backups"
+  },
+  "capabilities": [
+    "statistics"
+  ]
+}

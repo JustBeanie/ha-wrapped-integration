@@ -14,6 +14,7 @@ from .const import DOMAIN, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
 from .models import JobManager, WrappedConfigEntry, WrappedData
 from .panel import async_register_frontend, async_register_static, async_unregister_frontend
 from .services import async_setup_services
+from .storage import RecapStorage
 from .websocket_api import async_register as async_register_websocket
 
 _LOGGER = logging.getLogger(__name__)
@@ -81,3 +82,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
 async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
     """Clean up when the integration is removed."""
     ir.async_delete_issue(hass, DOMAIN, ISSUE_UNSUPPORTED_SCHEMA)
+    await RecapStorage(hass, entry.entry_id).remove()

@@ -243,7 +243,8 @@ renderer, the ranker and the AI ever see.
    coverage confidence (facts based on 9 days of data score lower than 365-day ones), and diversity
    (penalise a second card from the same category or entity).
 3. Fixed story shape: intro → 8 to 14 ranked cards → archetype → summary grid → outro. Some
-   cards are "pinned" if available (totals, archetype).
+   cards are "pinned" if available (totals, archetype). When fewer facts are available, show a
+   shorter story; never pad it. No facts produces a clear waiting-for-data state.
 4. Same data in, same story out. Ranking is seeded by period and scope so it's reproducible.
 
 ### 6.3 Archetypes
@@ -285,8 +286,8 @@ attributed actions after 22:00), *Automator* (share of changes caused by automat
 | chores | To-do items completed, calendar events attended | S11 |
 | social | Your share of the household's manual actions (only if every user involved opts in) | S4 |
 
-The catalogue moves to `docs/INSIGHTS.md` once M2 starts; every new insight must declare its sources
-and a test fixture.
+The implemented catalogue is in [INSIGHTS.md](INSIGHTS.md); every new insight must declare its
+sources and a test fixture.
 
 ## 7. AI narration with AI Task
 

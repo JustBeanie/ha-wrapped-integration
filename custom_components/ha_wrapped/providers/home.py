@@ -1,0 +1,133 @@
+"""Registry, energy, user and system sources; optional inputs stay optional."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from homeassistant.components.backup import async_get_manager as async_get_backup_manager
+from homeassistant.components.energy.data import async_get_manager as async_get_energy_manager
+from homeassistant.const import __version__
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.util import dt as dt_util
+
+from custom_components.ha_wrapped.engine.types import Capability, PeriodContext
+
+PLACEHOLDER_YEAR = 1970
+
+
+class RegistryProvider:
+    """S5: creation dates from devices and config entries, excluding placeholders."""
+
+    id = "S5"
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Bind the provider."""
+        self.hass = hass
+
+    async def collect(self, ctx: PeriodContext) -> None:
+        """Read the in-memory registries, never entity creation churn."""
+        devices = dr.async_get(self.hass).devices
+        entries = devices.values() if isinstance(devices, Mapping) else devices
+        ctx.inputs.devices = tuple(
+            item.created_at for item in entries if item.created_at.year > PLACEHOLDER_YEAR
+        )
+        ctx.inputs.integrations = tuple(
+            item.created_at
+            for item in self.hass.config_entries.async_entries()
+            if item.domain != "ha_wrapped" and item.created_at.year > PLACEHOLDER_YEAR
+        )
+        ctx.inputs.capabilities.add(Capability.REGISTRIES)
+
+
+class EnergyProvider:
+    """S6: identify meters using the user's energy preferences, without guessing."""
+
+    id = "S6"
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Bind the provider."""
+        self.hass = hass
+
+    async def collect(self, ctx: PeriodContext) -> None:
+        """No setup means no household energy claims; individual meters still work."""
+        if "energy" not in self.hass.config.components:
+            ctx.inputs.unavailable[self.id] = "Energy dashboard is not configured."
+            return
+        manager = await async_get_energy_manager(self.hass)
+        if not (prefs := manager.data):
+            ctx.inputs.unavailable[self.id] = "Energy preferences are empty."
+            return
+        groups: dict[str, list[str]] = {
+            "import": [],
+            "export": [],
+            "solar": [],
+            "device": [],
+            "battery": [],
+        }
+        for typed_source in prefs["energy_sources"]:
+            # HA 2026.10 migrated grid flow lists to one import/export pair per source.
+            source: dict[str, Any] = dict(typed_source)
+            if source["type"] == "grid":
+                groups["import"].extend(
+                    flow["stat_energy_from"] for flow in source.get("flow_from", [])
+                )
+                groups["export"].extend(
+                    flow["stat_energy_to"] for flow in source.get("flow_to", [])
+                )
+                if imported := source.get("stat_energy_from"):
+                    groups["import"].append(imported)
+                if exported := source.get("stat_energy_to"):
+                    groups["export"].append(exported)
+            elif source["type"] == "solar":
+                groups["solar"].append(source["stat_energy_from"])
+            elif source["type"] == "battery":
+                groups["battery"].append(source["stat_energy_from"])
+        groups["device"].extend(item["stat_consumption"] for item in prefs["device_consumption"])
+        ctx.inputs.energy = {key: tuple(sorted(set(ids))) for key, ids in groups.items()}
+        ctx.inputs.capabilities.add(Capability.ENERGY)
+
+
+class UserProvider:
+    """S7: capability probe only; home facts never contain user identities."""
+
+    id = "S7"
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Bind the provider."""
+        self.hass = hass
+
+    async def collect(self, ctx: PeriodContext) -> None:
+        """Count eligible users without persisting IDs or names."""
+        users = await self.hass.auth.async_get_users()
+        ctx.inputs.user_count = sum(not user.system_generated and user.is_active for user in users)
+        ctx.inputs.capabilities.add(Capability.USERS)
+
+
+class SystemProvider:
+    """S8: system metadata and the retained backup inventory where available."""
+
+    id = "S8"
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Bind the provider."""
+        self.hass = hass
+
+    async def collect(self, ctx: PeriodContext) -> None:
+        """Read backup dates only; absence never prevents a statistics recap."""
+        ctx.inputs.core_version = __version__
+        ctx.inputs.capabilities.add(Capability.SYSTEM)
+        if "backup" not in self.hass.config.components:
+            ctx.inputs.unavailable[self.id] = "Backup inventory is unavailable."
+            return
+        backups, errors = await async_get_backup_manager(self.hass).async_get_backups()
+        if errors:
+            ctx.inputs.unavailable[self.id] = "Some backup agents could not be read."
+        dates = [
+            dt_util.as_utc(date)
+            for backup in backups.values()
+            if (date := dt_util.parse_datetime(backup.date)) is not None
+        ]
+        ctx.inputs.backups = tuple(sorted(dates))
+        ctx.inputs.capabilities.add(Capability.BACKUPS)
