@@ -65,11 +65,12 @@ def _fact(  # noqa: PLR0917 -- the common Fact constructor contract
 def _energy_group(ctx: PeriodContext, group: str) -> list[Statistic]:
     ids = ctx.inputs.energy.get(group, ())
     # Missing configured meters must not silently turn a household total into a partial sum.
-    if not ids or any(sid not in ctx.inputs.statistics for sid in ids):
+    if not ids or any(
+        sid not in ctx.inputs.statistics or ctx.inputs.statistics[sid].kind != "energy"
+        for sid in ids
+    ):
         return []
-    return [
-        ctx.inputs.statistics[sid] for sid in ids if ctx.inputs.statistics[sid].kind == "energy"
-    ]
+    return [ctx.inputs.statistics[sid] for sid in ids]
 
 
 def _kwh(stats: Iterable[Statistic]) -> float:
@@ -109,15 +110,19 @@ def energy_totals(ctx: PeriodContext) -> list[Fact]:
 
 
 def self_sufficiency(ctx: PeriodContext) -> list[Fact]:
-    """Solar used locally as a share of consumption, with a complete meter balance."""
+    """Compute consumption covered without grid import, including net battery storage."""
     grid, solar = _energy_group(ctx, "import"), _energy_group(ctx, "solar")
     exported = _energy_group(ctx, "export")
     # Export and battery storage must be known: do not assume missing flows are zero.
-    if not grid or not solar or not exported or ctx.inputs.energy.get("battery"):
+    if not grid or not solar or not exported:
         return []
-    consumed = _kwh(grid) + _kwh(solar) - _kwh(exported)
-    local = _kwh(solar) - _kwh(exported)
-    stats = grid + solar + exported
+    charged = _energy_group(ctx, "battery_charge")
+    discharged = _energy_group(ctx, "battery_discharge")
+    if ctx.inputs.energy.get("battery") and (not charged or not discharged):
+        return []
+    local = _kwh(solar) + _kwh(discharged) - _kwh(exported) - _kwh(charged)
+    consumed = _kwh(grid) + local
+    stats = grid + solar + exported + charged + discharged
     coverage = statistics_coverage(ctx, stats)
     windows = {(item.first, item.last, item.samples) for item in stats}
     if consumed <= 0 or local < 0 or len(windows) != 1 or not coverage.fraction:
@@ -127,7 +132,7 @@ def self_sufficiency(ctx: PeriodContext) -> list[Fact]:
         "self_sufficiency",
         min(100.0, 100 * local / consumed),
         "%",
-        "Electricity supplied by your solar",
+        "Electricity supplied without grid import",
         stats,
     )
     return [

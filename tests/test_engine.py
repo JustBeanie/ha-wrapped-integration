@@ -122,7 +122,7 @@ async def test_ten_insight_calculations_and_story() -> None:
 
 
 @pytest.mark.parametrize(
-    "missing", ["grid", "solar", "export", "battery", "gap", "zero", "negative"]
+    "missing", ["grid", "solar", "export", "battery", "gap", "zero", "negative", "unit"]
 )
 async def test_energy_balance_requires_complete_inputs(missing: str) -> None:
     """Never invent missing grid/export flows or use incompatible coverage for a ratio."""
@@ -135,6 +135,8 @@ async def test_energy_balance_requires_complete_inputs(missing: str) -> None:
         ctx.inputs.statistics["solar"].samples = 2
     elif missing == "zero":
         ctx.inputs.statistics["export"].total = 30
+    elif missing == "unit":
+        ctx.inputs.statistics["grid"].kind = "humidity"
     else:
         ctx.inputs.statistics["export"].total = 25
     assert await INSIGHTS[1].compute(ctx) == []
@@ -162,6 +164,26 @@ async def test_sparse_sources_and_coverage() -> None:
     for insight in INSIGHTS[:6] + INSIGHTS[8:9]:
         assert await insight.compute(ctx) == []
     assert assemble(ctx, [])[0]["id"] == "empty"
+
+
+async def test_self_sufficiency_accounts_for_battery_storage() -> None:
+    """Stored energy charged/discharged changes household consumption, not solar production."""
+    ctx = context()
+    for sid, value in (("charge", 2), ("discharge", 7)):
+        ctx.inputs.statistics[sid] = replace(
+            ctx.inputs.statistics["grid"], statistic_id=sid, total=value
+        )
+    ctx.inputs.energy.update(
+        {
+            "battery": ("discharge",),
+            "battery_charge": ("charge",),
+            "battery_discharge": ("discharge",),
+        }
+    )
+    fact = (await INSIGHTS[1].compute(ctx))[0]
+    assert fact.value == pytest.approx(100 * 20 / 30)
+    assert fact.sources == ("S1", "S6")
+    assert fact.details["statistic_ids"] == ["charge", "discharge", "export", "grid", "solar"]
 
 
 def test_calendar_year_and_temperature_units() -> None:
@@ -276,7 +298,7 @@ async def test_home_providers(hass: HomeAssistant, config_entry: MockConfigEntry
             "energy_sources": [
                 {"type": "grid", **grid},
                 {"type": "solar", "stat_energy_from": "solar"},
-                {"type": "battery", "stat_energy_from": "battery"},
+                {"type": "battery", "stat_energy_from": "battery", "stat_energy_to": "charge"},
                 {"type": "gas"},
             ],
             "device_consumption": [{"stat_consumption": "device"}],

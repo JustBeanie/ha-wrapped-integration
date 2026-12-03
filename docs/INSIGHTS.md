@@ -8,7 +8,7 @@ of a whole year. Personal insights arrive in M4.
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
 | `energy_totals` | Differences in HA's normalised cumulative sum, in kWh; grid import/export and solar use configured meter groups | S1, S6 when configured | Without Energy preferences, each energy meter gets its own labelled fact; meters are never added together into a guessed household total |
-| `self_sufficiency` | `(solar − export) / (import + solar − export) × 100` | S1, S6 | Requires all three flows, positive consumption and matching observed windows on every input; battery configurations are skipped until a complete storage balance is available |
+| `self_sufficiency` | `100 × (consumption − grid import) / consumption`, where consumption is import + solar + battery discharge − export − battery charge | S1, S6 | Requires complete configured flows, positive consumption and matching observed windows on every input; reports energy covered without grid imports during this period, without tracing the original source of stored charge |
 | `top_consumer` | Highest recorded kWh among configured individual-device meters; includes the top five | S1, S6 | Wh/kWh/MWh are normalised; unconfigured devices are not guessed |
 | `temperature_extremes` | Highest maximum and lowest minimum, with sensor names and local dates | S1 | C/F/K converted to °C for comparison; recorded extrema, not daily average temperatures |
 | `humidity_range` | Lowest minimum and highest maximum from humidity statistics | S1 | A percent-valued sensor needs humidity classification |

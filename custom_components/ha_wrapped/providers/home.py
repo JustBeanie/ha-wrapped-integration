@@ -65,6 +65,8 @@ class EnergyProvider:
             "solar": [],
             "device": [],
             "battery": [],
+            "battery_charge": [],
+            "battery_discharge": [],
         }
         for typed_source in prefs["energy_sources"]:
             # HA 2026.10 migrated grid flow lists to one import/export pair per source.
@@ -84,6 +86,9 @@ class EnergyProvider:
                 groups["solar"].append(source["stat_energy_from"])
             elif source["type"] == "battery":
                 groups["battery"].append(source["stat_energy_from"])
+                groups["battery_discharge"].append(source["stat_energy_from"])
+                if charged := source.get("stat_energy_to"):
+                    groups["battery_charge"].append(charged)
         groups["device"].extend(item["stat_consumption"] for item in prefs["device_consumption"])
         ctx.inputs.energy = {key: tuple(sorted(set(ids))) for key, ids in groups.items()}
         ctx.inputs.capabilities.add(Capability.ENERGY)
