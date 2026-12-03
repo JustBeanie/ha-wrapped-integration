@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "HA Wrapped turns your home's history into a year-in-review story. It reads the recorder, long-term statistics and registries, and adds a **Wrapped** item to the sidebar. Nothing leaves your home unless you turn on AI narration later."
+      }
+    },
+    "abort": {
+      "recorder_not_ready": "The recorder isn't ready yet. Try again once Home Assistant has finished starting.",
+      "single_instance_allowed": "Already configured. Only a single configuration possible."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Who sees what",
+        "data": {
+          "home_wrapped_visibility": "Who can see Home Wrapped",
+          "admins_can_view_user_wrapped": "Admins can see other users' Wrapped",
+          "excluded_users": "Leave these users out"
+        },
+        "data_description": {
+          "home_wrapped_visibility": "Home Wrapped covers the whole house: energy, devices, automations.",
+          "admins_can_view_user_wrapped": "Off by default. Even admins only see their own My Wrapped unless this is on.",
+          "excluded_users": "These users get no My Wrapped and are left out of household totals that name people."
+        }
+      }
+    }
+  },
+  "selector": {
+    "home_wrapped_visibility": {
+      "options": {
+        "admins": "Administrators only",
+        "everyone": "Everyone"
+      }
+    },
+    "scope": {
+      "options": {
+        "home": "Home Wrapped",
+        "user": "My Wrapped"
+      }
+    }
+  },
+  "issues": {
+    "unsupported_recorder_schema": {
+      "title": "HA Wrapped hasn't been tested with this recorder version",
+      "description": "Your recorder database uses schema version {version}; this release of HA Wrapped is tested with {supported}. Recaps still work from long-term statistics, but detailed counting is turned off until HA Wrapped is updated."
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "HA Wrapped is not set up."
+    },
+    "recorder_not_ready": {
+      "message": "The recorder is not ready yet."
+    },
+    "invalid_year": {
+      "message": "That year is outside the supported range."
+    },
+    "user_required": {
+      "message": "A user is required for a user recap when the action is not run by a user."
+    },
+    "unknown_user": {
+      "message": "That user does not exist or cannot have a Wrapped."
+    },
+    "already_running": {
+      "message": "Another recap is being generated. Try again when it has finished."
+    }
+  },
+  "services": {
+    "generate": {
+      "name": "Generate",
+      "description": "Generates a recap for the home or for one user.",
+      "fields": {
+        "scope": {
+          "name": "Scope",
+          "description": "Home Wrapped for the whole house, or My Wrapped for one user."
+        },
+        "year": {
+          "name": "Year",
+          "description": "The year to cover. Defaults to this year in December and last year otherwise."
+        },
+        "user_id": {
+          "name": "User ID",
+          "description": "For a user recap: whose. Defaults to the user running the action."
+        }
+      }
+    }
+  }
+}

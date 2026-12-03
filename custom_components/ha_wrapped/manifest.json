@@ -1,0 +1,15 @@
+{
+  "domain": "ha_wrapped",
+  "name": "HA Wrapped",
+  "codeowners": ["@JustBeanie"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "recorder", "websocket_api"],
+  "documentation": "https://github.com/JustBeanie/ha-wrapped/blob/master/docs/USER-GUIDE.md",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/JustBeanie/ha-wrapped/issues",
+  "quality_scale": "platinum",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

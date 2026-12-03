@@ -1,0 +1,90 @@
+"""Config and options flow for HA Wrapped."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.recorder import get_instance
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
+
+from ._compat import vol
+from .const import (
+    CONF_ADMINS_VIEW_USERS,
+    CONF_EXCLUDED_USERS,
+    CONF_HOME_VISIBILITY,
+    DEFAULT_OPTIONS,
+    DOMAIN,
+    TITLE,
+    VISIBILITY_ADMINS,
+    VISIBILITY_EVERYONE,
+)
+from .models import WrappedConfigEntry
+from .permissions import eligible_user
+
+
+class WrappedConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Set up HA Wrapped. There is nothing to enter; the flow checks the recorder."""
+
+    VERSION = 1
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Confirm setup after checking the recorder is running."""
+        ready = get_instance(self.hass).async_db_ready
+        if not ready.done() or not ready.result():
+            return self.async_abort(reason="recorder_not_ready")
+        if user_input is not None:
+            return self.async_create_entry(title=TITLE, data={}, options=dict(DEFAULT_OPTIONS))
+        return self.async_show_form(step_id="user")
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: WrappedConfigEntry) -> WrappedOptionsFlow:
+        """Return the options flow."""
+        return WrappedOptionsFlow()
+
+
+class WrappedOptionsFlow(OptionsFlow):
+    """Who may see what, and who is left out."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show and save the options."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+
+        users = [u for u in await self.hass.auth.async_get_users() if eligible_user(u)]
+        user_options = [SelectOptionDict(value=u.id, label=u.name or u.id) for u in users]
+        current = {**DEFAULT_OPTIONS, **self.config_entry.options}
+        known_ids = {u.id for u in users}
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_HOME_VISIBILITY, default=current[CONF_HOME_VISIBILITY]
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[VISIBILITY_ADMINS, VISIBILITY_EVERYONE],
+                        translation_key=CONF_HOME_VISIBILITY,
+                        mode=SelectSelectorMode.LIST,
+                    )
+                ),
+                vol.Required(
+                    CONF_ADMINS_VIEW_USERS, default=current[CONF_ADMINS_VIEW_USERS]
+                ): BooleanSelector(),
+                vol.Optional(
+                    CONF_EXCLUDED_USERS,
+                    default=[u for u in current[CONF_EXCLUDED_USERS] if u in known_ids],
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=user_options, multiple=True, mode=SelectSelectorMode.DROPDOWN
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

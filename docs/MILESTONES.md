@@ -46,6 +46,11 @@ commit-delay measurements. They run on the M1 dev instance, so M0 closes when th
 - `hacs.json`; CI: hassfest, HACS validation, ruff, `mypy --strict`, pytest with coverage gate,
   frontend lint/type-check/build, and a check that the committed bundle matches the source.
 
+**Status (2026-12-03):** built. 41 tests at 100 % coverage on HA 2026.1.3 and 2026.10.4, ruff and
+`mypy --strict` clean, and checked by hand on a throwaway HA 2026.12.0 (`tools/dev/throwaway-ha.sh`).
+Supporting both 2026.1 and 2026.10+ needed one shim: HA 2026.10 replaced voluptuous with probatio
+(`_compat.py`). Recaps are empty placeholders kept in memory until M2.
+
 ## M2: Engine + Home Wrapped (statistics only)
 
 - Provider interface and capability probe; S1 statistics (on the recorder executor), S5 registries,

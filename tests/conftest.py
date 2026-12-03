@@ -1,0 +1,59 @@
+"""Fixtures for HA Wrapped tests."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Generator
+from typing import Any
+from unittest.mock import patch
+
+from homeassistant.components.recorder import Recorder
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.ha_wrapped.const import DEFAULT_OPTIONS, DOMAIN
+from custom_components.ha_wrapped.models import Job, JobManager, Recap
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(
+    recorder_mock: Recorder, enable_custom_integrations: None
+) -> None:
+    """Start an in-memory recorder (before hass) and load custom integrations in every test."""
+
+
+@pytest.fixture
+def options() -> dict[str, Any]:
+    """Options for the config entry; override per test."""
+    return dict(DEFAULT_OPTIONS)
+
+
+@pytest.fixture
+def config_entry(options: dict[str, Any]) -> MockConfigEntry:
+    """Return an unadded config entry."""
+    return MockConfigEntry(domain=DOMAIN, title="HA Wrapped", data={}, options=options)
+
+
+@pytest.fixture
+async def setup_integration(hass: HomeAssistant, config_entry: MockConfigEntry) -> MockConfigEntry:
+    """Set up the integration with a running recorder."""
+    config_entry.add_to_hass(hass)
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    return config_entry
+
+
+@pytest.fixture
+def blocked_job() -> Generator[asyncio.Event]:
+    """Make jobs wait until the returned event is set."""
+    release = asyncio.Event()
+    original = JobManager._async_build
+
+    async def _wait(self: JobManager, job: Job) -> Recap:
+        await release.wait()
+        return await original(self, job)
+
+    with patch.object(JobManager, "_async_build", _wait):
+        yield release

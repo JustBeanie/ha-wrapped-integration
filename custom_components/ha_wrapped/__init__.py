@@ -1,0 +1,83 @@
+"""HA Wrapped: a year-in-review story for your home and for each user."""
+
+from __future__ import annotations
+
+import logging
+
+from homeassistant.components.recorder import get_instance
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
+from homeassistant.helpers.typing import ConfigType
+
+from .const import DOMAIN, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
+from .models import JobManager, WrappedConfigEntry, WrappedData
+from .panel import async_register_frontend, async_register_static, async_unregister_frontend
+from .services import async_setup_services
+from .websocket_api import async_register as async_register_websocket
+
+_LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register WebSocket commands and actions once per run."""
+    async_register_websocket(hass)
+    async_setup_services(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> bool:
+    """Set up HA Wrapped from a config entry."""
+    recorder = get_instance(hass)
+    ready = recorder.async_db_ready
+    if not ready.done() or not ready.result():
+        raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="recorder_not_ready")
+
+    schema_version = recorder.schema_version
+    supported = schema_version in SUPPORTED_SCHEMA_VERSIONS
+    if supported:
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_UNSUPPORTED_SCHEMA)
+    else:
+        _LOGGER.warning(
+            "Recorder schema %s has not been tested with HA Wrapped; detailed counting is off",
+            schema_version,
+        )
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            ISSUE_UNSUPPORTED_SCHEMA,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_UNSUPPORTED_SCHEMA,
+            translation_placeholders={
+                "version": str(schema_version),
+                "supported": ", ".join(str(v) for v in sorted(SUPPORTED_SCHEMA_VERSIONS)),
+            },
+        )
+
+    bundle_url = await async_register_static(hass)
+    dialect = recorder.dialect_name
+    entry.runtime_data = WrappedData(
+        entry=entry,
+        jobs=JobManager(hass, entry),
+        schema_version=schema_version,
+        schema_supported=supported,
+        dialect=dialect.value if dialect else None,
+        bundle_url=bundle_url,
+    )
+    await async_register_frontend(hass, bundle_url)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> bool:
+    """Unload a config entry: stop the job and remove the panel."""
+    entry.runtime_data.jobs.async_cancel()
+    async_unregister_frontend(hass, entry.runtime_data.bundle_url)
+    return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
+    """Clean up when the integration is removed."""
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_UNSUPPORTED_SCHEMA)

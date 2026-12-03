@@ -1,0 +1,283 @@
+"""WebSocket API tests, above all the permission checks (SPEC §2)."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.auth.models import User
+from homeassistant.core import HomeAssistant
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.typing import WebSocketGenerator
+
+from custom_components.ha_wrapped.const import (
+    CONF_ADMINS_VIEW_USERS,
+    CONF_EXCLUDED_USERS,
+    CONF_HOME_VISIBILITY,
+    DEFAULT_OPTIONS,
+)
+
+pytestmark = pytest.mark.usefixtures("setup_integration")
+
+
+async def _call(client: Any, **msg: Any) -> dict[str, Any]:
+    await client.send_json_auto_id(msg)
+    return await client.receive_json()  # type: ignore[no-any-return]
+
+
+async def test_info_admin(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> None:
+    """Admins can see and generate Home Wrapped."""
+    client = await hass_ws_client(hass)
+    resp = await _call(client, type="ha_wrapped/info")
+    assert resp["success"]
+    assert resp["result"]["can_view_home"] is True
+    assert resp["result"]["can_generate_home"] is True
+    assert resp["result"]["is_admin"] is True
+    assert resp["result"]["has_user_wrapped"] is True
+
+
+async def test_info_user(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_read_only_access_token: str
+) -> None:
+    """Non-admins can't see Home Wrapped by default."""
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    resp = await _call(client, type="ha_wrapped/info")
+    assert resp["result"]["can_view_home"] is False
+    assert resp["result"]["can_generate_home"] is False
+
+
+async def test_default_year(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, freezer: FrozenDateTimeFactory
+) -> None:
+    """December previews this year; other months show last year."""
+    client = await hass_ws_client(hass)
+    freezer.move_to("2026-12-03 12:00:00")
+    assert (await _call(client, type="ha_wrapped/info"))["result"]["default_year"] == 2026
+    freezer.move_to("2027-03-01 12:00:00")
+    assert (await _call(client, type="ha_wrapped/info"))["result"]["default_year"] == 2026
+
+
+async def test_generate_and_get_own_recap(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_read_only_access_token: str
+) -> None:
+    """A user generates their own recap and reads it back; versions count up."""
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    resp = await _call(client, type="ha_wrapped/recap/get", scope="user", year=2025)
+    assert resp["success"]
+    assert resp["result"] == {"recap": None}
+
+    resp = await _call(client, type="ha_wrapped/generate", scope="user", year=2025)
+    assert resp["success"]
+    # Jobs start eagerly; the M1 placeholder build may already be done.
+    assert resp["result"]["job"]["state"] in {"generating", "ready"}
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    resp = await _call(client, type="ha_wrapped/recap/get", scope="user", year=2025)
+    recap = resp["result"]["recap"]
+    assert recap["version"] == 1
+    assert recap["scope"] == "user"
+    assert recap["cards"] == []
+
+    await _call(client, type="ha_wrapped/generate", scope="user", year=2025)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    resp = await _call(client, type="ha_wrapped/recap/get", scope="user", year=2025)
+    assert resp["result"]["recap"]["version"] == 2
+
+
+async def test_non_admin_cannot_view_or_generate_home(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_read_only_access_token: str
+) -> None:
+    """Home Wrapped is admin-only by default, and generating it is always admin-only."""
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    resp = await _call(client, type="ha_wrapped/recap/get", scope="home", year=2025)
+    assert not resp["success"]
+    assert resp["error"]["code"] == "unauthorized"
+    resp = await _call(client, type="ha_wrapped/generate", scope="home", year=2025)
+    assert resp["error"]["code"] == "unauthorized"
+
+
+@pytest.mark.parametrize("options", [{**DEFAULT_OPTIONS, CONF_HOME_VISIBILITY: "everyone"}])
+async def test_home_visible_to_everyone(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_read_only_access_token: str
+) -> None:
+    """With visibility 'everyone' a non-admin can read Home Wrapped but still not generate it."""
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    resp = await _call(client, type="ha_wrapped/recap/get", scope="home", year=2025)
+    assert resp["success"]
+    resp = await _call(client, type="ha_wrapped/generate", scope="home", year=2025)
+    assert resp["error"]["code"] == "unauthorized"
+
+
+async def test_cannot_read_other_users_recap(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_read_only_access_token: str,
+    hass_admin_user: User,
+    hass_read_only_user: User,
+) -> None:
+    """Neither a user nor (by default) an admin can read someone else's recap."""
+    user_client = await hass_ws_client(hass, hass_read_only_access_token)
+    resp = await _call(
+        user_client, type="ha_wrapped/recap/get", scope="user", user_id=hass_admin_user.id
+    )
+    assert resp["error"]["code"] == "unauthorized"
+    resp = await _call(
+        user_client, type="ha_wrapped/generate", scope="user", user_id=hass_admin_user.id
+    )
+    assert resp["error"]["code"] == "unauthorized"
+
+    admin_client = await hass_ws_client(hass)
+    resp = await _call(
+        admin_client, type="ha_wrapped/recap/get", scope="user", user_id=hass_read_only_user.id
+    )
+    assert resp["error"]["code"] == "unauthorized"
+    # Admins may start a user's recap (it reveals nothing), as automations can.
+    resp = await _call(
+        admin_client, type="ha_wrapped/generate", scope="user", user_id=hass_read_only_user.id
+    )
+    assert resp["success"]
+
+
+@pytest.mark.parametrize("options", [{**DEFAULT_OPTIONS, CONF_ADMINS_VIEW_USERS: True}])
+async def test_admin_can_read_users_when_enabled(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_read_only_user: User
+) -> None:
+    """With the option on, admins can read other users' recaps."""
+    client = await hass_ws_client(hass)
+    resp = await _call(
+        client, type="ha_wrapped/recap/get", scope="user", user_id=hass_read_only_user.id
+    )
+    assert resp["success"]
+
+
+async def test_excluded_user(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_read_only_access_token: str,
+    hass_read_only_user: User,
+    setup_integration: MockConfigEntry,
+) -> None:
+    """An excluded user can't generate a recap and info says so."""
+    hass.config_entries.async_update_entry(
+        setup_integration,
+        options={**DEFAULT_OPTIONS, CONF_EXCLUDED_USERS: [hass_read_only_user.id]},
+    )
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    assert (await _call(client, type="ha_wrapped/info"))["result"]["has_user_wrapped"] is False
+    resp = await _call(client, type="ha_wrapped/generate", scope="user")
+    assert resp["error"]["code"] == "unauthorized"
+    assert "excluded" in resp["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("msg", "error"),
+    [
+        ({"scope": "home", "year": 1999}, "invalid_format"),
+        ({"scope": "home", "year": 2999}, "invalid_format"),
+        ({"scope": "user", "user_id": "nobody"}, "invalid_format"),
+        ({"scope": "everyone"}, "invalid_format"),
+    ],
+)
+async def test_invalid_requests(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, msg: dict[str, Any], error: str
+) -> None:
+    """Bad years, unknown users and unknown scopes are rejected."""
+    client = await hass_ws_client(hass)
+    for command in ("ha_wrapped/recap/get", "ha_wrapped/generate"):
+        resp = await _call(client, type=command, **msg)
+        assert resp["error"]["code"] == error
+
+
+async def test_system_user_has_no_recap(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """System-generated users can't have a My Wrapped."""
+    system = await hass.auth.async_create_system_user("bot")
+    client = await hass_ws_client(hass)
+    resp = await _call(client, type="ha_wrapped/generate", scope="user", user_id=system.id)
+    assert resp["error"]["code"] == "invalid_format"
+
+
+async def test_one_job_at_a_time(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, blocked_job: asyncio.Event
+) -> None:
+    """A second generate while one runs is refused; status reports the running job."""
+    client = await hass_ws_client(hass)
+    assert (await _call(client, type="ha_wrapped/generate", scope="home", year=2025))["success"]
+    resp = await _call(client, type="ha_wrapped/generate", scope="user", year=2025)
+    assert resp["error"]["code"] == "already_running"
+
+    status = (await _call(client, type="ha_wrapped/status"))["result"]
+    assert status["running"] is True
+    assert status["jobs"][0]["state"] == "generating"
+    assert status["recorder"] == {
+        "dialect": "sqlite",
+        "schema_version": 53,
+        "schema_supported": True,
+    }
+
+    blocked_job.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    status = (await _call(client, type="ha_wrapped/status"))["result"]
+    assert status["running"] is False
+    assert status["jobs"][0]["state"] == "ready"
+
+
+async def test_status_hides_what_user_cannot_see(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_read_only_access_token: str
+) -> None:
+    """Non-admins see only their own jobs and no recorder details."""
+    admin = await hass_ws_client(hass)
+    await _call(admin, type="ha_wrapped/generate", scope="home", year=2025)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    user = await hass_ws_client(hass, hass_read_only_access_token)
+    await _call(user, type="ha_wrapped/generate", scope="user", year=2025)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    status = (await _call(user, type="ha_wrapped/status"))["result"]
+    assert "recorder" not in status
+    assert [job["scope"] for job in status["jobs"]] == ["user"]
+
+
+async def test_subscribe(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_read_only_access_token: str
+) -> None:
+    """Subscribers get updates for jobs they may see, and nothing else."""
+    user = await hass_ws_client(hass, hass_read_only_access_token)
+    resp = await _call(user, type="ha_wrapped/subscribe")
+    assert resp["success"]
+    sub_id = resp["id"]
+
+    admin = await hass_ws_client(hass)
+    await _call(admin, type="ha_wrapped/generate", scope="home", year=2025)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    await user.send_json_auto_id({"type": "ha_wrapped/generate", "scope": "user", "year": 2025})
+    events = []
+    while len(events) < 2:
+        msg = await user.receive_json()
+        if msg["type"] == "event":
+            assert msg["id"] == sub_id
+            events.append(msg["event"]["job"])
+    assert [(e["scope"], e["state"]) for e in events] == [("user", "generating"), ("user", "ready")]
+
+
+async def test_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, setup_integration: MockConfigEntry
+) -> None:
+    """Commands answer not_loaded while the entry is unloaded."""
+    await hass.config_entries.async_unload(setup_integration.entry_id)
+    client = await hass_ws_client(hass)
+    for msg in (
+        {"type": "ha_wrapped/info"},
+        {"type": "ha_wrapped/status"},
+        {"type": "ha_wrapped/subscribe"},
+        {"type": "ha_wrapped/recap/get", "scope": "home"},
+        {"type": "ha_wrapped/generate", "scope": "home"},
+    ):
+        resp = await _call(client, **msg)
+        assert resp["error"]["code"] == "not_loaded"

@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/MILESTONES.md"><img src="https://img.shields.io/badge/status-planning-FFB627?style=flat-square" alt="Status: planning"></a>
+  <a href="docs/MILESTONES.md"><img src="https://img.shields.io/badge/status-early%20preview-FFB627?style=flat-square" alt="Status: early preview"></a>
   <a href="https://developers.home-assistant.io/docs/core/integration-quality-scale/"><img src="https://img.shields.io/badge/quality-platinum-8E9AAF?style=flat-square&logo=homeassistant&logoColor=white" alt="Quality scale target: Platinum"></a>
   <img src="https://img.shields.io/badge/HACS-custom-41BDF5?style=flat-square" alt="HACS: custom">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-14213D?style=flat-square" alt="License: MIT"></a>

@@ -1,0 +1,7 @@
+{
+  "services": {
+    "generate": {
+      "service": "mdi:gift-outline"
+    }
+  }
+}

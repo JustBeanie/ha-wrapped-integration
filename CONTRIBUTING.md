@@ -1,7 +1,7 @@
 # Contributing
 
-Thanks for stopping by. HA Wrapped is in the planning stage, so the most useful help right now is
-ideas and feedback, not code.
+Thanks for stopping by. HA Wrapped is an early preview: it installs and shows its panel and card,
+but the recaps are still empty. Ideas and feedback are the most useful help right now.
 
 ## Ways to help
 
@@ -34,6 +34,22 @@ comment first so two people don't build the same thing.
 3. Never commit real household data: no entity IDs, names, locations or tokens from your own
    home in code, tests, screenshots or issues. Use the fixture generator once it exists (M2).
 4. Open a pull request and fill in the template.
+
+## Running it locally
+
+```bash
+# Python checks (Linux or WSL; Home Assistant's test harness doesn't run on Windows)
+uv pip install pytest-homeassistant-custom-component pytest-cov mypy ruff
+ruff check . && ruff format --check . && mypy && python -m pytest
+
+# Frontend: lint, type-check and build the bundle into custom_components/ha_wrapped/frontend/
+cd frontend && npm ci && npm run check
+
+# A throwaway Home Assistant in Docker with the integration mounted (http://localhost:8123)
+tools/dev/throwaway-ha.sh up      # and later: tools/dev/throwaway-ha.sh down
+```
+
+Commit the rebuilt bundle with your frontend change; CI checks it matches the source.
 
 ## Code quality
 

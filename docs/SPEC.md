@@ -146,6 +146,9 @@ Plus a service `ha_wrapped.generate` (`period`, `scope`, `user_id`) for automati
 
 ### 4.2 Options (options flow)
 
+Options land with the feature they control. M1 ships the first three (visibility, admins viewing
+users, excluded users); they apply immediately without a reload.
+
 | Option | Default | Notes |
 |---|---|---|
 | `period_default` | `year` | `year`, `month` or `custom` |
@@ -403,7 +406,7 @@ How the rules land for this integration:
 | Gold | `diagnostics` | Config-entry diagnostics: options, capability probe, coverage, last job timings. Names, user ids and entity ids redacted |
 | Gold | `devices`, `entity-category`, `entity-device-class`, `entity-disabled-by-default`, `entity-translations`, `icon-translations`, `exception-translations` | One service device "HA Wrapped"; status sensor is diagnostic; all strings and icons translated |
 | Gold | `repair-issues` | Repairs for: unsupported recorder schema, chosen AI Task entity removed, roll-ups behind by more than 7 days |
-| Gold | `reconfiguration-flow` | Reconfigure step for the few setup-time choices; everything else is options |
+| Gold | `reconfiguration-flow` | **Exempt:** setup asks for nothing, so there is nothing to reconfigure; every setting is an option (decided in M1) |
 | Gold | `discovery`, `discovery-update-info`, `stale-devices`, `dynamic-devices` | **Exempt:** no discoverable or dynamic hardware |
 | Gold | `docs-data-update`, `docs-examples`, `docs-known-limitations`, `docs-supported-functions`, `docs-troubleshooting`, `docs-use-cases`, `docs-supported-devices` | `docs/` pages; supported-devices exempt (no devices) |
 | Platinum | `strict-typing` | Fully typed, `mypy --strict` clean, `py.typed` |

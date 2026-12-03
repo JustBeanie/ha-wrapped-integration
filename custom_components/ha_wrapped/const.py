@@ -1,0 +1,49 @@
+"""Constants for HA Wrapped."""
+
+from __future__ import annotations
+
+from typing import Final
+
+DOMAIN: Final = "ha_wrapped"
+TITLE: Final = "HA Wrapped"
+
+# Frontend
+PANEL_URL_PATH: Final = "wrapped"
+PANEL_TITLE: Final = "Wrapped"
+PANEL_ICON: Final = "mdi:gift-outline"
+PANEL_ELEMENT: Final = "ha-wrapped-panel"
+STATIC_URL: Final = "/ha_wrapped_static"
+BUNDLE_FILE: Final = "ha-wrapped.js"
+
+# Recorder schema versions this release has been tested against (docs/M0-FINDINGS.md §6).
+SUPPORTED_SCHEMA_VERSIONS: Final = frozenset({53})
+
+# Options
+CONF_HOME_VISIBILITY: Final = "home_wrapped_visibility"
+CONF_ADMINS_VIEW_USERS: Final = "admins_can_view_user_wrapped"
+CONF_EXCLUDED_USERS: Final = "excluded_users"
+
+VISIBILITY_ADMINS: Final = "admins"
+VISIBILITY_EVERYONE: Final = "everyone"
+
+DEFAULT_OPTIONS: Final[dict[str, object]] = {
+    CONF_HOME_VISIBILITY: VISIBILITY_ADMINS,
+    CONF_ADMINS_VIEW_USERS: False,
+    CONF_EXCLUDED_USERS: [],
+}
+
+# Recap scopes
+SCOPE_HOME: Final = "home"
+SCOPE_USER: Final = "user"
+SCOPES: Final = (SCOPE_HOME, SCOPE_USER)
+
+FIRST_YEAR: Final = 2000
+
+# Repair issue ids
+ISSUE_UNSUPPORTED_SCHEMA: Final = "unsupported_recorder_schema"
+
+# Action
+SERVICE_GENERATE: Final = "generate"
+ATTR_SCOPE: Final = "scope"
+ATTR_YEAR: Final = "year"
+ATTR_USER_ID: Final = "user_id"

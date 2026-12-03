@@ -1,0 +1,60 @@
+[project]
+name = "ha-wrapped"
+version = "0.1.0"
+description = "A year-in-review story for your Home Assistant home and each of its users."
+license = "MIT"
+requires-python = ">=3.13"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "--cov=custom_components.ha_wrapped --cov-report=term-missing --cov-fail-under=95"
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+exclude_also = ["if TYPE_CHECKING:"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+explicit_package_bases = true
+mypy_path = "."
+packages = ["custom_components.ha_wrapped"]
+
+[[tool.mypy.overrides]]
+# Home Assistant re-exports through package __init__ files without __all__.
+module = "homeassistant.*"
+implicit_reexport = true
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+extend-exclude = ["brand", "docs", "*.md"]
+
+[tool.ruff.lint]
+select = [
+    "A", "ASYNC", "B", "BLE", "C4", "D", "DTZ", "E", "F", "FLY", "G", "I", "ICN", "ISC", "LOG",
+    "N", "PERF", "PGH", "PIE", "PL", "PT", "PYI", "RET", "RSE", "RUF", "S", "SIM", "SLF", "T20",
+    "TID", "TRY", "UP", "W",
+]
+ignore = [
+    "D202", "D203", "D212", "D213",  # docstring layout, as in Home Assistant
+    "PLR0913",                        # WebSocket handlers take hass, connection, msg
+    "TRY003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "SLF001", "D103"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components.ha_wrapped"]
+combine-as-imports = true
+split-on-trailing-comma = false
+
+[tool.ruff.lint.flake8-pytest-style]
+fixture-parentheses = false

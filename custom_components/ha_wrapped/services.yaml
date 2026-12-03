@@ -1,0 +1,23 @@
+generate:
+  fields:
+    scope:
+      required: true
+      default: home
+      selector:
+        select:
+          options:
+            - home
+            - user
+          translation_key: scope
+    year:
+      required: false
+      example: 2026
+      selector:
+        number:
+          min: 2000
+          max: 2100
+          mode: box
+    user_id:
+      required: false
+      selector:
+        text:
