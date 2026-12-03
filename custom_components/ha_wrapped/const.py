@@ -26,6 +26,8 @@ CONF_EXCLUDED_ENTITIES: Final = "excluded_entities"
 CONF_EXCLUDED_AREAS: Final = "excluded_areas"
 CONF_EXCLUDED_PATTERNS: Final = "excluded_entity_patterns"
 CONF_ROLLUPS: Final = "rollups"
+CONF_INDOOR_TEMPERATURES: Final = "indoor_temperature_sensors"
+CONF_OUTDOOR_TEMPERATURES: Final = "outdoor_temperature_sensors"
 
 VISIBILITY_ADMINS: Final = "admins"
 VISIBILITY_EVERYONE: Final = "everyone"
@@ -38,6 +40,8 @@ DEFAULT_OPTIONS: Final[dict[str, object]] = {
     CONF_EXCLUDED_AREAS: [],
     CONF_EXCLUDED_PATTERNS: [],
     CONF_ROLLUPS: True,
+    CONF_INDOOR_TEMPERATURES: [],
+    CONF_OUTDOOR_TEMPERATURES: [],
 }
 
 # Recap scopes

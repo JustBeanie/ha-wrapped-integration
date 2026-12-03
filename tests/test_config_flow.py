@@ -15,6 +15,8 @@ from custom_components.ha_wrapped.const import (
     CONF_ADMINS_VIEW_USERS,
     CONF_EXCLUDED_USERS,
     CONF_HOME_VISIBILITY,
+    CONF_INDOOR_TEMPERATURES,
+    CONF_OUTDOOR_TEMPERATURES,
     DEFAULT_OPTIONS,
     DOMAIN,
 )
@@ -87,3 +89,28 @@ async def test_options_flow(
     assert settings.home_visible_to_everyone
     assert settings.admins_can_view_user_wrapped
     assert settings.excluded_users == {hass_read_only_user.id}
+
+
+async def test_temperature_options_reject_overlap_and_preserve_submitted_choices(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    entry = setup_integration
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    choices = {
+        **DEFAULT_OPTIONS,
+        CONF_INDOOR_TEMPERATURES: ["sensor.kitchen"],
+        CONF_OUTDOOR_TEMPERATURES: ["sensor.kitchen", "sensor.patio"],
+    }
+    invalid = await hass.config_entries.options.async_configure(result["flow_id"], choices)
+    assert invalid["type"] is FlowResultType.FORM
+    assert invalid["errors"] == {CONF_OUTDOOR_TEMPERATURES: "temperature_overlap"}
+    indoor_default = next(
+        key.default() for key in invalid["data_schema"].schema if key == CONF_INDOOR_TEMPERATURES
+    )
+    assert indoor_default == ["sensor.kitchen"]
+    fixed = {**choices, CONF_OUTDOOR_TEMPERATURES: ["sensor.patio"]}
+    saved = await hass.config_entries.options.async_configure(result["flow_id"], fixed)
+    assert saved["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.runtime_data.settings.indoor_temperatures == ("sensor.kitchen",)
+    assert entry.runtime_data.settings.outdoor_temperatures == ("sensor.patio",)

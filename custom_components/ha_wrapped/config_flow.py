@@ -29,6 +29,8 @@ from .const import (
     CONF_EXCLUDED_PATTERNS,
     CONF_EXCLUDED_USERS,
     CONF_HOME_VISIBILITY,
+    CONF_INDOOR_TEMPERATURES,
+    CONF_OUTDOOR_TEMPERATURES,
     CONF_ROLLUPS,
     DEFAULT_OPTIONS,
     DOMAIN,
@@ -66,12 +68,18 @@ class WrappedOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show and save the options."""
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            overlap = set(user_input.get(CONF_INDOOR_TEMPERATURES, ())) & set(
+                user_input.get(CONF_OUTDOOR_TEMPERATURES, ())
+            )
+            if not overlap:
+                return self.async_create_entry(data=user_input)
+            errors[CONF_OUTDOOR_TEMPERATURES] = "temperature_overlap"
 
         users = [u for u in await self.hass.auth.async_get_users() if eligible_user(u)]
         user_options = [SelectOptionDict(value=u.id, label=u.name or u.id) for u in users]
-        current = {**DEFAULT_OPTIONS, **self.config_entry.options}
+        current = {**DEFAULT_OPTIONS, **self.config_entry.options, **(user_input or {})}
         known_ids = {u.id for u in users}
         schema = vol.Schema(
             {
@@ -105,6 +113,16 @@ class WrappedOptionsFlow(OptionsFlow):
                     CONF_EXCLUDED_PATTERNS, default=current[CONF_EXCLUDED_PATTERNS]
                 ): TextSelector(TextSelectorConfig(multiple=True)),
                 vol.Required(CONF_ROLLUPS, default=current[CONF_ROLLUPS]): BooleanSelector(),
+                vol.Optional(
+                    CONF_INDOOR_TEMPERATURES, default=current[CONF_INDOOR_TEMPERATURES]
+                ): EntitySelector(
+                    EntitySelectorConfig(domain="sensor", device_class="temperature", multiple=True)
+                ),
+                vol.Optional(
+                    CONF_OUTDOOR_TEMPERATURES, default=current[CONF_OUTDOOR_TEMPERATURES]
+                ): EntitySelector(
+                    EntitySelectorConfig(domain="sensor", device_class="temperature", multiple=True)
+                ),
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

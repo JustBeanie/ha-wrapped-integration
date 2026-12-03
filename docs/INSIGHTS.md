@@ -10,7 +10,9 @@ of a whole year. Personal insights and daily retained evidence are described bel
 | `energy_totals` | Differences in HA's normalised cumulative sum, in kWh; grid import/export and solar use configured meter groups | S1, S6 when configured | Without Energy preferences, each energy meter gets its own labelled fact; meters are never added together into a guessed household total |
 | `self_sufficiency` | `100 × (consumption − grid import) / consumption`, where consumption is import + solar + battery discharge − export − battery charge | S1, S6 | Requires complete configured flows, positive consumption and matching observed windows on every input; reports energy covered without grid imports during this period, without tracing the original source of stored charge |
 | `top_consumer` | Highest recorded kWh among configured individual-device meters; includes the top five | S1, S6 | Wh/kWh/MWh are normalised; unconfigured devices are not guessed |
-| `temperature_extremes` | Highest maximum and lowest minimum, with sensor names and local dates | S1 | C/F/K converted to °C for comparison; recorded extrema, not daily average temperatures |
+| `temperature_extremes` | Highest maximum and lowest minimum, with sensor names and local dates | S1 | C/F/K converted to °C; unclassified fallback when no eligible placement selections exist; selected placements replace this mixed card |
+| `indoor_temperature_extremes` | Highest maximum and lowest minimum among explicitly selected indoor sensors, with current rooms and local dates | S1/S5 | No location inference from entity names; selected sensors require valid temperature statistics and extrema dates; historical moves are unverified |
+| `outdoor_temperature_extremes` | Highest maximum and lowest minimum among explicitly selected outdoor sensors | S1/S5 | Same temperature-unit conversion and coverage rules; unknown or excluded sources cannot establish an outdoor reading |
 | `humidity_range` | Lowest minimum and highest maximum from humidity statistics | S1 | A percent-valued sensor needs humidity classification |
 | `co2_peak` | Highest maximum from CO₂ statistics | S1 | A ppm sensor needs CO₂ classification; no health inference |
 | `devices_added` | Retained device entries created in the period | S5 | Ignore placeholder dates in 1970; entity creation churn is not counted; deleted devices may be missing |
@@ -132,9 +134,17 @@ apply before facts are computed, including after devices/entities are deleted. O
 matching ownership records under the publication lock. Removing the integration deletes the
 indexed journal and baseline. Diagnostics and admin status expose health without source identifiers.
 
-Issue #28 remains open. Indoor/outdoor
-classification and automation reliability also require evidence beyond an area name or trigger
-count. These requirements are not satisfied by renaming the existing measurements.
+Indoor/outdoor placement comes from the integration's optional temperature selectors. The lists
+default to empty, and the options flow rejects a sensor selected in both lists while preserving
+the submitted choices. Provider-side conflict handling also omits ambiguous sources if options
+were edited outside the flow. Current exclusions apply before placement metadata reaches inputs.
+An entity's own area overrides its device's area; unassigned sensors remain labelled as such.
+Facts identify the high/low rooms and sensors and use home-local dates. Coverage includes the
+weakest of all considered sensors, including those that did not win an extreme. Changing a
+placement invalidates persisted recap caches, and diagnostics redact selected entity IDs.
+
+Issue #28 remains open for the automation reliability definition/evidence and the milestone's
+real-instance exit checks. Trigger counts do not establish successful completion.
 
 Queries use the recorder's connection and executor, and issue only SELECT statements. The
 integration does not ask for database credentials. SQL aggregation is enabled only for tested

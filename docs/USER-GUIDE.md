@@ -50,9 +50,18 @@ immediately, with no reload.
 | Leave these areas out | none | Exclude entities in these areas; an entity's own area overrides its device's area |
 | Entity ID patterns to leave out | none | Match IDs with `*` and `?`, for example `sensor.phone_*` |
 | Keep nightly rollups | On | Save completed days of activity and owned presence/phone activity beyond recorder retention. Off stops collection; existing saved history remains available |
+| Indoor temperature sensors | none | Select sensors measuring indoor air; current Home Assistant area assignments provide room names |
+| Outdoor temperature sensors | none | Select sensors measuring outdoor air; a sensor can belong to only one placement list |
 
 More options, such as automatic generation and AI narration, arrive with the
 features they control.
+
+Selected temperature placements produce separate indoor/outdoor extreme cards with high/low
+rooms, sensors and home-local dates. Celsius, Fahrenheit and Kelvin readings are compared in °C.
+The lists do not infer placement from names, and sensor moves during a past period are not
+tracked. Eligible selections replace the mixed, unclassified temperature card. A placement
+change invalidates cached recaps; regenerate the period to apply the new choices. Exclusions
+still take priority, and selected entity IDs are redacted from diagnostics.
 
 ## Your privacy preference
 
