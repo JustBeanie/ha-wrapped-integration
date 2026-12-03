@@ -1,0 +1,184 @@
+"""Typed contracts shared by providers, insights and the story ranker."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, Literal, Protocol
+
+
+class Capability(StrEnum):
+    """Inputs an insight may require."""
+
+    STATISTICS = "statistics"
+    REGISTRIES = "registries"
+    ENERGY = "energy"
+    USERS = "users"
+    SYSTEM = "system"
+    BACKUPS = "backups"
+
+
+@dataclass(frozen=True, slots=True)
+class Period:
+    """A half-open UTC query window, interpreted in the home's time zone."""
+
+    start: datetime
+    end: datetime
+    timezone: str = "UTC"
+
+    def as_dict(self) -> dict[str, str]:
+        """Return the period used to compute a fact."""
+        return {
+            "start": self.start.isoformat(),
+            "end": self.end.isoformat(),
+            "timezone": self.timezone,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class Coverage:
+    """Observed bounds and confidence; gaps count against confidence."""
+
+    start: datetime | None
+    end: datetime | None
+    fraction: float | None
+    note: str
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return JSON-safe coverage."""
+        return {
+            "start": self.start.isoformat() if self.start else None,
+            "end": self.end.isoformat() if self.end else None,
+            "fraction": round(self.fraction, 6) if self.fraction is not None else None,
+            "note": self.note,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class Fact:
+    """One computed claim; rendering never queries the underlying data."""
+
+    insight_id: str
+    value: float
+    unit: str
+    subject: str | None
+    label: str
+    period: Period
+    sources: tuple[str, ...]
+    coverage: Coverage
+    details: dict[str, Any] = field(default_factory=dict)
+    comparison: float | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return an auditable fact for storage and future narration."""
+        return {
+            "insight_id": self.insight_id,
+            "value": round(self.value, 6),
+            "unit": self.unit,
+            "subject": self.subject,
+            "label": self.label,
+            "period": self.period.as_dict(),
+            "sources": list(self.sources),
+            "coverage": self.coverage.as_dict(),
+            "comparison": self.comparison,
+            "details": self.details,
+        }
+
+
+@dataclass(slots=True)
+class Statistic:
+    """A bounded reduction of hourly statistics, never raw history."""
+
+    statistic_id: str
+    name: str
+    unit: str
+    kind: str
+    first: datetime | None = None
+    last: datetime | None = None
+    samples: int = 0
+    total: float = 0.0
+    previous_sum: float | None = None
+    minimum: float | None = None
+    maximum: float | None = None
+    minimum_at: datetime | None = None
+    maximum_at: datetime | None = None
+    previous_mean: float | None = None
+    previous_at: datetime | None = None
+    battery_rises: int = 0
+    months: dict[str, float] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class Inputs:
+    """Provider outputs for one generation."""
+
+    capabilities: set[Capability] = field(default_factory=set)
+    statistics: dict[str, Statistic] = field(default_factory=dict)
+    energy: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    devices: tuple[datetime, ...] = ()
+    integrations: tuple[datetime, ...] = ()
+    backups: tuple[datetime, ...] = ()
+    user_count: int = 0
+    core_version: str = ""
+    unavailable: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class PeriodContext:
+    """Inputs visible to an insight, scoped before computation."""
+
+    period: Period
+    inputs: Inputs
+    scope: Literal["home", "user"] = "home"
+
+
+class Provider(Protocol):
+    """A source probes capabilities and collects only available inputs."""
+
+    id: str
+
+    async def collect(self, ctx: PeriodContext) -> None:
+        """Populate the context and declare capabilities actually available."""
+        ...
+
+
+class Insight(Protocol):
+    """A small, independently testable deterministic insight plugin."""
+
+    @property
+    def id(self) -> str:
+        """Return the stable plugin identifier."""
+        ...
+
+    @property
+    def scope(self) -> str:
+        """Return the eligible scope."""
+        ...
+
+    @property
+    def requires(self) -> frozenset[Capability]:
+        """Return required capabilities."""
+        ...
+
+    @property
+    def category(self) -> str:
+        """Return the diversity category."""
+        ...
+
+    @property
+    def pinned(self) -> bool:
+        """Return whether this insight is a story anchor."""
+        ...
+
+    async def compute(self, ctx: PeriodContext) -> list[Fact]:
+        """Return facts whose sources exist for this period."""
+        ...
+
+    def score(self, fact: Fact, ctx: PeriodContext) -> float:
+        """Return interestingness from zero to one."""
+        ...
+
+    def render(self, fact: Fact) -> dict[str, Any]:
+        """Render template copy and a visual specification from a fact."""
+        ...

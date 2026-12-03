@@ -1,8 +1,8 @@
 # HA Wrapped user guide
 
-> **Status: early preview (M1).** The integration installs, adds the **Wrapped** sidebar panel and
-> the dashboard card, and checks who may see what. The recaps themselves are still empty: the
-> engine that fills them arrives in M2 and the story player in M3. See
+> **Status: early preview (M2).** Home Wrapped now computes and saves a recap using available
+> statistics, energy preferences, registries and backup inventory. The panel and card still show
+> their M1 shell; the story player arrives in M3. My Wrapped insights arrive in M4. See
 > [MILESTONES.md](MILESTONES.md).
 
 HA Wrapped turns your home's history into a year-in-review story. **Home Wrapped** covers the
@@ -31,7 +31,7 @@ To install by hand instead, copy `custom_components/ha_wrapped` into your config
 ## Removal
 
 1. **Settings → Devices & services → HA Wrapped → ⋮ → Delete.** This removes the sidebar panel,
-   the card loader and any repair issues straight away.
+   the card loader, saved recap versions and any repair issues straight away.
 2. Remove any `custom:ha-wrapped-card` cards from your dashboards.
 3. In HACS, remove the repository and restart. Or delete `custom_components/ha_wrapped` by hand.
 
@@ -128,8 +128,11 @@ new version.
 
 ## Known limitations
 
-- **Preview:** recaps are empty until M2.
-- **Recaps are kept in memory** until storage arrives with the engine in M2, so a restart clears them.
+- **Preview:** the Home engine saves real recaps, while the panel and card still use the M1 shell.
+  Story playback arrives in M3; personal insights arrive in M4.
+- **Available data controls the story.** Missing inputs are skipped with a reason. Inventory counts
+  include only retained entries, and possible battery replacements are a heuristic. See
+  [the insight catalogue](INSIGHTS.md) for calculations and limits.
 - **Detail depends on retention.** Detailed history only goes back as far as the recorder keeps
   it, which is 10 days by default. Long-term statistics go back years. Nightly roll-ups (M4) fill
   the gap from the day you install.

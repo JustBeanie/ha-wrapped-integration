@@ -96,6 +96,9 @@ class Recap:
     generated: datetime
     version: int
     cards: tuple[dict[str, Any], ...] = ()
+    skipped: dict[str, str] = field(default_factory=dict)
+    capabilities: tuple[str, ...] = ()
+    unavailable: dict[str, str] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict."""
@@ -104,6 +107,9 @@ class Recap:
             "generated": self.generated.isoformat(),
             "version": self.version,
             "cards": list(self.cards),
+            "skipped": self.skipped,
+            "capabilities": list(self.capabilities),
+            "unavailable": self.unavailable,
         }
 
 
@@ -117,19 +123,27 @@ type JobListener = Callable[[Job], None]
 class JobManager:
     """Runs one generation job at a time and keeps finished recaps.
 
-    M1 builds an empty placeholder recap so the whole path (action or
-    WebSocket -> job -> subscribers -> recap) works end to end. The engine
-    replaces `_async_build` in M2; storage arrives with it.
+    Facts and story order are deterministic; completed versions are committed
+    before subscribers see readiness. Personal insights arrive in M4.
     """
 
     def __init__(self, hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
         """Initialise the manager."""
+        from .storage import RecapStorage  # noqa: PLC0415
+
         self._hass = hass
         self._entry = entry
         self._listeners: list[JobListener] = []
         self.jobs: dict[RecapKey, Job] = {}
         self.recaps: dict[RecapKey, Recap] = {}
         self._running: Job | None = None
+        self._storage = RecapStorage(hass, entry.entry_id)
+
+    async def async_get_recap(self, key: RecapKey) -> Recap | None:
+        """Load only the requested year, preserving scope and owner separation."""
+        if key not in self.recaps and (recap := await self._storage.get(key)) is not None:
+            self.recaps[key] = recap
+        return self.recaps.get(key)
 
     @property
     def running(self) -> Job | None:
@@ -169,6 +183,7 @@ class JobManager:
     async def _async_run(self, job: Job) -> None:
         try:
             recap = await self._async_build(job)
+            await self._storage.save(recap)
         except Exception:
             _LOGGER.exception("Generating the %s recap for %s failed", job.key.scope, job.key.year)
             job.state = JobState.ERROR
@@ -182,11 +197,24 @@ class JobManager:
             self._async_notify(job)
 
     async def _async_build(self, job: Job) -> Recap:
-        previous = self.recaps.get(job.key)
+        from .engine.runner import generate  # noqa: PLC0415
+
+        previous = await self.async_get_recap(job.key)
+
+        @callback
+        def progress(value: float) -> None:
+            job.progress = value
+            self._async_notify(job)
+
+        story = await generate(self._hass, job.key.scope, job.key.year, progress)
         return Recap(
             key=job.key,
             generated=dt_util.utcnow(),
             version=previous.version + 1 if previous else 1,
+            cards=story.cards,
+            skipped=story.skipped,
+            capabilities=story.capabilities,
+            unavailable=story.unavailable,
         )
 
     @callback

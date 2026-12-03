@@ -61,6 +61,13 @@ Supporting both 2026.1 and 2026.10+ needed one shim: HA 2026.10 replaced voluptu
 - Ranker v1 (magnitude, coverage, diversity) and story assembly; recaps saved to storage.
 - Fixture recorder generator (`tools/fixtures/`), golden-story tests.
 
+**Implementation (2026-12-03):** providers, typed facts and coverage, all ten Home insight plugins,
+deterministic ranking and versioned per-year storage are implemented. Tests use real recorder
+helpers over seeded SQLite fixtures and verify numeric results, sparse data, units, permissions,
+reloads and failed writes. The insight calculations and limitations are in [INSIGHTS.md](INSIGHTS.md).
+The panel and card player remain M3 work; personal recaps remain M4 work. M0's outstanding
+measurements are still tracked separately.
+
 ## M3: Story player
 
 - Panel: story player, Home/My and period pickers, keyboard/touch, progress bar.

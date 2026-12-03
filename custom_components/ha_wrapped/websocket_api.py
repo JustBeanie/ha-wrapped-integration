@@ -112,7 +112,7 @@ async def ws_recap_get(
     except PermissionDeniedError as err:
         connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
         return
-    recap = entry.runtime_data.jobs.recaps.get(key)
+    recap = await entry.runtime_data.jobs.async_get_recap(key)
     connection.send_result(msg["id"], {"recap": recap.as_dict() if recap else None})
 
 

@@ -1,0 +1,1 @@
+"""Independently eligible insight plugins."""

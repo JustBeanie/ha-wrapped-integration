@@ -1,0 +1,154 @@
+"""S1: recorder helpers, processed in bounded chunks on its executor."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta
+import math
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from homeassistant.components.recorder import get_instance, statistics as recorder_statistics
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from custom_components.ha_wrapped.engine.types import Capability, PeriodContext, Statistic
+
+BATCH_SIZE = 32
+CHUNK_DAYS = 7
+BATTERY_RISE = 40
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, (int, float)) and math.isfinite(value):
+        return float(value)
+    return None
+
+
+def statistic_kind(unit: str, device_class: str, statistic_id: str) -> str:
+    """Classify known units; stale statistic IDs remain eligible."""
+    hint = f"{device_class} {statistic_id}".lower()
+    if unit in {"Wh", "kWh", "MWh"}:
+        return "energy"
+    if unit in {"°C", "°F", "K"}:
+        return "temperature"
+    if unit == "%":
+        if "battery" in hint:
+            return "battery"
+        if "humidity" in hint:
+            return "humidity"
+    if unit == "ppm" and ("carbon_dioxide" in hint or "co2" in hint):
+        return "co2"
+    return ""
+
+
+class StatisticsProvider:
+    """Read long-term hourly statistics without materialising a whole year."""
+
+    id = "S1"
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Bind to the home's recorder and registries."""
+        self.hass = hass
+
+    async def collect(self, ctx: PeriodContext) -> None:
+        """Probe metadata, then reduce batches off the event loop."""
+        recorder = get_instance(self.hass)
+        metadata = await recorder.async_add_executor_job(
+            recorder_statistics.list_statistic_ids, self.hass
+        )
+        registry = er.async_get(self.hass)
+        selected: dict[str, Statistic] = {}
+        for meta in sorted(metadata, key=lambda item: item["statistic_id"]):
+            sid = str(meta["statistic_id"])
+            entity = registry.async_get(sid)
+            unit = str(meta.get("statistics_unit_of_measurement") or "")
+            kind = statistic_kind(
+                unit,
+                str(entity.device_class or entity.original_device_class or "") if entity else "",
+                sid,
+            )
+            if not kind or (kind == "energy" and not meta.get("has_sum")):
+                continue
+            selected[sid] = Statistic(
+                sid,
+                str(
+                    meta.get("name")
+                    or (entity.name or entity.original_name if entity else "")
+                    or sid
+                ),
+                "kWh" if kind == "energy" else "°C" if kind == "temperature" else unit,
+                kind,
+            )
+        ids = list(selected)
+        for offset in range(0, len(ids), BATCH_SIZE):
+            batch = {sid: selected[sid] for sid in ids[offset : offset + BATCH_SIZE]}
+            # One preceding hour supplies the cumulative-sum baseline. Never count it as coverage.
+            start = ctx.period.start - timedelta(hours=1)
+            while start < ctx.period.end:
+                end = min(start + timedelta(days=CHUNK_DAYS), ctx.period.end)
+                await recorder.async_add_executor_job(self._reduce, ctx, batch, start, end)
+                await asyncio.sleep(0)
+                start = end
+        ctx.inputs.statistics = {sid: item for sid, item in selected.items() if item.samples}
+        if ctx.inputs.statistics:
+            ctx.inputs.capabilities.add(Capability.STATISTICS)
+        else:
+            ctx.inputs.unavailable[self.id] = "No supported statistics in this period."
+
+    def _reduce(
+        self, ctx: PeriodContext, batch: dict[str, Statistic], start: datetime, end: datetime
+    ) -> None:
+        rows = recorder_statistics.statistics_during_period(
+            self.hass,
+            start,
+            end,
+            set(batch),
+            "hour",
+            {"energy": "kWh", "temperature": "°C"},
+            {"sum", "mean", "min", "max"},
+        )
+        timezone = ZoneInfo(ctx.period.timezone)
+        for sid, values in rows.items():
+            stat = batch[sid]
+            for row in values:
+                stamp = dt_util.utc_from_timestamp(float(row["start"]))
+                summed = _number(row.get("sum"))
+                if stamp < ctx.period.start:
+                    stat.previous_sum = summed
+                    continue
+                if stamp >= ctx.period.end or not any(
+                    _number(row.get(key)) is not None for key in ("sum", "mean", "min", "max")
+                ):
+                    continue
+                if stat.kind == "energy" and stat.previous_sum is None:
+                    # A single cumulative reading is a baseline, not measured consumption.
+                    stat.previous_sum = summed
+                    continue
+                stat.first = stat.first or stamp
+                stat.last = stamp + timedelta(hours=1)
+                stat.samples += 1
+                if summed is not None:
+                    if stat.previous_sum is not None:
+                        # HA's `sum` already accounts for total_increasing meter resets.
+                        delta = max(0.0, summed - stat.previous_sum)
+                        stat.total += delta
+                        month = stamp.astimezone(timezone).strftime("%Y-%m")
+                        stat.months[month] = stat.months.get(month, 0.0) + delta
+                    stat.previous_sum = summed
+                low, high = _number(row.get("min")), _number(row.get("max"))
+                if low is not None and (stat.minimum is None or low < stat.minimum):
+                    stat.minimum, stat.minimum_at = low, stamp
+                if high is not None and (stat.maximum is None or high > stat.maximum):
+                    stat.maximum, stat.maximum_at = high, stamp
+                mean = _number(row.get("mean"))
+                if mean is not None:
+                    if (
+                        stat.kind == "battery"
+                        and stat.previous_mean is not None
+                        and stat.previous_at == stamp - timedelta(hours=1)
+                        and mean - stat.previous_mean >= BATTERY_RISE
+                    ):
+                        stat.battery_rises += 1
+                    stat.previous_mean, stat.previous_at = mean, stamp
