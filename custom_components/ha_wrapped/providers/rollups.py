@@ -113,9 +113,15 @@ class SavedActivityProvider(ActivityProvider):
 class SavedHouseholdProvider(HouseholdPresenceProvider):
     """Use one whole saved day or its retained raw gap, never both."""
 
-    def __init__(self, hass: HomeAssistant, policy: SourcePolicy, storage: RollupStorage) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        policy: SourcePolicy,
+        storage: RollupStorage,
+        checkpoints: CheckpointSession | None = None,
+    ) -> None:
         """Use the same roster and session rules as nightly collection."""
-        super().__init__(hass, policy)
+        super().__init__(hass, policy, checkpoints)
         self.storage = storage
 
     async def collect(self, ctx: PeriodContext) -> None:
@@ -144,7 +150,7 @@ class SavedHouseholdProvider(HouseholdPresenceProvider):
 
     async def _raw_household(self, ctx: PeriodContext, period: Period) -> None:
         partial = PeriodContext(period, Inputs())
-        await HouseholdPresenceProvider(self.hass, self.policy).collect(partial)
+        await HouseholdPresenceProvider(self.hass, self.policy, self.checkpoints).collect(partial)
         ctx.inputs.unavailable.update(partial.inputs.unavailable)
         if partial.inputs.household is not None:
             self._merge_household(ctx, partial.inputs.household)

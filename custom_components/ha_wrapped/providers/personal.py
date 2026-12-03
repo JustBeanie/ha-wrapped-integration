@@ -119,11 +119,11 @@ class PresenceProvider:
         source = self.id.partition(".")[0]
         # Daily raw gaps must coexist with other days for this entity in the same month.
         key = f"{self.id}:{entity_id}:{digest(ctx.period.as_dict())}"
+        now = dt_util.utcnow()
+        complete = {month for month, _start, stop in months(ctx.period) if stop <= now}
         for month, left, right in months(Period(start, end, ctx.period.timezone)):
             spans = intersect(runs, left, right)
-            cacheable = (
-                self.checkpoints if right < end or ctx.period.end <= dt_util.utcnow() else None
-            )
+            cacheable = self.checkpoints if month in complete else None
             saved = await cacheable.get(source, month) if cacheable else {}
             fingerprint = (
                 await async_worker(

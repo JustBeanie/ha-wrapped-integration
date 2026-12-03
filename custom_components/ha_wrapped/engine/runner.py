@@ -149,9 +149,9 @@ async def generate(
             SystemProvider(hass),
             StatisticsProvider(hass, policy, checkpoints),
             activity,
-            SavedHouseholdProvider(hass, policy, rollup_storage)
+            SavedHouseholdProvider(hass, policy, rollup_storage, checkpoints)
             if rollup_storage is not None
-            else HouseholdPresenceProvider(hass, policy),
+            else HouseholdPresenceProvider(hass, policy, checkpoints),
             ObservationProvider(hass, policy, observation_storage),
         )
         if scope == "home"
