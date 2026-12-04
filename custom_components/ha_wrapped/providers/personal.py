@@ -26,11 +26,17 @@ from custom_components.ha_wrapped.engine.types import (
 )
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.privacy import PersonalSources
-from custom_components.ha_wrapped.work import async_recorder, async_worker, work_checkpoint
+from custom_components.ha_wrapped.work import (
+    async_pace,
+    async_recorder,
+    async_worker,
+    work_checkpoint,
+)
 
 from . import recorder_helpers as history
 from .access import SourcePolicy, async_source_policy
 from .activity import HELPER_WINDOW, INVALID, ActivityProvider, day_end
+from .calendar_checkpoints import encode as calendar_encode, restore as calendar_restore
 from .presence_checkpoints import encode, restore
 from .recording import has_boundary, intersect, recording_windows
 from .statistics_checkpoints import months
@@ -181,7 +187,7 @@ class PresenceProvider:
                         self.hass, self._reduce, ctx, presence, cursor, stop, boundary
                     )
                     cursor = stop
-                    await asyncio.sleep(0)
+                    await async_pace()
             if cacheable:
                 data = await async_worker(self.hass, encode, presence, self.checkpoint_labels)
                 saved[key] = {
@@ -334,9 +340,16 @@ class PersonalInventoryProvider:
 
     id = "S11"
 
-    def __init__(self, hass: HomeAssistant, policy: SourcePolicy, sources: PersonalSources) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        policy: SourcePolicy,
+        sources: PersonalSources,
+        checkpoints: CheckpointSession | None = None,
+    ) -> None:
         """Keep source selection distinct from inferred phone/person ownership."""
         self.hass, self.policy, self.sources = hass, policy, sources
+        self.checkpoints = checkpoints
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Read only explicit selections and preserve independent source failures."""
@@ -353,6 +366,10 @@ class PersonalInventoryProvider:
             except (HomeAssistantError, TimeoutError, NotImplementedError):
                 ctx.inputs.unavailable[f"S11.{entity_id}"] = "Selected calendar could not be read."
             await asyncio.sleep(0)
+        if self.checkpoints and self.checkpoints.failed:
+            ctx.inputs.unavailable["S11.checkpoints"] = (
+                "Some calendar checkpoints are unavailable; remaining months were read again."
+            )
         for entity_id in self.sources.todos:
             if self.policy.allows(entity_id):
                 self._todo(ctx, entity_id)
@@ -363,20 +380,48 @@ class PersonalInventoryProvider:
         if not isinstance(entity, calendar.CalendarEntity):
             ctx.inputs.unavailable[f"S11.{entity_id}"] = "Selected calendar is unavailable."
             return
-        cursor, count, ambiguous = ctx.period.start, 0, 0
-        while cursor < ctx.period.end:
-            stop = min(cursor + timedelta(days=7), ctx.period.end)
-            async with asyncio.timeout(20):
-                events = await entity.async_get_events(self.hass, cursor, stop)
-            for event in events:
-                start = event_start(event.start, ctx.period.timezone)
-                if start is None:
-                    ambiguous += 1
-                elif cursor <= start < stop:
-                    # Partition by starts, counting overlapping events only once.
-                    count += 1
-            cursor = stop
-            await asyncio.sleep(0)
+        count, ambiguous = 0, 0
+        now = dt_util.utcnow()
+        for month, left, right in months(ctx.period):
+            # Completed months are saved per attempt; the live month is always read again.
+            cacheable = self.checkpoints if right <= now else None
+            saved = await cacheable.get("S11", month) if cacheable else {}
+            key = f"calendar:{entity_id}"
+            fingerprint = (
+                await async_worker(
+                    self.hass,
+                    digest,
+                    [
+                        "calendar-v1",
+                        entity_id,
+                        ctx.period.as_dict(),
+                        left.isoformat(),
+                        right.isoformat(),
+                    ],
+                )
+                if cacheable
+                else ""
+            )
+            item = saved.get(key)
+            if (
+                isinstance(item, dict)
+                and item.get("input") == fingerprint
+                and item.get("output") == await async_worker(self.hass, digest, item.get("data"))
+                and (restored := calendar_restore(item.get("data"))) is not None
+            ):
+                count, ambiguous = count + restored[0], ambiguous + restored[1]
+                await asyncio.sleep(0)
+                continue
+            month_count, month_ambiguous = await self._calendar_month(ctx, entity, left, right)
+            count, ambiguous = count + month_count, ambiguous + month_ambiguous
+            if cacheable:
+                data = calendar_encode(month_count, month_ambiguous)
+                saved[key] = {
+                    "input": fingerprint,
+                    "output": await async_worker(self.hass, digest, data),
+                    "data": data,
+                }
+                await cacheable.put("S11", month, saved)
         if ambiguous:
             ctx.inputs.unavailable[f"S11.{entity_id}.dates"] = (
                 "Events with naive start datetimes were omitted."
@@ -395,6 +440,30 @@ class PersonalInventoryProvider:
             ),
         )
         ctx.inputs.capabilities.add(Capability.CALENDAR)
+
+    async def _calendar_month(
+        self,
+        ctx: PeriodContext,
+        entity: calendar.CalendarEntity,
+        left: datetime,
+        right: datetime,
+    ) -> tuple[int, int]:
+        """Read one month in week-sized requests, partitioning events by their start."""
+        cursor, count, ambiguous = left, 0, 0
+        while cursor < right:
+            stop = min(cursor + timedelta(days=7), right)
+            async with asyncio.timeout(20):
+                events = await entity.async_get_events(self.hass, cursor, stop)
+            for event in events:
+                start = event_start(event.start, ctx.period.timezone)
+                if start is None:
+                    ambiguous += 1
+                elif cursor <= start < stop:
+                    # Partition by starts, counting overlapping events only once.
+                    count += 1
+            cursor = stop
+            await asyncio.sleep(0)
+        return count, ambiguous
 
     def _todo(self, ctx: PeriodContext, entity_id: str) -> None:
         component = self.hass.data.get(todo.DATA_COMPONENT)

@@ -17,7 +17,7 @@ from homeassistant.util.unit_conversion import AreaConverter, PowerConverter, Vo
 from custom_components.ha_wrapped.checkpoints import CheckpointSession, digest
 from custom_components.ha_wrapped.engine.types import Capability, PeriodContext, Statistic
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
-from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
+from custom_components.ha_wrapped.work import async_pace, async_recorder, work_checkpoint
 
 from . import recorder_helpers as recorder_statistics
 from .access import SourcePolicy
@@ -187,7 +187,7 @@ class StatisticsProvider:
                 while start < month_end:
                     end = min(start + timedelta(days=CHUNK_DAYS), month_end)
                     await async_recorder(self.hass, self._reduce, ctx, batch, start, end)
-                    await asyncio.sleep(0)
+                    await async_pace()
                     start = end
                 for sid, stat in batch.items():
                     data = encode(stat)

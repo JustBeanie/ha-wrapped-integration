@@ -149,7 +149,10 @@ entity/day totals. SQL activity now checkpoints bounded entity batches per month
 attribution, personal action times, durations and bounded media summaries. Current policy,
 exact intervals, database/schema and recording-session proofs guard reuse. Names/classes are
 reprobed, corrupt batches are reread, and disjoint rollup gaps and manual comparisons use separate
-keys. Other source caches remain open in #29.
+keys. Selected calendars (S11) now checkpoint completed months as two integers per calendar, so
+every history-reading source resumes from completed months; registries, users, energy
+preferences, backups and to-do lists stay fresh in-memory reads. A 10 ms pause follows every
+recorder chunk, and sequential providers in one job are the documented concurrency bound (#29).
 Job recovery (#30) is verified across fresh Core processes. A verified single pending request
 now survives integration unload and HA stop, then resumes after HA startup using eligible S1
 checkpoints. Original caller permissions, target eligibility, current consent, exact period,
@@ -162,7 +165,7 @@ Logbook helper paths. SQLite VM/busy deadlines and server statement limits prese
 settings and are cleaned up before a connection returns to HA. Read failures stop publication of
 partial facts; private parameters are hidden from SQL debug and helper-error logs. Compatibility,
 real query interruption and writable connection reuse are tested on SQLite, MariaDB and PostgreSQL.
-Issue #29 remains open for the other source/entity/month caches. Share images, the
+Share images, the
 removed-AI-entity repair and the large-instance performance exit check remain pending.
 Seasonal scheduling and optional ready notifications are implemented: 1 December previews and
 1 January finals run at 00:10 in the home timezone, with startup/re-enable catch-up and verified

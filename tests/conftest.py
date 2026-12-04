@@ -29,6 +29,13 @@ def auto_enable_custom_integrations(
     """Start an in-memory recorder (before hass) and load custom integrations in every test."""
 
 
+@pytest.fixture(autouse=True)
+def no_chunk_pause() -> Generator[None]:
+    """Keep the recorder pacing pause a pure yield so fixtures stay fast."""
+    with patch("custom_components.ha_wrapped.work.CHUNK_PAUSE", 0):
+        yield
+
+
 @pytest.fixture
 def options() -> dict[str, Any]:
     """Options for the config entry; override per test."""

@@ -182,8 +182,8 @@ MariaDB and PostgreSQL with no extra credentials, because the recorder already h
 - **Schema gate:** read the recorder schema version at start-up and check it against a constant list
   of tested versions (at launch: `{53}`). Unknown version → disable the SQL path, fall back to history
   helpers over shorter windows, and say so in the status view.
-- Queries run in **per-day chunks** with a pause between them, so the recorder's own writes never
-  queue behind us. M0: one day of ~390,000 rows / 3,300 entities aggregated in ~1 s on MariaDB.
+- Queries run in **per-day chunks** with a pause between them (`CHUNK_PAUSE`, 10 ms), so the
+  recorder's own writes never queue behind us. M0: one day of ~390,000 rows / 3,300 entities aggregated in ~1 s on MariaDB.
 - Only aggregates come back into Python, never whole rows.
 - Recorder internals are not a stable API. CI runs the test suite against the minimum supported HA
   version and the current beta (§11).
@@ -239,7 +239,8 @@ renderer, the ranker and the AI ever see.
 
 ### 6.2 Ranking and story assembly
 
-1. Compute every eligible insight (bounded concurrency, cached).
+1. Compute every eligible insight (cached; bounded by running providers and insights one at a
+   time in a single job, see [GENERATION.md](GENERATION.md#recorder-pacing-and-concurrency)).
 2. Score: rarity (how unusual vs. this home's own baseline), magnitude, change vs. prior period,
    coverage confidence (facts based on 9 days of data score lower than 365-day ones), and diversity
    (penalise a second card from the same category or entity).
