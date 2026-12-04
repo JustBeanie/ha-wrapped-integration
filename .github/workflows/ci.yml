@@ -84,10 +84,20 @@ jobs:
       - name: Pytest (coverage >= 95 %)
         run: python -m pytest -q
       - name: Native libraries for the real Core fixture
-        timeout-minutes: 10
+        timeout-minutes: 15
+        # The runner's apt mirror sometimes stalls; time out each fetch and retry instead
+        # of hanging until the step limit.
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++ ffmpeg libturbojpeg0
+          apt_opts="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
+          for attempt in 1 2 3; do
+            if timeout 240 sudo apt-get $apt_opts update -q &&
+               timeout 300 sudo apt-get $apt_opts install -y -q --no-install-recommends                  g++ ffmpeg libturbojpeg0; then
+              exit 0
+            fi
+            echo "apt attempt $attempt failed; retrying"
+            sleep 10
+          done
+          exit 1
       - name: Recovery across three fresh Core processes
         timeout-minutes: 10
         run: python -m tools.fixtures.recovery_process --artifacts "$RUNNER_TEMP/ha-wrapped-recovery"
