@@ -296,6 +296,29 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md#fresh-process-recovery-fixture) for the
 This covers normal Core restart with synthetic SQLite history. Large-instance budgets and other
 source caches remain independent M5 work.
 
+## Recorder event checkpoints
+
+SQL event counts (S4) reuse completed requested local-month windows in the existing
+privacy/version checkpoint session. Each reduction contains event-type/entity/day counts and a
+fixed flag for omitted unresolved actors. Raw event payloads, context IDs, user IDs, names and
+arbitrary error messages are excluded. Current policy fields, database/schema/dialect and exact
+query bounds guard reuse; policy normalization, validation, hashing and merging run on workers.
+Every restored event type, entity, local date and positive bounded integer count is validated
+before any counts are merged. An invalid reduction is recomputed from recorder.
+
+The SQL reader still queries disjoint local days and subdivides dense context windows. Completed
+months survive interruption; the live requested window is reread. An explicit new recap version
+uses a new cache namespace. Raw gaps beside saved rollups have independent interval keys, so two
+gaps in the same month cannot overwrite or double-count one another. Nightly capture and the
+history/Logbook fallback retain their original paths. These event checkpoints do not yet skip
+activity state reads and do not establish the large-instance performance budgets.
+
+Real SQLite regressions compare resumed and fresh event totals, local days and attribution. They
+cover interruption across months, exclusion changes with a deliberately reused attempt key,
+database/timezone changes, exact midnight, corrupt rehashed records, raw gaps, failed cache reads,
+revoked privacy and the capture/helper bypasses. The separate native three-process verifier
+continues to exercise S1.
+
 ## Remaining M5 work
 
 The frontend Stop controls, native status sensor and fresh-process recovery verifier are implemented.
@@ -303,7 +326,8 @@ Jobs are currently
 in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
 persist, allowing a new authorized attempt after restart.
 Issue #29 still tracks caching the other source reductions. Read execution limits are implemented;
-activity/event and other source/entity/month checkpoint coverage remains incomplete.
+activity and other source/entity/month checkpoint coverage remains incomplete; SQL event counts
+now reuse completed requested monthly windows.
 Neither cancellation nor checkpoint reuse establishes the large-instance performance budgets
 in issue #33.
 
