@@ -429,8 +429,9 @@ class JobManager:
             sorted(policy.excluded_users),
             sorted(policy.eligible_users or ()),
         ]
-        if key.scope == "user":
-            topology.append(sorted(policy.known_entities or ()))
+        # Not `known_entities`: a live home adds and drops entities every few minutes, so
+        # hashing that set cancelled every personal run and hid every stored personal recap.
+        # Ownership, blocks and read permissions above are what consent depends on.
         return hashlib.sha256(json.dumps([base, topology, timezone]).encode()).hexdigest()
 
     def _check_target(self, key: RecapKey) -> None:

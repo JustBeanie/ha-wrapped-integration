@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from homeassistant.auth.models import User
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.diagnostics import (
@@ -82,3 +83,26 @@ async def test_diagnostics_redacts_users(
     assert diag["recap_count"] == 1
     assert diag["jobs"][0]["user_id"] == "**REDACTED**"
     assert diag["options"][CONF_EXCLUDED_USERS] == "**REDACTED**"
+
+
+async def test_unrelated_entities_appearing_do_not_cancel_or_hide_a_personal_recap(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    blocked_job: asyncio.Event,
+    hass_admin_user: User,
+) -> None:
+    """A busy home adds and drops entities all the time; that is not a privacy change."""
+    jobs = setup_integration.runtime_data.jobs
+    key = RecapKey(scope="user", year=2025, user_id=hass_admin_user.id)
+    job = jobs.async_start(key)
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.new_ble_tracker", "12")
+    er.async_get(hass).async_get_or_create("sensor", "test", "churn-1")
+    blocked_job.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert job.state is JobState.READY
+
+    hass.states.async_set("sensor.another_new_thing", "on")
+    hass.states.async_remove("sensor.new_ble_tracker")
+    jobs.recaps.clear()
+    assert await jobs.async_get_recap(key) is not None
