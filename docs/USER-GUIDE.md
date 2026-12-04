@@ -32,7 +32,8 @@ To install by hand instead, copy `custom_components/ha_wrapped` into your config
 ## Removal
 
 1. **Settings → Devices & services → HA Wrapped → ⋮ → Delete.** This removes the sidebar panel,
-   the card loader, saved recap versions and any repair issues straight away.
+   the card loader, saved recap versions, images saved to Media and any repair issues straight
+   away.
 2. Remove any `custom:ha-wrapped-card` cards from your dashboards.
 3. In HACS, remove the repository and restart. Or delete `custom_components/ha_wrapped` by hand.
 
@@ -180,6 +181,8 @@ write is retried at the next startup or nightly run.
 - Home Wrapped is for administrators unless you set it to **Everyone**.
 - Nobody reads another person's My Wrapped unless **Admins can see other users' Wrapped** is on,
   and then only admins can.
+- Images saved to Media follow the recap they were saved from: the Media panel shows each one
+  only to people who may open that recap, and checks again every time a file is fetched.
 - These checks run in Home Assistant for every request. Hiding a button in the UI is not what
   protects a recap.
 
@@ -238,6 +241,22 @@ font when your browser has it, otherwise the system font. Download PNG saves the
 appears where your browser or companion app can share files. The image is drawn on your device
 and nothing is uploaded. Recaps generated before share images existed hide every insight
 headline behind its category ("An energy insight") until you regenerate them.
+
+### Saving to the Media panel
+
+**Save to Media** in the share dialog keeps the image you see in the preview, names hidden or
+shown as you chose, in Home Assistant. Find it under **Media → HA Wrapped**, in a folder per
+recap ("Home Wrapped 2026", "My Wrapped 2026"), where you can view it or play it on a screen
+or speaker display that shows images. Nothing is drawn on the server; only the file you save
+is uploaded, to your own Home Assistant.
+
+- The Media panel shows a saved image only to people who may open its recap. Home images follow
+  the Home Wrapped visibility setting. Personal images are visible to their owner, and to admins
+  only when **Admins can see other users' Wrapped** is on.
+- Automations have no user behind them, so they can't browse or play saved images.
+- Each recap keeps its latest 30 saved files; older ones are removed. Files are stored in
+  `.storage/ha_wrapped/` and included in backups. Opting out deletes your personal images, and
+  removing the integration deletes them all.
 
 Each fact includes coverage. Charts offer a Chart values table for exact numbers and assistive
 technology. The admin Generation status view shows progress, recorder support, coverage by source

@@ -1,7 +1,14 @@
 {
   "domain": "ha_wrapped",
   "name": "HA Wrapped",
-  "after_dependencies": ["backup", "calendar", "energy", "logbook", "todo"],
+  "after_dependencies": [
+    "backup",
+    "calendar",
+    "energy",
+    "logbook",
+    "media_source",
+    "todo"
+  ],
   "codeowners": ["@JustBeanie"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "recorder", "websocket_api"],

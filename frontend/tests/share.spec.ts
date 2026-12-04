@@ -265,3 +265,78 @@ test("share images use the theme font only when the browser has it", async ({
   expect(fonts.themed).toMatch(/^serif, system-ui/);
   expect(fonts.missing).toMatch(/^system-ui/);
 });
+
+test("Save to Media uploads the drawn image under this recap", async ({
+  page,
+}) => {
+  await openShare(page, 0);
+  const save = story(page).getByRole("button", { name: "Save to Media" });
+  await expect(save).toBeEnabled();
+  await expect(
+    story(page).getByText(/Nothing is uploaded unless you save it to Media/),
+  ).toBeVisible();
+  await save.click();
+  await expect(
+    story(page).getByRole("status").filter({ hasText: "Saved to Media" }),
+  ).toBeVisible();
+  await expect(save).toBeDisabled(); // Once per drawing.
+  const upload = (await page.evaluate(() => window.fixture.uploads))[0];
+  if (!upload) throw new Error("Nothing was uploaded");
+  expect(upload.type).toBe("image/png");
+  expect(upload.size).toBeGreaterThan(1000);
+  const query = new URL(upload.path, "http://x").searchParams;
+  expect(upload.path.startsWith("/api/ha_wrapped/media?")).toBe(true);
+  expect(Object.fromEntries(query)).toMatchObject({
+    scope: "home",
+    year: "2025",
+    names: "0",
+  });
+  expect(query.get("title")).toBeTruthy();
+  // A new drawing (names shown) can be saved again, and says so in the query.
+  await story(page).getByRole("checkbox", { name: "Show names" }).check();
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect
+    .poll(() => page.evaluate(() => window.fixture.uploads.length))
+    .toBe(2);
+  const second = await page.evaluate(
+    () => window.fixture.uploads[1]?.path ?? "",
+  );
+  expect(new URL(second, "http://x").searchParams.get("names")).toBe("1");
+});
+
+test("a failed save explains itself and can be retried", async ({ page }) => {
+  await openShare(page, 0);
+  await page.evaluate(() => {
+    window.fixture.uploadStatus(413);
+  });
+  const save = story(page).getByRole("button", { name: "Save to Media" });
+  await save.click();
+  await expect(story(page).getByRole("alert")).toHaveText(
+    "That file is too large to save to Media.",
+  );
+  await page.evaluate(() => {
+    window.fixture.uploadStatus(200);
+  });
+  await save.click();
+  await expect(
+    story(page).getByRole("status").filter({ hasText: "Saved to Media" }),
+  ).toBeVisible();
+});
+
+test("without authenticated uploads there is no Save to Media", async ({
+  page,
+}) => {
+  await page.goto("/preview.html?nomedia");
+  await openMenu(page);
+  await story(page)
+    .getByRole("button", { name: "Share image", exact: true })
+    .click();
+  await expect(story(page).getByRole("dialog")).toBeVisible();
+  await expect(
+    story(page).getByRole("button", { name: "Save to Media" }),
+  ).toHaveCount(0);
+  await expect(
+    story(page).getByText("Made on this device. Nothing is uploaded."),
+  ).toBeVisible();
+});

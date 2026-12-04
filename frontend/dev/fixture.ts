@@ -264,9 +264,22 @@ const narration = {
 };
 let delay = 0;
 let fail = false;
+const uploads: { path: string; type: string; size: number }[] = [];
+let uploadStatus = 200;
 const hass: HomeAssistant = {
   user: { id: "owner", name: "Fixture owner", is_admin: !params.has("user") },
   language: "en",
+  // Absent with ?nomedia, like a frontend that can't make authenticated uploads.
+  ...(params.has("nomedia")
+    ? {}
+    : {
+        fetchWithAuth: async (path: string, init?: RequestInit) => {
+          const body = init?.body as Blob;
+          uploads.push({ path, type: body.type, size: body.size });
+          await Promise.resolve();
+          return new Response("{}", { status: uploadStatus });
+        },
+      }),
   connection: {
     async sendMessagePromise<T>(message: Record<string, unknown>): Promise<T> {
       calls.push(message);
@@ -574,6 +587,8 @@ declare global {
   interface Window {
     fixture: {
       calls: Record<string, unknown>[];
+      uploads: { path: string; type: string; size: number }[];
+      uploadStatus: (status: number) => void;
       cards: StoryCard[];
       hass: HomeAssistant;
       delay: (ms: number) => void;
@@ -602,6 +617,10 @@ declare global {
 }
 window.fixture = {
   calls,
+  uploads,
+  uploadStatus: (status) => {
+    uploadStatus = status;
+  },
   cards,
   notificationsFail: (value) => {
     notificationsFailure = value;

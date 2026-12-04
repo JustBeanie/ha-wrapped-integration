@@ -126,7 +126,15 @@ footnote, and the status view lists what was unavailable and why.
     resource by hand. It shows a "Your 2026 Wrapped is ready" teaser that opens the panel, or plays a
     compact story inline. Has a visual editor.
   - One HACS install gives the integration, the panel and the card. No separate frontend repo.
-- **Share images:** rendered in the browser (DOM → canvas → PNG). Nothing server-side.
+- **Share images:** rendered in the browser (DOM → canvas → PNG). Nothing is rendered
+  server-side. Since 1.1 a person may **Save to Media**: the browser uploads that one file
+  (`POST /api/ha_wrapped/media`, authenticated) and a `media_source` platform lists it under its
+  recap. Privacy trade-off: rendering on the server would need a second renderer that drifts from
+  the canvas one, so the image is saved exactly as its author previewed it (names hidden unless
+  they ticked Show names). Reads re-run the recap's `check_view` for the viewer behind the
+  WebSocket message or HTTP request (`current_connection`, `current_request`); with no viewer
+  (automations) nothing is visible. Files live in `.storage/ha_wrapped/<entry>/media_files`, never
+  `www`, capped at 30 per recap, erased on opt-out and on removal.
 - **Storage:** `.storage/ha_wrapped` (settings, per-user opt-outs, recap index) via `Store`;
   larger data (recaps, roll-ups, caches) in `.storage/ha_wrapped/` per year so a year is loaded only
   when needed. All of it is included in normal HA backups.
