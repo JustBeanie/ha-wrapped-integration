@@ -8,7 +8,7 @@ hidden, and it never claims more history than the fact's coverage actually spans
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from .types import Fact
 
@@ -21,6 +21,9 @@ MORNING_HOURS = frozenset({5, 6, 7, 8})
 LUNCH_HOURS = frozenset({11, 12, 13})
 HIGH_CO2_PPM = 1_500
 BIG_SPIKE_W = 2_000
+BIG_SWING_C = 30
+DRY_HUMIDITY = 25
+STEP_METRES = 0.75  # A typical adult stride; the line says "about".
 
 
 def span(fact: Fact) -> tuple[datetime, datetime] | None:
@@ -91,13 +94,93 @@ def _busiest_hour(fact: Fact) -> str | None:
     hour = fact.details.get("hour")
     if not isinstance(hour, int):
         return None
+    count = f"{_count(fact.value)} changes at {hour:02d}:00."
     if hour in NIGHT_HOURS:
-        return "Peak activity after dark. A true night shift."
+        return f"{count} A true night shift."
     if hour in MORNING_HOURS:
-        return "Peak activity at breakfast time. An early riser."
+        return f"{count} An early riser."
     if hour in LUNCH_HOURS:
-        return "Peak activity around lunch. The midday rush is real."
-    return f"Peak activity at {hour:02d}:00, every day."
+        return f"{count} The midday rush is real."
+    return f"{count} Every day, like clockwork."
+
+
+def _weekday(fact: Fact, key: str) -> str | None:
+    day = fact.details.get(key)
+    if not isinstance(day, str):
+        return None
+    try:
+        return f"{date.fromisoformat(day):%A}"
+    except ValueError:
+        return None
+
+
+def _busiest_day(fact: Fact) -> str | None:
+    if (weekday := _weekday(fact, "date")) is None:
+        return None
+    return f"{_count(fact.value)} changes in one day. A {weekday}. Of course it was."
+
+
+def _quietest_day(fact: Fact) -> str | None:
+    if (weekday := _weekday(fact, "observed_day")) is None:
+        return None
+    return f"Only {_count(fact.value)} changes all {weekday}. Even the house took a day off."
+
+
+def _degrees(value: float) -> str:
+    return f"{value:,.1f}".removesuffix(".0")
+
+
+def _temperatures(fact: Fact) -> str | None:
+    low = fact.details.get("minimum")
+    if not isinstance(low, (int, float)):
+        return None
+    swing = fact.value - low
+    tail = "Layers recommended." if swing >= BIG_SWING_C else "Pretty steady, all told."
+    return (
+        f"From {_degrees(low)} °C to {_degrees(fact.value)} °C: a {_degrees(swing)}° swing. {tail}"
+    )
+
+
+def _humidity(fact: Fact) -> str | None:
+    low = fact.details.get("minimum")
+    if not isinstance(low, (int, float)):
+        return None
+    tail = "Static shock season." if low <= DRY_HUMIDITY else "Your hair noticed."
+    return f"Anywhere from {_degrees(low)}% to {_degrees(fact.value)}%. {tail}"
+
+
+def _days_home(fact: Fact) -> str | None:
+    return f"Someone was home on {_count(fact.value)} days. The lights were rarely lonely."
+
+
+def _my_actions(fact: Fact) -> str | None:
+    if (daily := _per_day(fact)) is None:
+        return None
+    return f"{_count(fact.value)} changes with your name on them. About {_count(daily)} a day."
+
+
+def _my_days_home(fact: Fact) -> str | None:
+    return f"{_count(fact.value)} days at home. Home is where the Wi-Fi is."
+
+
+def _my_days_away(fact: Fact) -> str | None:
+    return f"{_count(fact.value)} days out and about. The house kept your seat warm."
+
+
+def _my_longest_away(fact: Fact) -> str | None:
+    days = fact.value / HOURS_PER_DAY
+    if days >= 1:
+        return f"{_count(days)} days away in one stretch. Hope it was a good one."
+    return f"{_count(fact.value)} hours away in one go. Quick trip."
+
+
+def _my_steps(fact: Fact) -> str | None:
+    km = fact.value * STEP_METRES / 1000
+    return f"{_count(fact.value)} steps. That's about {_count(km)} km on foot."
+
+
+def _my_calendar(fact: Fact) -> str | None:
+    return f"{_count(fact.value)} events on the calendar. Busy, busy."
 
 
 def _co2(fact: Fact) -> str | None:
@@ -145,6 +228,19 @@ QUIPS: dict[str, Callable[[Fact], str | None]] = {
     "integrations_added": _added("integrations"),
     "recording_time": _uptime,
     "energy_totals": _energy,
+    "busiest_day": _busiest_day,
+    "quietest_day": _quietest_day,
+    "days_someone_home": _days_home,
+    "temperature_extremes": _temperatures,
+    "indoor_temperature_extremes": _temperatures,
+    "outdoor_temperature_extremes": _temperatures,
+    "humidity_range": _humidity,
+    "my_actions": _my_actions,
+    "my_days_home": _my_days_home,
+    "my_days_away": _my_days_away,
+    "my_longest_away": _my_longest_away,
+    "my_steps": _my_steps,
+    "my_calendar": _my_calendar,
 }
 
 

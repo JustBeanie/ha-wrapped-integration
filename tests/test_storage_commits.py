@@ -13,6 +13,7 @@ from homeassistant.util.file import WriteError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.ha_wrapped.const import ENGINE_REVISION
 from custom_components.ha_wrapped.models import JobState, RecapKey
 from custom_components.ha_wrapped.observation_storage import ObservationStorage
 from custom_components.ha_wrapped.privacy import PrivacyPreferences
@@ -162,3 +163,19 @@ async def test_verified_store_compares_json_values_after_normalizing_tuples(
     store = VerifiedStore(hass, 1, "ha_wrapped/json-normalization")
     await store.async_save({"values": (1, 2, 3)})
     assert await Store(hass, 1, store.key).async_load() == {"values": [1, 2, 3]}
+
+
+async def test_recaps_carry_the_engine_revision(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    """New recaps store the revision; recaps saved before it existed read as revision 0."""
+    jobs = setup_integration.runtime_data.jobs
+    key = RecapKey("home", 2025)
+    jobs.async_start(key)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    storage = RecapStorage(hass, setup_integration.entry_id)
+    recap = await storage.get(key)
+    assert recap.as_dict()["engine"] == ENGINE_REVISION
+    for item in await storage._load_year(2025):
+        item.pop("engine", None)
+    assert (await storage._get(key)).engine == 0

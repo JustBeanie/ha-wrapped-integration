@@ -18,6 +18,7 @@ from custom_components.ha_wrapped.const import (
     CONF_EXCLUDED_USERS,
     CONF_HOME_VISIBILITY,
     DEFAULT_OPTIONS,
+    ENGINE_REVISION,
 )
 
 pytestmark = pytest.mark.usefixtures("setup_integration")
@@ -77,7 +78,9 @@ async def test_default_year(
     """December previews this year; other months show last year."""
     client = await hass_ws_client(hass)
     freezer.move_to("2026-12-03 12:00:00")
-    assert (await _call(client, type="ha_wrapped/info"))["result"]["default_year"] == 2026
+    info = (await _call(client, type="ha_wrapped/info"))["result"]
+    assert info["default_year"] == 2026
+    assert info["engine"] == ENGINE_REVISION
     freezer.move_to("2027-03-01 12:00:00")
     assert (await _call(client, type="ha_wrapped/info"))["result"]["default_year"] == 2026
 

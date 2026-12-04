@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from sqlalchemy.exc import SQLAlchemyError
 
 from custom_components.ha_wrapped.insights.activity import DETAIL_INSIGHTS
@@ -180,6 +180,7 @@ async def generate(
             ctx.inputs.unavailable[provider.id] = "Source could not be read."
         progress(0.6 * (index + 1) / max(1, len(sources)))
     ctx.inputs.entity_names = _entity_names(hass, ctx.inputs)
+    ctx.inputs.entity_groups = _entity_groups(hass, ctx.inputs)
     candidates: list[Candidate] = []
     skipped: dict[str, str] = {}
     for index, insight in enumerate(insights):
@@ -217,3 +218,27 @@ def _entity_names(hass: HomeAssistant, inputs: Inputs) -> dict[str, str]:
         elif (entry := registry.async_get(entity_id)) and (entry.name or entry.original_name):
             names[entity_id] = str(entry.name or entry.original_name)
     return names
+
+
+def _same_name(name: str) -> str:
+    """Living Room TV, living_room_tv_2 and "Living Room TV 2" are one name."""
+    words = name.casefold().replace("_", " ").split()
+    while words and words[-1].isdigit():
+        words.pop()
+    return " ".join(words)
+
+
+def _entity_groups(hass: HomeAssistant, inputs: Inputs) -> dict[str, tuple[str, str | None]]:
+    """Group admitted entities by device, then by area and name, for rankings."""
+    entities, devices = er.async_get(hass), dr.async_get(hass)
+    groups: dict[str, tuple[str, str | None]] = {}
+    for entity_id in inputs.activity:
+        entry = entities.async_get(entity_id)
+        device = devices.async_get(entry.device_id) if entry and entry.device_id else None
+        if device is not None:
+            groups[entity_id] = (f"device:{device.id}", device.name_by_user or device.name)
+            continue
+        area = (entry.area_id if entry else None) or ""
+        name = inputs.entity_names.get(entity_id) or entity_id.partition(".")[2]
+        groups[entity_id] = (f"name:{area}:{_same_name(name)}", None)
+    return groups

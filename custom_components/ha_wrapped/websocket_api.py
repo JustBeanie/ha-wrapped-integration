@@ -14,7 +14,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from ._compat import vol
-from .const import SCOPES
+from .const import ENGINE_REVISION, SCOPES
 from .helpers import InvalidRequestError, async_resolve_key, default_year, loaded_entry
 from .models import AlreadyRunningError, Job, WrappedConfigEntry
 from .narration import build_request
@@ -102,6 +102,7 @@ def ws_info(
         msg["id"],
         {
             "default_year": default_year(),
+            "engine": ENGINE_REVISION,
             "can_view_home": can_view_home(user, settings),
             "can_generate_home": user.is_admin,
             "has_user_wrapped": eligible_user(user) and user.id not in settings.excluded_users,

@@ -7,10 +7,13 @@ from datetime import timedelta
 
 import pytest
 
-from custom_components.ha_wrapped.engine.archetypes import choose
+from custom_components.ha_wrapped.engine.archetypes import balanced, choose
 from custom_components.ha_wrapped.engine.fun import quip, since
 from custom_components.ha_wrapped.engine.types import Coverage, Fact, Inputs, Period, PeriodContext
+from custom_components.ha_wrapped.insights.catalogue import CATALOGUE_INSIGHTS
 from custom_components.ha_wrapped.insights.home import INSIGHTS
+from custom_components.ha_wrapped.insights.household import HOUSEHOLD_INSIGHTS
+from custom_components.ha_wrapped.insights.personal import PERSONAL_INSIGHTS
 
 from .test_activity import START
 
@@ -45,8 +48,48 @@ def test_rates_use_the_observed_span_and_say_so() -> None:
     [
         ("media_played", 615.8, {}, "That's 26 days of screen time, back to back."),
         ("media_played", 5, {}, "5 hours of play. Popcorn optional."),
-        ("busiest_hour", 9, {"hour": 23}, "Peak activity after dark. A true night shift."),
-        ("busiest_hour", 9, {"hour": 12}, "Peak activity around lunch. The midday rush is real."),
+        ("busiest_hour", 9, {"hour": 23}, "9 changes at 23:00. A true night shift."),
+        ("busiest_hour", 1_234, {"hour": 12}, "1,234 changes at 12:00. The midday rush is real."),
+        ("busiest_hour", 9, {"hour": 16}, "9 changes at 16:00. Every day, like clockwork."),
+        (
+            "busiest_day",
+            48_210,
+            {"date": "2026-03-12"},
+            "48,210 changes in one day. A Thursday. Of course it was.",
+        ),
+        ("busiest_day", 5, {"date": "nope"}, None),
+        (
+            "quietest_day",
+            812,
+            {"observed_day": "2026-01-04"},
+            "Only 812 changes all Sunday. Even the house took a day off.",
+        ),
+        (
+            "days_someone_home",
+            340,
+            {},
+            "Someone was home on 340 days. The lights were rarely lonely.",
+        ),
+        (
+            "temperature_extremes",
+            26,
+            {"minimum": 19},
+            "From 19 °C to 26 °C: a 7° swing. Pretty steady, all told.",
+        ),
+        (
+            "outdoor_temperature_extremes",
+            34.5,
+            {"minimum": -3},
+            "From -3 °C to 34.5 °C: a 37.5° swing. Layers recommended.",
+        ),
+        ("humidity_range", 61, {"minimum": 22}, "Anywhere from 22% to 61%. Static shock season."),
+        ("humidity_range", 61, {}, None),
+        ("my_days_home", 290, {}, "290 days at home. Home is where the Wi-Fi is."),
+        ("my_days_away", 40, {}, "40 days out and about. The house kept your seat warm."),
+        ("my_longest_away", 72, {}, "3 days away in one stretch. Hope it was a good one."),
+        ("my_longest_away", 5, {}, "5 hours away in one go. Quick trip."),
+        ("my_steps", 2_400_000, {}, "2,400,000 steps. That's about 1,800 km on foot."),
+        ("my_calendar", 120, {}, "120 events on the calendar. Busy, busy."),
         ("co2_peak", 1900, {}, "Maybe crack a window next time."),
         ("integrations_added", 191, {}, "191 new integrations. Somebody has a hobby."),
         ("total_changes", 14_083_069, {}, "About 3.6 things changed every second since Oct 20."),
@@ -57,9 +100,14 @@ def test_quips(insight_id: str, value: float, details: dict, expected: str | Non
     assert quip(fact(insight_id, value, **details)) == expected
 
 
+def test_my_actions_quip_uses_the_observed_span() -> None:
+    line = quip(fact("my_actions", 4_500))
+    assert line == "4,500 changes with your name on them. About 100 a day."
+
+
 def test_quips_never_carry_names() -> None:
-    """Every rendered home card's fun line is free of its subject and ranking labels."""
-    for insight in INSIGHTS:
+    """Every rendered card's fun line is free of its subject and ranking labels."""
+    for insight in (*INSIGHTS, *CATALOGUE_INSIGHTS, *PERSONAL_INSIGHTS, *HOUSEHOLD_INSIGHTS):
         named = replace(
             fact(insight.id, 5_000, hour=1, group="import"),
             subject="sensor.secret_name",
@@ -84,8 +132,29 @@ def test_home_personality_picks_the_strongest_trait_with_runners_up() -> None:
     ]
     result = choose(ctx(), facts)
     assert result is not None
-    assert result["headline"] == "Spotless Floors"
-    assert result["traits"] == ["Tireless Automator", "Couch Command Center"]
+    # 5.6x, 5.6x and 4.6x all reach the cap; table order puts the automator first.
+    assert result["headline"] == "Tireless Automator"
+    assert result["traits"] == ["Couch Command Center", "Spotless Floors"]
+
+
+def test_one_runaway_count_does_not_swamp_the_personality() -> None:
+    """A real home: 191 integrations (19x) next to 5.6x automations and a 3x firehose."""
+    facts = [
+        fact("integrations_added", 191),
+        fact("automation_runs", 250_363),
+        fact("total_changes", 14_083_069),
+    ]
+    result = choose(ctx(), facts)
+    assert result is not None
+    assert result["headline"] == "Tireless Automator"
+    assert "Gadget Collector" in result["traits"]
+
+
+@pytest.mark.parametrize(
+    ("strength", "expected"), [(0.5, 1.0), (1, 1.0), (2, 2.0), (4, 3.0), (19, 3.0)]
+)
+def test_balanced_strength(strength: float, expected: float) -> None:
+    assert balanced(strength) == expected
 
 
 def test_sparse_or_short_data_gets_no_personality() -> None:

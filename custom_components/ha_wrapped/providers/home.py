@@ -7,9 +7,11 @@ from typing import Any
 
 from homeassistant.components.backup import async_get_manager as async_get_backup_manager
 from homeassistant.components.energy.data import async_get_manager as async_get_energy_manager
+from homeassistant.config_entries import SOURCE_IGNORE
 from homeassistant.const import __version__
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.loader import Integration, async_get_integrations
 from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.engine.types import Capability, PeriodContext
@@ -54,12 +56,24 @@ class RegistryProvider:
             if item.created_at.year > PLACEHOLDER_YEAR
             and item.id not in self.policy.blocked_devices
         )
-        ctx.inputs.integrations = tuple(
-            item.created_at
+        config_entries = [
+            item
             for item in self.hass.config_entries.async_entries()
             if item.domain != "ha_wrapped"
+            and item.source != SOURCE_IGNORE
             and item.created_at.year > PLACEHOLDER_YEAR
             and item.entry_id not in self.policy.blocked_entries
+        ]
+        loaded = await async_get_integrations(self.hass, {item.domain for item in config_entries})
+        # Helpers (template sensors, groups, min/max…) are config entries too, but nobody
+        # thinks of a template sensor as "an integration added": a real home had 143.
+        ctx.inputs.integrations = tuple(
+            item.created_at
+            for item in config_entries
+            if not (
+                isinstance(found := loaded.get(item.domain), Integration)
+                and found.integration_type == "helper"
+            )
         )
         areas = ar.async_get(self.hass).areas.values()
         ctx.inputs.areas = tuple(
@@ -162,6 +176,12 @@ class EnergyProvider:
             ):
                 groups[source["type"]].append(consumed)
         groups["device"].extend(item["stat_consumption"] for item in prefs["device_consumption"])
+        parents: dict[str, str] = {}
+        for typed_item in prefs["device_consumption"]:
+            device: dict[str, Any] = dict(typed_item)
+            if parent := device.get("included_in_stat"):
+                parents[device["stat_consumption"]] = parent
+        ctx.inputs.energy_parents = parents
         ctx.inputs.incomplete_energy = {
             key for key, ids in groups.items() if any(not self.policy.allows(sid) for sid in ids)
         }

@@ -9,14 +9,14 @@ of a whole year. Personal insights and daily retained evidence are described bel
 | --- | --- | --- | --- |
 | `energy_totals` | Differences in HA's normalised cumulative sum, in kWh; grid import/export and solar use configured meter groups | S1, S6 when configured | Without Energy preferences, each energy meter gets its own labelled fact; meters are never added together into a guessed household total |
 | `self_sufficiency` | `100 × (consumption − grid import) / consumption`, where consumption is import + solar + battery discharge − export − battery charge | S1, S6 | Requires complete configured flows, positive consumption and matching observed windows on every input; reports energy covered without grid imports during this period, without tracing the original source of stored charge |
-| `top_consumer` | Highest recorded kWh among configured individual-device meters; includes the top five | S1, S6 | Wh/kWh/MWh are normalised; unconfigured devices are not guessed |
+| `top_consumer` | Highest recorded kWh among configured individual-device meters; includes the top five. A meter measured inside another (Energy dashboard `included_in_stat`, such as a PC behind a UPS) is subtracted from its parent, and a parent with nothing left over is not ranked | S1, S6 | Wh/kWh/MWh are normalised; unconfigured devices are not guessed |
 | `temperature_extremes` | Highest maximum and lowest minimum, with sensor names and local dates | S1 | C/F/K converted to °C; unclassified fallback when no eligible placement selections exist; selected placements replace this mixed card |
 | `indoor_temperature_extremes` | Highest maximum and lowest minimum among explicitly selected indoor sensors, with current rooms and local dates | S1/S5 | No location inference from entity names; selected sensors require valid temperature statistics and extrema dates; historical moves are unverified |
 | `outdoor_temperature_extremes` | Highest maximum and lowest minimum among explicitly selected outdoor sensors | S1/S5 | Same temperature-unit conversion and coverage rules; unknown or excluded sources cannot establish an outdoor reading |
 | `humidity_range` | Lowest minimum and highest maximum from humidity statistics | S1 | A percent-valued sensor needs humidity classification |
 | `co2_peak` | Highest maximum from CO₂ statistics | S1 | A ppm sensor needs CO₂ classification; no health inference |
 | `devices_added` | Retained device entries created in the period | S5 | Ignore placeholder dates in 1970; entity creation churn is not counted; deleted devices may be missing |
-| `integrations_added` | Retained config entries created in the period, excluding HA Wrapped | S5 | Deleted entries may be missing |
+| `integrations_added` | Retained config entries created in the period, excluding HA Wrapped, helpers (template, group, min/max and other `helper`-type integrations) and ignored discoveries | S5 | Deleted entries may be missing |
 | `batteries_replaced` | Consecutive hourly battery means rising by at least 40 percentage points | S1 | Labelled possible replacements; charging can qualify, and rises across gaps are not counted |
 | `backups_taken` | Retained backups dated inside the period | S8 | Inventory only; expired backups and unavailable agents can make it incomplete |
 
@@ -53,7 +53,7 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `busiest_hour` | Most changes at a local clock hour | S3 | The repeated hour when DST ends is combined |
 | `most_toggled` | Top five lights and switches by transition count | S3 | Measures changes, not turn-on service calls |
 | `doors_opened` | Top five opening-class binary sensors by transitions to on | S3 | Door/window/opening/garage-door classes only; no motion heuristic |
-| `media_played` | The most-played media player's playing intervals (not a sum: one TV is often several `media_player` entities), including a retained boundary state | S3 | Paused, unknown and unavailable intervals are excluded; known recording-session gaps are excluded |
+| `media_played` | The most-played media player's playing intervals, including a retained boundary state. One TV is often several `media_player` entities, so rows are grouped by device (then by area and name, ignoring a trailing number): a device keeps its largest value, never a sum, and is labelled with the device name | S3 | Paused, unknown and unavailable intervals are excluded; known recording-session gaps are excluded |
 | `attribution_share` | Automation-attributed changes / all observed changes | S3, S4 | People, devices and unknown ancestry are shown alongside automations; unavailable if all causes are unknown |
 | `automation_runs` | Retained `automation_triggered` events, with top five entities | S4 | A trigger does not prove successful completion |
 | `script_runs` | Retained `script_started` events, with top five entities | S4 | Does not depend on `call_service` being recorded |
@@ -65,7 +65,7 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | --- | --- | --- | --- |
 | `quietest_day` | Fewest changes among observed local days | S3/S12 | Unobserved days are never filled with zero; partial days can qualify |
 | `motion_per_area` | Motion-class binary sensor activations grouped by current area | S3/S12 | Overlapping sensors can count the same movement; no unique-visit claim |
-| `media_sources` | Playing hours per player and app name, otherwise source | S3/S12 | Only those two attribute scalars are selected; no titles or content IDs; missing labels are omitted; a bounded breakdown that overflows is suppressed |
+| `media_sources` | Playing hours per player and app name, otherwise source, grouped by device like `media_played` | S3/S12 | Only those two attribute scalars are selected; no titles or content IDs; missing labels are omitted; a bounded breakdown that overflows is suppressed |
 | `automation_cadence` | Highest recorded automation trigger count on a local day | S4/S12 | Cadence does not prove successful completion or reliability |
 | `automation_steadiest` | Automation that triggered on the most days, with its total triggers | S4/S12 | Steady is not reliable: a trigger shows a run, not success. Needs ≥ 7 active days |
 | `automation_noisiest` | Highest mean triggers per active day | S4/S12 | Per *active* day, so one burst can't win. Needs ≥ 7 active days |
@@ -250,17 +250,20 @@ Assist counts are deliberately unavailable in v1: recorder has no usable events 
 per-user pipeline hook was found. The SPEC's conditional live-counter path is therefore omitted.
 
 Archetypes are scored rules over computed facts. Each rule has an evidence threshold, and its
-strength is how far the data clears it. The strongest becomes the personality; up to two more
-ride along as `traits` badges. Equal strengths keep the table order.
+strength is how far the data clears it, log-scaled and capped: 1× the threshold scores 1, 2×
+scores 2, and 4× or more scores 3. Without the cap a count grows without bound (191 integrations
+once scored 19× and swamped everything). The strongest becomes the personality; up to two more
+ride along as `traits` badges. Equal strengths keep the table order, which puts how the home
+behaved before how much was added to it.
 
 | Scope | Personality | Evidence |
 | --- | --- | --- |
-| Home | Gadget Collector | At least 5 devices or 10 integrations added |
 | Home | Tireless Automator | 75% automation share over at least 100 changes, or 1,000 automation runs a day |
 | Home | Energy Saver | Grid import fell against a validated matched prior period with at least 90% coverage |
 | Home | Couch Command Center | At least 3 media hours a day |
 | Home | Spotless Floors | At least one vacuum run a day |
 | Home | Data Firehose | At least 100,000 recorded changes a day |
+| Home | Gadget Collector | At least 5 devices or 10 integrations added |
 | Home | Homebody House | Someone home on at least 90% of at least 14 days |
 | Home | Night Shift / Early Riser / Midday Rush | Busiest hour after 22:00, between 05:00 and 09:00, or around lunch |
 | Personal | Night Owl / Early Bird | Strict majority of at least 10 actions over 3 days after 22:00, or 05:00 to 09:00 |
@@ -275,6 +278,14 @@ Story cards may also carry a `fun` line from `engine/fun.py`: a rate, a unit con
 nudge that restates the card's own number ("About 3 a minute, every minute since Oct 20."). A fun
 line never contains a device, area or person name, so it is safe on share images with names
 hidden, and it says "since <date>" whenever the data starts more than a week into the period.
+Home cards with fun lines: automation and script runs, total changes, busiest and quietest day,
+busiest hour, media, vacuum runs, CO₂, peak power, devices and integrations added, recording
+time, grid import, days someone was home, and temperature and humidity ranges. Personal cards:
+your actions, days home and away, longest stretch away, steps and calendar events.
+
+Each recap stores the `engine` revision that made it (`const.ENGINE_REVISION`, bumped whenever
+cards gain copy or fields). `ha_wrapped/info` reports the current revision, so the frontend can
+suggest regenerating a recap made by an older engine.
 
 `tests/test_activity.py` checks numeric timelines through the actual recorder and history and
 logbook helpers. `tests/test_recorder_backends.py` runs the production queries on isolated
