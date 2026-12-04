@@ -19,16 +19,6 @@ export class WrappedCard extends LitElement {
       .body {
         padding: 16px;
       }
-      a {
-        display: inline-block;
-        padding: 12px 0;
-        font-weight: 700;
-        color: var(--primary-color, #14213d);
-      }
-      a:focus-visible {
-        outline: 3px solid var(--wrapped-knot);
-        outline-offset: 3px;
-      }
       .error {
         color: var(--error-color, #b00020);
         padding: 16px;
@@ -147,22 +137,9 @@ export class WrappedCard extends LitElement {
           .controls=${this._config.controls ?? "playback"}
           .autoplay=${this._config.autoplay ?? false}
           ?can-generate=${scope === "user" || info.can_generate_home}
-        ></ha-wrapped-tile>
-        <a
-          href="/wrapped"
-          @click=${(event: Event) => {
-            event.preventDefault();
-            history.pushState(null, "", "/wrapped");
-            window.dispatchEvent(
-              new CustomEvent("location-changed", {
-                detail: { replace: false },
-              }),
-            );
-          }}
-          >Open Wrapped</a
-        >
-      </div></ha-card
-    >`;
+          in-card
+        ></ha-wrapped-tile></div
+    ></ha-card>`;
   }
 }
 

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openMenu } from "./menu.js";
 
 const story = (page: import("@playwright/test").Page) =>
   page.locator("ha-wrapped-story").first();
@@ -90,4 +91,38 @@ test("the editor offers controls and autoplay for inline stories", async ({
   await expect
     .poll(() => configs.at(-1))
     .toMatchObject({ mode: "story", controls: "none", autoplay: true });
+});
+
+test("an inline story card keeps only its controls below the story", async ({
+  page,
+}) => {
+  await page.goto("/preview.html?card&story");
+  const menu = await openMenu(page);
+  await menu.getByRole("button", { name: "Regenerate recap" }).click();
+  await page.evaluate(() => {
+    window.fixture.publishJob({
+      state: "ready",
+      progress: 1,
+      finished: new Date().toISOString(),
+    });
+  });
+  await expect(
+    story(page).getByRole("heading", {
+      name: "Your Home Wrapped",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText("Recap ready.", { exact: true })).toHaveCount(0);
+  await expect(page.locator("ha-wrapped-card a:not([slot])")).toHaveCount(0);
+  await openMenu(page);
+  const open = page.getByRole("link", { name: "Open Wrapped" });
+  await expect(open).toBeVisible();
+  expect(await open.getAttribute("slot")).toBe("menu");
+});
+
+test("the teaser card links to Wrapped under the summary", async ({ page }) => {
+  await page.goto("/preview.html?card");
+  const open = page.getByRole("link", { name: "Open Wrapped" });
+  await expect(open).toBeVisible();
+  expect(await open.getAttribute("slot")).toBeNull();
 });

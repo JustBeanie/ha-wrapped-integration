@@ -33,6 +33,7 @@ export class WrappedTile extends LitElement {
     suspended: { type: Boolean },
     controls: { type: String },
     autoplay: { type: Boolean },
+    inCard: { type: Boolean, attribute: "in-card" },
     _recap: { state: true },
     _job: { state: true },
     _error: { state: true },
@@ -101,7 +102,23 @@ export class WrappedTile extends LitElement {
         min-height: 44px;
         font-size: 15px;
       }
-      button[slot="menu"]:hover {
+      a.open:not([slot]) {
+        display: inline-block;
+        padding: 12px 0;
+        font-weight: 700;
+        color: var(--primary-color, #14213d);
+      }
+      a.open:focus-visible {
+        outline: 3px solid var(--wrapped-knot);
+        outline-offset: 3px;
+      }
+      a[slot="menu"] {
+        color: inherit;
+        font-weight: inherit;
+        text-decoration: none;
+      }
+      button[slot="menu"]:hover,
+      a[slot="menu"]:hover {
         background: var(--secondary-background-color, #eef0f3);
       }
       .actions {
@@ -128,6 +145,11 @@ export class WrappedTile extends LitElement {
   suspended = false;
   controls: "playback" | "none" = "playback";
   autoplay = false;
+  /**
+   * On a dashboard card: offer "Open Wrapped" (in the story menu, or under the teaser), and keep
+   * an inline story's footer to its controls once the recap is ready.
+   */
+  inCard = false;
   private _recap: Recap | null = null;
   private _job: Job | null = null;
   private _error = "";
@@ -289,6 +311,21 @@ export class WrappedTile extends LitElement {
       if (session === this._session) this._pending = false;
     }
   }
+  private _openLink(slot?: string): TemplateResult {
+    return html`<a
+      class="open"
+      slot=${ifDefined(slot)}
+      href="/wrapped"
+      @click=${(event: Event) => {
+        event.preventDefault();
+        history.pushState(null, "", "/wrapped");
+        window.dispatchEvent(
+          new CustomEvent("location-changed", { detail: { replace: false } }),
+        );
+      }}
+      >Open Wrapped</a
+    >`;
+  }
   private _generateButton(busy: boolean, slot?: string): TemplateResult {
     return html`<button
       slot=${ifDefined(slot)}
@@ -304,6 +341,7 @@ export class WrappedTile extends LitElement {
     const recap = this._recap;
     const busy = this._pending || this._job?.state === "generating";
     const top = recap?.cards.find((card) => card.fact);
+    const story = Boolean(recap) && this.mode === "story" && !this._loading;
     return html`${
         this._error
           ? html`<p class="error" role="alert">
@@ -342,7 +380,9 @@ export class WrappedTile extends LitElement {
                         AI narration
                       </label>`
                     : nothing
-                }${this.canGenerate ? this._generateButton(busy, "menu") : nothing}</ha-wrapped-story
+                }${this.canGenerate ? this._generateButton(busy, "menu") : nothing}${
+                  this.inCard ? this._openLink("menu") : nothing
+                }</ha-wrapped-story
               >`
             : html`<section class="teaser">
                 <h2>
@@ -364,22 +404,22 @@ export class WrappedTile extends LitElement {
               </section>`
       }
       <div class="actions">
-        ${
-          this.canGenerate &&
-          !(recap && this.mode === "story" && !this._loading)
-            ? this._generateButton(busy)
-            : nothing
-        }
+        ${this.canGenerate && !story ? this._generateButton(busy) : nothing}
+        ${this.inCard && !story ? this._openLink() : nothing}
         ${this._pending && !this._job ? html`<p role="status">Starting generation…</p>` : nothing}
       </div>
-      <ha-wrapped-job-controls
-        .hass=${this.hass}
-        .job=${this._job}
-        .canStop=${this.canGenerate}
-        @refresh-job=${() => {
-          void this._refreshJob();
-        }}
-      ></ha-wrapped-job-controls>
+      ${
+        this.inCard && story && this._job?.state === "ready"
+          ? nothing
+          : html`<ha-wrapped-job-controls
+              .hass=${this.hass}
+              .job=${this._job}
+              .canStop=${this.canGenerate}
+              @refresh-job=${() => {
+                void this._refreshJob();
+              }}
+            ></ha-wrapped-job-controls>`
+      }
       ${
         this._jobError
           ? html`<p class="error" role="alert">
