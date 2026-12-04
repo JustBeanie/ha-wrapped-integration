@@ -418,6 +418,17 @@ issue #33. Concurrency is bounded by construction: one job runs at a time, and i
 providers and insights run one after another, each read on the recorder executor and joined
 before the next starts. Nothing reads the recorder in parallel, so no semaphore is needed.
 
+## AI narration
+
+With an AI Task entity chosen, the job narrates after the story is assembled and before it is
+published, inside the same work lock (SPEC §7). `narration.async_narrate` never raises: a missing
+entity or `ai_task` service, a timeout (`NARRATION_TIMEOUT`, 180 s) or a provider error records a
+status and keeps the plain cards. Only the exception type is logged, because a provider's message
+can echo the prompt. Accepted copy goes on each card as `ai`; the recap stores `narration`
+(entity, tone, names opt-in, status, suggested order, cards that fell back). Cancelling the job
+cancels the call. Regenerating is the only way to narrate again; the preview command rebuilds the
+exact request from the stored plain cards without calling anything.
+
 ## Remaining M5 work
 
 The frontend Stop controls, native status sensor and fresh-process recovery verifier are implemented.

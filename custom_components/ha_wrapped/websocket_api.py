@@ -17,6 +17,7 @@ from ._compat import vol
 from .const import SCOPES
 from .helpers import InvalidRequestError, async_resolve_key, default_year, loaded_entry
 from .models import AlreadyRunningError, Job, WrappedConfigEntry
+from .narration import build_request
 from .notifications_api import async_register as async_register_notifications
 from .permissions import (
     PermissionDeniedError,
@@ -57,6 +58,7 @@ def async_register(hass: HomeAssistant) -> None:
     """Register the WebSocket commands."""
     websocket_api.async_register_command(hass, ws_info)
     websocket_api.async_register_command(hass, ws_recap_get)
+    websocket_api.async_register_command(hass, ws_narration_preview)
     websocket_api.async_register_command(hass, ws_generate)
     websocket_api.async_register_command(hass, ws_cancel)
     websocket_api.async_register_command(hass, ws_status)
@@ -281,6 +283,52 @@ async def ws_sources_set(
         )
         return
     connection.send_result(msg["id"], sources.as_dict())
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_wrapped/narration/preview", **KEY_SCHEMA}
+)
+@websocket_api.async_response
+async def ws_narration_preview(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Show exactly what AI narration sends for this recap, before any call (SPEC §7)."""
+    if (entry := _entry_or_error(hass, connection, msg["id"])) is None:
+        return
+    user = connection.user
+    settings = entry.runtime_data.settings
+    try:
+        key = await async_resolve_key(
+            hass,
+            msg["scope"],
+            msg.get("year"),
+            msg.get("user_id"),
+            user.id,
+            month=msg.get("month"),
+            start=msg.get("start"),
+            end=msg.get("end"),
+        )
+        check_view(user, settings, key)
+        recap = await entry.runtime_data.jobs.async_get_recap(key)
+        check_view(user, settings, key)
+    except InvalidRequestError as err:
+        connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, MESSAGES[err.reason])
+        return
+    except PermissionDeniedError as err:
+        connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
+        return
+    request = (
+        build_request(recap.cards, key.scope, settings.ai_tone, settings.ai_include_names)
+        if recap is not None
+        else None
+    )
+    connection.send_result(
+        msg["id"],
+        {
+            "enabled": settings.ai_task_entity is not None,
+            "preview": request.preview(settings.ai_task_entity) if request else None,
+        },
+    )
 
 
 @websocket_api.websocket_command({vol.Required("type"): "ha_wrapped/generate", **KEY_SCHEMA})

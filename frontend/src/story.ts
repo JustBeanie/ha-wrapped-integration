@@ -494,7 +494,7 @@ export class WrappedStory extends LitElement {
             this.cards.findIndex((item) => item.id === id),
           );
         })}
-        ${card.subline && !card.fact ? html`<p class="copy">${card.subline}</p>` : nothing}
+        ${card.subline && (!card.fact || card.narrated) ? html`<p class="copy">${card.subline}</p>` : nothing}
         ${
           card.fact
             ? html`<footer class="coverage">

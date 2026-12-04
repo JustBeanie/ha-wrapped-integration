@@ -107,8 +107,34 @@ export interface ShareCopyData {
   headline: string;
   rows: string[];
 }
+/** AI-written copy stored beside the plain copy (SPEC §7). */
+export interface AiCopy {
+  headline?: string;
+  subline?: string;
+}
+export interface Narration {
+  status: "ok" | "partial" | "fallback" | "timeout" | "error" | "unavailable";
+  entity_id: string;
+  generated: string;
+  tone: string;
+  include_names: boolean;
+  order?: string[];
+  fallback?: string[];
+}
+export interface NarrationPreview {
+  enabled: boolean;
+  preview: {
+    task_name: string;
+    entity_id: string | null;
+    instructions: string;
+    structure: Record<string, unknown>;
+  } | null;
+}
 export interface StoryCard {
   id: string;
+  ai?: AiCopy;
+  /** Set on the copy shown when AI narration is on. */
+  narrated?: boolean;
   visual: string;
   headline: string;
   insight_id?: string;
@@ -143,6 +169,7 @@ export interface Recap {
   skipped: Record<string, string>;
   capabilities: string[];
   unavailable: Record<string, string>;
+  narration?: Narration | null;
   month?: number;
   start?: string;
   end?: string;

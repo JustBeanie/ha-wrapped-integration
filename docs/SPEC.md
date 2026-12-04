@@ -305,12 +305,15 @@ sources and a test fixture.
 - **Preview:** the status view shows exactly what will be sent before the first call.
 - **What the AI may do:** rewrite each card's headline and subline in the chosen tone, write the
   intro and outro, and suggest an order among the top-scored cards.
-- **Requested structure** (per card): `card_id` (must match an input id), `headline`, `subline`;
-  plus `intro`, `outro`, `order` (list of card ids).
+- **Requested structure:** flat text fields per card ref (`c1_headline`, `c1_subline`, …), plus
+  `intro`, `outro` and `order` (card refs separated by commas). Refs map back to card ids on the
+  server; flat fields avoid nested-object selectors so the structure validates on every
+  supported Core.
 - **Guardrails:**
   - Every number in the output must appear in the input facts. Otherwise that card falls back to
     template copy.
-  - Unknown `card_id`s are dropped; length limits per field.
+  - Unknown refs in `order` are dropped; unknown placeholders and over-long fields (headline 80,
+    subline 160, intro/outro 280 characters) send that card back to template copy.
   - A timeout, an error, or a missing AI Task entity never fails the recap; it just stays
     deterministic.
   - Both versions are stored, so the user can switch between "AI" and "plain" in the panel.

@@ -24,6 +24,9 @@ from homeassistant.util import dt as dt_util
 from .checkpoints import CheckpointSession, CheckpointStorage
 from .const import (
     CONF_ADMINS_VIEW_USERS,
+    CONF_AI_INCLUDE_NAMES,
+    CONF_AI_TASK_ENTITY,
+    CONF_AI_TONE,
     CONF_AUTO_GENERATE,
     CONF_EXCLUDED_AREAS,
     CONF_EXCLUDED_ENTITIES,
@@ -68,6 +71,9 @@ class Settings:
     indoor_temperatures: tuple[str, ...] = ()
     outdoor_temperatures: tuple[str, ...] = ()
     auto_generate: bool = True
+    ai_task_entity: str | None = None
+    ai_tone: str = "friendly"
+    ai_include_names: bool = False
 
     @classmethod
     def from_options(cls, options: Mapping[str, Any]) -> Settings:
@@ -85,6 +91,9 @@ class Settings:
             indoor_temperatures=tuple(sorted(set(merged[CONF_INDOOR_TEMPERATURES]))),
             outdoor_temperatures=tuple(sorted(set(merged[CONF_OUTDOOR_TEMPERATURES]))),
             auto_generate=bool(merged[CONF_AUTO_GENERATE]),
+            ai_task_entity=merged.get(CONF_AI_TASK_ENTITY) or None,
+            ai_tone=str(merged[CONF_AI_TONE]),
+            ai_include_names=bool(merged[CONF_AI_INCLUDE_NAMES]),
         )
 
     def privacy_token(self, revision: int) -> str:
@@ -215,6 +224,7 @@ class Recap:
     capabilities: tuple[str, ...] = ()
     unavailable: dict[str, str] = field(default_factory=dict)
     privacy_token: str = ""
+    narration: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict."""
@@ -226,6 +236,7 @@ class Recap:
             "skipped": self.skipped,
             "capabilities": list(self.capabilities),
             "unavailable": self.unavailable,
+            "narration": self.narration,
         }
 
 
@@ -728,14 +739,28 @@ class JobManager:
             observation_storage=self.observation_storage,
             checkpoints=checkpoints,
         )
+        cards, narration = story.cards, None
+        settings = self.settings
+        if settings.ai_task_entity:
+            from .narration import async_narrate  # noqa: PLC0415
+
+            cards, narration = await async_narrate(
+                self._hass,
+                cards,
+                scope=job.key.scope,
+                entity_id=settings.ai_task_entity,
+                tone=settings.ai_tone,
+                include_names=settings.ai_include_names,
+            )
         return Recap(
             key=job.key,
             generated=dt_util.utcnow(),
             version=version,
-            cards=story.cards,
+            cards=cards,
             skipped=story.skipped,
             capabilities=story.capabilities,
             unavailable=story.unavailable,
+            narration=narration,
         )
 
     @callback

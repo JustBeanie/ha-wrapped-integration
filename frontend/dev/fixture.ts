@@ -219,6 +219,35 @@ const recap: Recap = {
   capabilities: ["statistics"],
   unavailable: { S8: "Backup inventory unavailable." },
 };
+// ?ai: the home recap carries AI copy for two cards and a suggested order.
+const aiOrder = [
+  "monthly",
+  ...cards
+    .filter((card) => card.fact && card.id !== "monthly")
+    .map((card) => card.id),
+];
+const aiCards: StoryCard[] = cards.map((card) =>
+  card.id === "top"
+    ? {
+        ...card,
+        ai: {
+          headline: "Workshop led the year",
+          subline: "812 kWh, well ahead of everything else",
+        },
+      }
+    : card.id === "intro"
+      ? { ...card, ai: { subline: "Here is how your home spent 2025." } }
+      : card,
+);
+const narration = {
+  status: "partial",
+  entity_id: "ai_task.helper",
+  generated: "2026-01-01T00:00:00Z",
+  tone: "friendly",
+  include_names: false,
+  order: aiOrder,
+  fallback: ["energy"],
+};
 let delay = 0;
 let fail = false;
 const hass: HomeAssistant = {
@@ -351,7 +380,12 @@ const hass: HomeAssistant = {
                       ? params.has("personal")
                         ? personalCards
                         : []
-                      : cards,
+                      : params.has("ai")
+                        ? aiCards
+                        : cards,
+                  ...(params.has("ai") && message.scope === "home"
+                    ? { narration }
+                    : {}),
                   ...(message.month ? { month: message.month } : {}),
                   ...(message.start
                     ? { start: message.start, end: message.end }
@@ -361,6 +395,21 @@ const hass: HomeAssistant = {
         if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
         return result as T;
       }
+      if (message.type === "ha_wrapped/narration/preview")
+        return {
+          enabled: params.has("ai"),
+          preview: params.has("ai")
+            ? {
+                task_name: "HA Wrapped narration",
+                entity_id: "ai_task.helper",
+                instructions: [
+                  "Facts (JSON):",
+                  '{"cards": [{"ref": "c1", "title": "Your top recorded energy consumer"}]}',
+                ].join(String.fromCharCode(10)),
+                structure: {},
+              }
+            : null,
+        } as T;
       if (message.type === "ha_wrapped/generate") {
         if ([...jobs.values()].some((job) => job.state === "generating"))
           throw new Error(

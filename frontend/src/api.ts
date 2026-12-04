@@ -12,6 +12,7 @@ import type {
   PersonalSources,
   SourceOptions,
   NotificationOptions,
+  NarrationPreview,
 } from "./types.js";
 
 export const getInfo = (hass: HomeAssistant): Promise<WrappedInfo> =>
@@ -205,3 +206,15 @@ export const periodLabel = (period: PeriodRequest, language = "en"): string => {
       })
     : String(period.year);
 };
+
+/** Exactly what AI narration sends for this recap; nothing is sent by asking. */
+export const getNarrationPreview = (
+  hass: HomeAssistant,
+  scope: Scope,
+  period: PeriodRequest,
+): Promise<NarrationPreview> =>
+  hass.connection.sendMessagePromise<NarrationPreview>({
+    type: "ha_wrapped/narration/preview",
+    scope,
+    ...period,
+  });

@@ -178,8 +178,8 @@ coverage includes keyboard saves, rollback/retry, empty/error states, account ch
 Diagnostics now summarize cached capability/coverage evidence and job duration without exporting
 facts or private source metadata. Enabled daily roll-ups raise a repair after more than seven
 completed local days of lag; restoration checks saved day contents and the current timezone.
-The unsupported-recorder-schema repair is also implemented. Issue #45 stays open for the
-removed-AI-entity repair when AI configuration lands in M6.
+The unsupported-recorder-schema repair is also implemented, and the removed-AI-entity repair
+landed with M6 narration (#45).
 
 Native generation controls (#44) provide a diagnostic enum status sensor with fractional progress
 and a restored last-completion timestamp, an authenticated Home Wrapped generate button, and one
@@ -219,6 +219,18 @@ shared) are covered by browser tests on desktop, iPhone and Android viewports.
 - `ai_task.generate_data` with a `structure` for headlines, sublines, intro, outro and order.
 - Number validator, unknown-id filter, per-card fallback, tone option.
 - Tests with a fake AI Task entity returning good and bad responses.
+
+**Implemented (2026-12-04):** `narration.py` builds the fact sheet from the name-free share copy
+(#31): insight cards only, allowlisted fields, `<Light 1>`/`<Subject>` placeholders unless the
+admin opts in to names, never entity IDs. One `ai_task.generate_data` call per recap uses flat
+text fields (`c1_headline`, `c1_subline`, …, `intro`, `outro`, `order`) rather than a nested
+object, so the structure validates on every supported Core. Accepted copy is stored as each
+card's `ai` block next to the plain copy, with a recap-level `narration` record (status, order,
+fallback cards). The validator rejects any number not in that card's facts (exact value and its
+0/1/2-decimal roundings, plus the period dates and card count), unknown placeholders and over-long
+fields, per card. Timeouts, errors and missing entities never fail the recap. The status view's
+send preview (`ha_wrapped/narration/preview`) shows the exact instructions for the selected recap;
+the story offers an AI/plain toggle. A repair covers a removed AI Task entity (#45).
 
 ## M7: Public release checklist
 

@@ -23,7 +23,11 @@ from homeassistant.helpers.selector import (
 
 from ._compat import vol
 from .const import (
+    AI_TONES,
     CONF_ADMINS_VIEW_USERS,
+    CONF_AI_INCLUDE_NAMES,
+    CONF_AI_TASK_ENTITY,
+    CONF_AI_TONE,
     CONF_AUTO_GENERATE,
     CONF_EXCLUDED_AREAS,
     CONF_EXCLUDED_ENTITIES,
@@ -127,6 +131,21 @@ class WrappedOptionsFlow(OptionsFlow):
                 ): EntitySelector(
                     EntitySelectorConfig(domain="sensor", device_class="temperature", multiple=True)
                 ),
+                # Off until an AI Task entity is chosen; clearing the field turns AI off again.
+                vol.Optional(
+                    CONF_AI_TASK_ENTITY,
+                    description={"suggested_value": current.get(CONF_AI_TASK_ENTITY)},
+                ): EntitySelector(EntitySelectorConfig(domain="ai_task")),
+                vol.Required(CONF_AI_TONE, default=current[CONF_AI_TONE]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(AI_TONES),
+                        translation_key=CONF_AI_TONE,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Required(
+                    CONF_AI_INCLUDE_NAMES, default=current[CONF_AI_INCLUDE_NAMES]
+                ): BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

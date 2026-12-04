@@ -24,7 +24,10 @@
           "rollups": "Keep nightly rollups",
           "auto_generate": "Generate seasonal recaps automatically",
           "indoor_temperature_sensors": "Indoor temperature sensors",
-          "outdoor_temperature_sensors": "Outdoor temperature sensors"
+          "outdoor_temperature_sensors": "Outdoor temperature sensors",
+          "ai_task_entity": "AI Task entity for narration",
+          "ai_tone": "Narration tone",
+          "ai_include_names": "Send names to the AI"
         },
         "data_description": {
           "home_wrapped_visibility": "Home Wrapped covers the whole house: energy, devices, automations.",
@@ -36,7 +39,10 @@
           "rollups": "Keep daily activity, presence and live system observations for future recaps. Off stops collection; saved history stays until you remove the integration.",
           "auto_generate": "Create previews on 1 December and final recaps on 1 January at 00:10 in your home's timezone. Catch up after restart or when enabled. Existing privacy exclusions still apply. Turning this off stops queued automatic work.",
           "indoor_temperature_sensors": "Use sensors that measure indoor air. Home Assistant area assignments provide room names.",
-          "outdoor_temperature_sensors": "Use sensors that measure outdoor air. Current placement applies to the recap; sensor moves during the period are not tracked."
+          "outdoor_temperature_sensors": "Use sensors that measure outdoor air. Current placement applies to the recap; sensor moves during the period are not tracked.",
+          "ai_task_entity": "Optional. Leave empty to keep recaps fully local. When set, new recaps send a redacted fact sheet to this AI Task entity and store an AI-written version beside the plain one. The status view shows exactly what is sent.",
+          "ai_tone": "How the AI-written headlines, intro and outro should sound.",
+          "ai_include_names": "Off by default: device, room, calendar and list names are replaced with numbered placeholders such as \"Light 1\" before sending and put back afterwards. Entity IDs are never sent."
         }
       }
     },
@@ -56,6 +62,13 @@
         "home": "Home Wrapped",
         "user": "My Wrapped"
       }
+    },
+    "ai_tone": {
+      "options": {
+        "friendly": "Friendly",
+        "playful": "Playful",
+        "plain": "Plain"
+      }
     }
   },
   "issues": {
@@ -66,6 +79,10 @@
     "unsupported_recorder_schema": {
       "title": "HA Wrapped hasn't been tested with this recorder version",
       "description": "Your recorder database uses schema version {version}; this release of HA Wrapped is tested with {supported}. Recaps still use long-term statistics. Detailed counts use Home Assistant's history helpers, with limited attribution and coverage, until HA Wrapped is updated."
+    },
+    "ai_task_entity_missing": {
+      "title": "HA Wrapped's AI Task entity is missing",
+      "description": "The AI Task entity {entity_id} chosen for narration no longer exists. New recaps keep their plain copy. Choose another AI Task entity in HA Wrapped's options, or clear the field to turn narration off."
     }
   },
   "exceptions": {

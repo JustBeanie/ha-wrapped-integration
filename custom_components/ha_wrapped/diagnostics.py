@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_AI_TASK_ENTITY,
     CONF_EXCLUDED_AREAS,
     CONF_EXCLUDED_ENTITIES,
     CONF_EXCLUDED_PATTERNS,
@@ -29,6 +30,7 @@ TO_REDACT = {
     "user_id",
     CONF_INDOOR_TEMPERATURES,
     CONF_OUTDOOR_TEMPERATURES,
+    CONF_AI_TASK_ENTITY,
 }
 
 
@@ -84,7 +86,11 @@ async def async_get_config_entry_diagnostics(
         jobs.append(report)
     return {
         "options": async_redact_data(
-            {key: value for key, value in entry.options.items() if key in DEFAULT_OPTIONS},
+            {
+                key: value
+                for key, value in entry.options.items()
+                if key in DEFAULT_OPTIONS or key == CONF_AI_TASK_ENTITY
+            },
             TO_REDACT,
         ),
         "recorder": {
