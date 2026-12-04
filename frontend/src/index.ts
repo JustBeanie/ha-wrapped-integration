@@ -6,6 +6,7 @@ import { WrappedPanel } from "./panel.js";
 import { WrappedTile } from "./tile.js";
 import { WrappedStory } from "./story.js";
 import { WrappedJobControls } from "./job-controls.js";
+import { WrappedShare } from "./share-dialog.js";
 
 const define = (name: string, element: CustomElementConstructor): void => {
   if (!customElements.get(name)) customElements.define(name, element);
@@ -17,6 +18,7 @@ define("ha-wrapped-card", WrappedCard);
 define("ha-wrapped-card-editor", WrappedCardEditor);
 define("ha-wrapped-story", WrappedStory);
 define("ha-wrapped-job-controls", WrappedJobControls);
+define("ha-wrapped-share", WrappedShare);
 
 window.customCards ??= [];
 if (!window.customCards.some((card) => card.type === "ha-wrapped-card")) {

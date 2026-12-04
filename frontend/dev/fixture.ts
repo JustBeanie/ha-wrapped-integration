@@ -54,6 +54,12 @@ const cards: StoryCard[] = [
     id: "top",
     visual: "ranked_list",
     headline: "Your biggest energy users",
+    insight_id: "top_consumer",
+    category: "energy",
+    share: {
+      headline: "Your top recorded energy consumer",
+      rows: ["Device 1", "Device 2", "Device 3"],
+    },
     fact: fact("top_consumer", 812, "kWh", {
       ranking: [
         { label: "Workshop", value: 812 },

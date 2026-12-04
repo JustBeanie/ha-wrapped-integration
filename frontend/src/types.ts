@@ -102,10 +102,18 @@ export interface Fact {
   comparison: number | null;
   details: Record<string, unknown>;
 }
+/** Share-image copy with names hidden; absent on recaps saved before it existed. */
+export interface ShareCopyData {
+  headline: string;
+  rows: string[];
+}
 export interface StoryCard {
   id: string;
   visual: string;
   headline: string;
+  insight_id?: string;
+  category?: string;
+  share?: ShareCopyData;
   subline?: string;
   fact?: Fact;
   card_ids?: string[];

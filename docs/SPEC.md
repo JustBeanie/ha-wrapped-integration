@@ -340,8 +340,16 @@ sources and a test fixture.
   24-hour clock), comparison (this year vs last), zone list, archetype badge, summary grid.
 - **Theme:** the frame follows the HA theme (light/dark) via CSS variables; cards use the brand
   palette in [`brand/BRAND.md`](../brand/BRAND.md) at WCAG AA contrast.
-- **Share:** per-card PNG and a summary-grid PNG; names redacted by default ("a light in the
-  kitchen"), toggle to show names. Nothing is uploaded anywhere.
+- **Share:** per-card PNG and a summary-grid PNG, drawn on a canvas in the browser in the brand
+  palette; names hidden by default, with a Show names toggle. Nothing is uploaded anywhere; the
+  native share sheet is offered where the browser can share files. Each insight card carries a
+  `share` block (`engine/redact.py`) with a generic headline and one label per ranking row:
+  subjects become numbered nouns from the entity domain ("Light 1", "Automation 2"), named
+  rooms and zones become "Room 1" and "Place 1", and labels made only of causes, weekdays or
+  activity kinds are kept. Area names are not shown either, which is stricter than the original
+  "a light in the kitchen" idea. Every insight must be listed as fixed-label or named (a test
+  enforces it); an unknown one falls back to its category title. Recaps saved before `share`
+  existed fall back the same way, with rows numbered "Item 1".
 
 ## 9. Generation lifecycle and performance
 

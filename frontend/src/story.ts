@@ -9,6 +9,7 @@ import {
 import { brand } from "./styles.js";
 import { visual } from "./visuals.js";
 import type { StoryCard } from "./types.js";
+import type { WrappedShare } from "./share-dialog.js";
 
 /** One focusable story shared by the panel and inline dashboard card. */
 export class WrappedStory extends LitElement {
@@ -377,7 +378,10 @@ export class WrappedStory extends LitElement {
     if (this._index === this.cards.length - 1) this._playing = false;
   }
   private _key = (event: KeyboardEvent): void => {
-    const origin = event.composedPath()[0];
+    const path = event.composedPath();
+    // Keys inside the open share dialog belong to the dialog, not the story.
+    if (path.some((item) => item instanceof HTMLDialogElement)) return;
+    const origin = path[0];
     if (
       origin instanceof HTMLInputElement ||
       origin instanceof HTMLSelectElement ||
@@ -526,6 +530,16 @@ export class WrappedStory extends LitElement {
         >
           Next
         </button>
+        <button
+          @click=${async () => {
+            this._playing = false;
+            const dialog =
+              this.renderRoot.querySelector<WrappedShare>("ha-wrapped-share");
+            await dialog?.open(card);
+          }}
+        >
+          Share image
+        </button>
         <label class="motion"
           ><input
             type="checkbox"
@@ -536,6 +550,10 @@ export class WrappedStory extends LitElement {
             }}
           />Reduced motion</label
         >
-      </nav>`;
+      </nav>
+      <ha-wrapped-share
+        .cards=${this.cards}
+        language=${this.language}
+      ></ha-wrapped-share>`;
   }
 }
