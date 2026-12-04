@@ -9,6 +9,7 @@ import math
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
+from custom_components.ha_wrapped.engine.fun import quip
 from custom_components.ha_wrapped.engine.redact import share
 from custom_components.ha_wrapped.engine.types import (
     Capability,
@@ -413,7 +414,7 @@ class HomeInsight:
             visual = "ranked_list"
         if fact.details.get("monthly"):
             visual = "monthly_bars"
-        return {
+        card = {
             "insight_id": self.id,
             "category": self.category,
             "visual": visual,
@@ -423,6 +424,9 @@ class HomeInsight:
             # Copy for share images while names are hidden (SPEC §8.3).
             "share": share(fact, self.category),
         }
+        if line := quip(fact):
+            card["fun"] = line  # Name-free by construction, so share images may use it.
+        return card
 
 
 INSIGHTS = (

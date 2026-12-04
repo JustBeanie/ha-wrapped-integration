@@ -82,7 +82,12 @@ def busiest_hour(ctx: PeriodContext) -> list[Fact]:
     }
     hour = min(hours, key=lambda key: (-hours[key], key))
     return _fact(
-        ctx, "busiest_hour", hours[hour], "changes", f"Your busiest recorded hour: {hour:02d}:00"
+        ctx,
+        "busiest_hour",
+        hours[hour],
+        "changes",
+        f"Your busiest recorded hour: {hour:02d}:00",
+        hour=hour,
     )
 
 

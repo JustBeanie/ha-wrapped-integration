@@ -1,0 +1,154 @@
+"""Playful one-liners for story cards: exact numbers, honest spans, never a name.
+
+A quip only restates the fact it belongs to (a rate, a unit conversion, a nudge). It
+never contains a device, area or person name, so it is safe on share images with names
+hidden, and it never claims more history than the fact's coverage actually spans.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime, timedelta
+
+from .types import Fact
+
+MIN_RATE_SPAN = timedelta(days=1)
+SHORT_HISTORY = timedelta(days=7)
+MINUTES_PER_DAY = 24 * 60
+HOURS_PER_DAY = 24
+NIGHT_HOURS = frozenset({22, 23, 0, 1, 2, 3, 4})
+MORNING_HOURS = frozenset({5, 6, 7, 8})
+LUNCH_HOURS = frozenset({11, 12, 13})
+HIGH_CO2_PPM = 1_500
+BIG_SPIKE_W = 2_000
+
+
+def span(fact: Fact) -> tuple[datetime, datetime] | None:
+    """Return the observed window: coverage clipped to the period, never the whole year."""
+    start = max(fact.coverage.start or fact.period.start, fact.period.start)
+    end = min(fact.coverage.end or fact.period.end, fact.period.end)
+    return (start, end) if end - start >= MIN_RATE_SPAN else None
+
+
+def since(fact: Fact) -> str:
+    """Say 'since Oct 20' when the data starts well after the period does."""
+    window = span(fact)
+    if window is None or window[0] - fact.period.start < SHORT_HISTORY:
+        return ""
+    return f" since {window[0]:%b} {window[0].day}"
+
+
+def _per_day(fact: Fact) -> float | None:
+    window = span(fact)
+    if window is None:
+        return None
+    return fact.value / ((window[1] - window[0]).total_seconds() / 86400)
+
+
+def _count(value: float) -> str:
+    return f"{value:,.0f}" if value >= 10 else f"{value:,.1f}".removesuffix(".0")  # noqa: PLR2004
+
+
+def _automations(fact: Fact) -> str | None:
+    if (daily := _per_day(fact)) is None:
+        return None
+    per_minute = daily / MINUTES_PER_DAY
+    if per_minute >= 1:
+        return f"About {_count(per_minute)} a minute, every minute{since(fact)}. Day and night."
+    return f"About {_count(daily)} a day{since(fact)}. Your home never really sleeps."
+
+
+def _scripts(fact: Fact) -> str | None:
+    if (daily := _per_day(fact)) is None:
+        return None
+    return f"That's about {_count(daily)} script runs a day{since(fact)}."
+
+
+def _changes(fact: Fact) -> str | None:
+    if (daily := _per_day(fact)) is None:
+        return None
+    per_second = daily / 86400
+    if per_second >= 1:
+        return f"About {_count(per_second)} things changed every second{since(fact)}."
+    return f"About {_count(daily)} changes a day{since(fact)}."
+
+
+def _media(fact: Fact) -> str | None:
+    days = fact.value / HOURS_PER_DAY
+    if days >= 1:
+        return f"That's {_count(days)} days of screen time, back to back."
+    return f"{_count(fact.value)} hours of play. Popcorn optional."
+
+
+def _vacuum(fact: Fact) -> str | None:
+    daily = _per_day(fact)
+    if daily is not None and daily >= 1:
+        return f"More than one run a day{since(fact)}. The floors never stood a chance."
+    return "The floors never stood a chance."
+
+
+def _busiest_hour(fact: Fact) -> str | None:
+    hour = fact.details.get("hour")
+    if not isinstance(hour, int):
+        return None
+    if hour in NIGHT_HOURS:
+        return "Peak activity after dark. A true night shift."
+    if hour in MORNING_HOURS:
+        return "Peak activity at breakfast time. An early riser."
+    if hour in LUNCH_HOURS:
+        return "Peak activity around lunch. The midday rush is real."
+    return f"Peak activity at {hour:02d}:00, every day."
+
+
+def _co2(fact: Fact) -> str | None:
+    if fact.value >= HIGH_CO2_PPM:
+        return "Maybe crack a window next time."
+    return "Fresh air, mostly."
+
+
+def _power(fact: Fact) -> str | None:
+    if fact.value >= BIG_SPIKE_W:
+        return f"{_count(fact.value)} watts at once. Something in here means business."
+    return f"{_count(fact.value)} watts at its peak."
+
+
+def _added(noun: str) -> Callable[[Fact], str | None]:
+    def quip(fact: Fact) -> str | None:
+        if fact.value >= 10:  # noqa: PLR2004
+            return f"{_count(fact.value)} new {noun}. Somebody has a hobby."
+        return f"{_count(fact.value)} new {noun} joined the house."
+
+    return quip
+
+
+def _uptime(fact: Fact) -> str | None:
+    days = fact.value / HOURS_PER_DAY
+    return f"{_count(days)} days of recording, and counting." if days >= 1 else None
+
+
+def _energy(fact: Fact) -> str | None:
+    if fact.details.get("group") != "import" or (daily := _per_day(fact)) is None:
+        return None
+    return f"About {_count(daily)} kWh a day{since(fact)}."
+
+
+QUIPS: dict[str, Callable[[Fact], str | None]] = {
+    "automation_runs": _automations,
+    "script_runs": _scripts,
+    "total_changes": _changes,
+    "media_played": _media,
+    "vacuum_runs": _vacuum,
+    "busiest_hour": _busiest_hour,
+    "co2_peak": _co2,
+    "peak_power": _power,
+    "devices_added": _added("devices"),
+    "integrations_added": _added("integrations"),
+    "recording_time": _uptime,
+    "energy_totals": _energy,
+}
+
+
+def quip(fact: Fact) -> str | None:
+    """Return a name-free playful line for this fact, or nothing."""
+    builder = QUIPS.get(fact.insight_id)
+    return builder(fact) if builder else None

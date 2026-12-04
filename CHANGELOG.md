@@ -9,6 +9,21 @@ All notable changes to HA Wrapped. The format follows
 Planned for 1.0.0: fixes from testing 0.5.0 on real installs, the brands entry and the
 HACS default listing.
 
+### Added
+
+- Playful one-liners on story cards, such as "About 3 a minute, every minute since Oct 20."
+  They restate the card's own number and never name a device, area or person.
+- More personalities, scored by how strongly the data supports them, with up to two runner-up
+  traits as badges: Tireless Automator, Couch Command Center, Spotless Floors, Data Firehose,
+  Homebody House, Night Shift, Early Riser, Midday Rush, Early Bird and Explorer.
+
+### Changed
+
+- Rankings show friendly names instead of entity IDs, even from saved roll-ups.
+- Numbers drop needless decimals ("213 starts", not "213.00 starts").
+- Sensor glitches, such as a 21,293 ppm CO2 reading, no longer become records.
+- "Automator" is now "Tireless Automator".
+
 ## [0.5.0] - 2026-12-04
 
 A pre-release for testing on real installs. Install it as a custom repository in HACS.
