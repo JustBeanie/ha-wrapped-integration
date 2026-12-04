@@ -14,8 +14,15 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from .checkpoints import CheckpointStorage
-from .const import DOMAIN, ISSUE_STALE_ROLLUPS, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
+from .const import (
+    DOMAIN,
+    ISSUE_AI_ENTITY_MISSING,
+    ISSUE_STALE_ROLLUPS,
+    ISSUE_UNSUPPORTED_SCHEMA,
+    SUPPORTED_SCHEMA_VERSIONS,
+)
 from .models import JobManager, WrappedConfigEntry, WrappedData
+from .narration import async_check_entity as async_check_ai_entity
 from .notifications import NotificationCoordinator, NotificationPreferences
 from .observation_storage import ObservationStorage
 from .observations import ObservationCoordinator
@@ -107,6 +114,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
     entry.async_on_unload(notifications.async_stop)
     entry.async_on_unload(schedule.async_stop)
     schedule.async_configure()
+    async_check_ai_entity(hass, entry.runtime_data.settings.ai_task_entity)
     runtime = entry.runtime_data
 
     async def _async_shutdown(_event: Event) -> None:
@@ -125,6 +133,7 @@ async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry)
         await entry.runtime_data.observations.async_configure()
     if entry.runtime_data.schedule is not None:
         entry.runtime_data.schedule.async_configure()
+    async_check_ai_entity(hass, entry.runtime_data.settings.ai_task_entity)
     async_dispatcher_send(hass, SIGNAL_PRIVACY_CHANGED)
 
 
@@ -163,6 +172,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     """Clean up when the integration is removed."""
     ir.async_delete_issue(hass, DOMAIN, ISSUE_UNSUPPORTED_SCHEMA)
     ir.async_delete_issue(hass, DOMAIN, ISSUE_STALE_ROLLUPS)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_AI_ENTITY_MISSING)
     await RecapStorage(hass, entry.entry_id).remove()
     await PrivacyPreferences(hass, entry.entry_id).async_remove()
     await RollupStorage(hass, entry.entry_id).remove()

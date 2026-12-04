@@ -29,6 +29,12 @@ CONF_ROLLUPS: Final = "rollups"
 CONF_AUTO_GENERATE: Final = "auto_generate"
 CONF_INDOOR_TEMPERATURES: Final = "indoor_temperature_sensors"
 CONF_OUTDOOR_TEMPERATURES: Final = "outdoor_temperature_sensors"
+# Absent (not None) when narration is off: the entity selector rejects None.
+CONF_AI_TASK_ENTITY: Final = "ai_task_entity"
+CONF_AI_TONE: Final = "ai_tone"
+CONF_AI_INCLUDE_NAMES: Final = "ai_include_names"
+
+AI_TONES: Final = ("friendly", "playful", "plain")
 
 VISIBILITY_ADMINS: Final = "admins"
 VISIBILITY_EVERYONE: Final = "everyone"
@@ -44,6 +50,8 @@ DEFAULT_OPTIONS: Final[dict[str, object]] = {
     CONF_AUTO_GENERATE: True,
     CONF_INDOOR_TEMPERATURES: [],
     CONF_OUTDOOR_TEMPERATURES: [],
+    CONF_AI_TONE: "friendly",
+    CONF_AI_INCLUDE_NAMES: False,
 }
 
 # Recap scopes
@@ -56,6 +64,7 @@ FIRST_YEAR: Final = 2000
 # Repair issue ids
 ISSUE_UNSUPPORTED_SCHEMA: Final = "unsupported_recorder_schema"
 ISSUE_STALE_ROLLUPS: Final = "stale_rollups"
+ISSUE_AI_ENTITY_MISSING: Final = "ai_task_entity_missing"
 
 # Action
 SERVICE_GENERATE: Final = "generate"

@@ -52,9 +52,29 @@ immediately, with no reload.
 | Keep nightly rollups | On | Save completed days of activity and owned presence/phone activity beyond recorder retention. Off stops collection; existing saved history remains available |
 | Indoor temperature sensors | none | Select sensors measuring indoor air; current Home Assistant area assignments provide room names |
 | Outdoor temperature sensors | none | Select sensors measuring outdoor air; a sensor can belong to only one placement list |
+| AI Task entity for narration | none (off) | Optional. New recaps send a redacted fact sheet to this AI Task entity and keep an AI-written version beside the plain one. See [AI narration](#ai-narration) |
+| Narration tone | Friendly | Friendly, Playful or Plain |
+| Send names to the AI | Off | Off replaces device, room, calendar and list names with placeholders such as `<Light 1>`; entity IDs are never sent |
 
-More options, such as automatic generation and AI narration, arrive with the
-features they control.
+### AI narration
+
+AI narration is off until you pick an AI Task entity. Any provider you have set up as an AI Task
+works, cloud or local (for example Ollama); HA Wrapped holds no API keys and has no provider code.
+Narration only rewrites wording. The plain story is always generated first and always kept.
+
+- **What is sent:** one `ai_task.generate_data` call per recap. It holds the ranked insight cards'
+  titles, values, units, top ranking rows and coverage, nothing else: no raw states, attributes,
+  entity IDs or tokens. Unless **Send names to the AI** is on, names become placeholders such as
+  `<Light 1>` or `<Subject>` and are put back after the answer arrives.
+- **Preview:** **Generation status → AI send preview** shows the exact text the next regeneration
+  of the selected recap sends, and how the last narration went.
+- **Checks:** a card keeps its plain copy if the AI writes a number that is not in the facts, an
+  unknown placeholder, or text over the length limit (80 characters for a headline, 160 for a
+  subline). The intro and outro may not contain placeholders. A timeout (3 minutes), an error or a
+  missing entity never fails the recap; it simply stays plain.
+- **Switching:** stories with accepted AI copy show an **AI narration** checkbox. Clear it to read
+  the plain copy and order.
+- If the chosen entity is removed, a repair asks you to pick another one or clear the option.
 
 Selected temperature placements produce separate indoor/outdoor extreme cards with high/low
 rooms, sensors and home-local dates. Celsius, Fahrenheit and Kelvin readings are compared in °C.

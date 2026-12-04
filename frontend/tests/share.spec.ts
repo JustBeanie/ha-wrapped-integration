@@ -75,6 +75,7 @@ test("recaps saved before share copy fall back to a generic title", async ({
 
 test("the summary grid uses each card's hidden-name copy", async ({ page }) => {
   await openShare(page, 2);
+  await expect(preview(page)).toHaveAttribute("alt", /Device 1/);
   await story(page).getByRole("checkbox", { name: "Summary grid" }).check();
   const image = preview(page);
   await expect(image).toHaveAttribute("alt", /^Your home at a glance/);

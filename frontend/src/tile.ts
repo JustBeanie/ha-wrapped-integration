@@ -9,6 +9,7 @@ import {
   samePeriod,
   subscribeJobs,
 } from "./api.js";
+import { hasNarration, narratedCards } from "./narration.js";
 import { brand } from "./styles.js";
 import { displayValue, displayUnit, displayContext } from "./visuals.js";
 import type {
@@ -17,6 +18,7 @@ import type {
   PeriodRequest,
   Recap,
   Scope,
+  StoryCard,
 } from "./types.js";
 
 /** Scope-safe loader and generation controls shared by panel and card. */
@@ -34,6 +36,7 @@ export class WrappedTile extends LitElement {
     _loading: { state: true },
     _pending: { state: true },
     _jobError: { state: true },
+    _plain: { state: true },
   };
   static override styles = [
     brand,
@@ -80,6 +83,12 @@ export class WrappedTile extends LitElement {
         opacity: 0.5;
         cursor: progress;
       }
+      .narration {
+        display: inline-flex;
+        gap: 0.4em;
+        align-items: center;
+        margin-block-end: 0.5em;
+      }
       .actions {
         display: flex;
         align-items: center;
@@ -108,6 +117,15 @@ export class WrappedTile extends LitElement {
   private _loading = true;
   private _pending = false;
   private _jobError = "";
+  private _plain = false;
+  private _narrated: { recap: Recap; cards: StoryCard[] } | undefined;
+  /** Same array between renders, so the story keeps its position. */
+  private _storyCards(recap: Recap): StoryCard[] {
+    if (this._plain || !hasNarration(recap)) return recap.cards;
+    if (this._narrated?.recap !== recap)
+      this._narrated = { recap, cards: narratedCards(recap) };
+    return this._narrated.cards;
+  }
   private _session = 0;
   private _jobRevision = 0;
   private _statusEpoch = 0;
@@ -276,11 +294,25 @@ export class WrappedTile extends LitElement {
         this._loading
           ? html`<p role="status">Loading your recap…</p>`
           : recap && this.mode === "story"
-            ? html`<ha-wrapped-story
-                .cards=${recap.cards}
-                .language=${this.hass?.language ?? "en"}
-                .suspended=${this.suspended}
-              ></ha-wrapped-story>`
+            ? html`${
+                  hasNarration(recap)
+                    ? html`<label class="narration">
+                        <input
+                          type="checkbox"
+                          .checked=${!this._plain}
+                          @change=${(event: Event) => {
+                            this._plain = !(event.target as HTMLInputElement)
+                              .checked;
+                          }}
+                        />
+                        AI narration
+                      </label>`
+                    : nothing
+                }<ha-wrapped-story
+                  .cards=${this._storyCards(recap)}
+                  .language=${this.hass?.language ?? "en"}
+                  .suspended=${this.suspended}
+                ></ha-wrapped-story>`
             : html`<section class="teaser">
                 <h2>
                   ${this.scope === "home" ? "Home Wrapped" : "My Wrapped"}

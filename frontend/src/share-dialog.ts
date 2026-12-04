@@ -26,7 +26,6 @@ export class WrappedShare extends LitElement {
   private _blob: Blob | undefined;
   /** Only the latest draw may publish; toggles can start a new one mid-encode. */
   private _drawing = 0;
-  private _canvas = document.createElement("canvas");
 
   static override styles = css`
     dialog {
@@ -111,6 +110,9 @@ export class WrappedShare extends LitElement {
     const attempt = ++this._drawing;
     this._error = "";
     const colors = BRAND;
+    // A fresh canvas per draw: an encode still running for an older choice
+    // never shares pixels or encoder state with the newest one.
+    const canvas = document.createElement("canvas");
     let drawn: string[];
     if (this._grid) {
       const summary = this._summary;
@@ -119,7 +121,7 @@ export class WrappedShare extends LitElement {
         .filter((item) => ids.includes(item.id))
         .map((item) => shareCopy(item, this._names, this.language));
       drawn = drawGrid(
-        this._canvas,
+        canvas,
         summary?.headline ?? "My year at a glance",
         copies,
         colors,
@@ -127,7 +129,7 @@ export class WrappedShare extends LitElement {
       );
     } else {
       drawn = drawCard(
-        this._canvas,
+        canvas,
         shareCopy(card, this._names, this.language),
         colors,
         this.footer,
@@ -136,7 +138,7 @@ export class WrappedShare extends LitElement {
     }
     let blob: Blob;
     try {
-      blob = await toBlob(this._canvas);
+      blob = await toBlob(canvas);
     } catch (err) {
       if (attempt === this._drawing)
         this._error = err instanceof Error ? err.message : String(err);

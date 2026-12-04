@@ -5,6 +5,7 @@ import {
   generate,
   getInfo,
   notificationRequest,
+  getNarrationPreview,
   getStatus,
   periodLabel,
   subscribeJobs,
@@ -13,11 +14,21 @@ import {
 import { brand } from "./styles.js";
 import "./sources.js";
 import "./notifications.js";
+
+const NARRATION_STATUS: Record<string, string> = {
+  ok: "AI copy accepted for every card",
+  partial: "AI copy accepted for some cards",
+  fallback: "every AI card failed the checks, so the plain copy is shown",
+  timeout: "the AI Task entity timed out, so the plain copy is shown",
+  error: "the AI Task entity returned an error, so the plain copy is shown",
+  unavailable: "the AI Task entity was unavailable, so the plain copy is shown",
+};
 import type {
   HomeAssistant,
   PeriodRequest,
   Recap,
   Scope,
+  NarrationPreview,
   Status,
   WrappedInfo,
 } from "./types.js";
@@ -37,6 +48,7 @@ export class WrappedPanel extends LitElement {
     _view: { state: true },
     _recap: { state: true },
     _status: { state: true },
+    _preview: { state: true },
     _savingPrivacy: { state: true },
     _privacyNote: { state: true },
     _retryPrivacy: { state: true },
@@ -45,6 +57,15 @@ export class WrappedPanel extends LitElement {
   static override styles = [
     brand,
     css`
+      .preview {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 24em;
+        overflow: auto;
+        padding: 0.75em;
+        border: 1px solid var(--divider-color, #ccc);
+        font-size: 0.85em;
+      }
       :host {
         display: block;
         min-height: 100%;
@@ -206,6 +227,7 @@ export class WrappedPanel extends LitElement {
   private _view = "story";
   private _recap: Recap | null = null;
   private _status: Status | null = null;
+  private _preview: NarrationPreview | null = null;
   private _savingPrivacy = false;
   private _privacyNote = "";
   private _retryPrivacy = false;
@@ -427,6 +449,11 @@ export class WrappedPanel extends LitElement {
     try {
       const status = await getStatus(hass);
       if (current()) this._status = status;
+      const period = this._period();
+      const preview = period
+        ? await getNarrationPreview(hass, this._scope, period)
+        : null;
+      if (current()) this._preview = preview;
     } catch (err) {
       if (current()) this._error = errorMessage(err);
     }
@@ -562,12 +589,39 @@ export class WrappedPanel extends LitElement {
           : nothing
       }
       <h2>AI send preview</h2>
-      <p>
-        AI narration is off in this preview. Nothing is sent to an AI Task
-        entity.
-      </p>
+      ${this._narrationStatus(recap)}
       <p>Use Regenerate recap in the story view to make a new version.</p>
     </section>`;
+  }
+  private _narrationStatus(recap: Recap | null): TemplateResult {
+    const preview = this._preview,
+      narration = recap?.narration;
+    if (!preview?.enabled)
+      return html`<p>
+        AI narration is off. Nothing is sent to an AI Task entity. Choose one in
+        HA Wrapped's options to turn it on.
+      </p>`;
+    return html`${
+      narration
+        ? html`<p>
+            This version's narration:
+            ${NARRATION_STATUS[narration.status]}${
+              narration.fallback?.length
+                ? ` (${String(narration.fallback.length)} cards kept plain copy)`
+                : ""
+            }.
+          </p>`
+        : nothing
+    }
+    ${
+      preview.preview
+        ? html`<p>
+              Regenerating sends this to
+              <code>${preview.preview.entity_id}</code>, and nothing else:
+            </p>
+            <pre class="preview">${preview.preview.instructions}</pre>`
+        : html`<p>Load a recap with insights to see what would be sent.</p>`
+    }`;
   }
   protected override render(): TemplateResult {
     const info = this._info,

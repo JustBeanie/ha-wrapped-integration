@@ -7,6 +7,8 @@ export default defineConfig({
   fullyParallel: true,
   retries: 0,
   timeout: 30000,
+  // PNG encodes run on idle time; busy shared CI runners can take seconds.
+  expect: { timeout: process.env.CI ? 15000 : 5000 },
   use: { baseURL: "http://127.0.0.1:5178", trace: "retain-on-failure" },
   webServer: {
     command: "npm run dev -- --host 127.0.0.1 --port 5178",

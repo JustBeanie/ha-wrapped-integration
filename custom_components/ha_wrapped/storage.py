@@ -62,6 +62,7 @@ class RecapStorage:
             tuple(item.get("capabilities", [])),
             item.get("unavailable", {}),
             item.get("_privacy_token", ""),
+            item.get("narration"),
         )
 
     async def save(self, recap: Recap) -> None:
