@@ -377,8 +377,11 @@ sources and a test fixture.
 | Idle cost | Nothing running between the nightly roll-up and generations |
 
 M0 measured the speed side: ~0.8 s per day of aggregated state changes on a 390,000-rows/day
-MariaDB instance, so a full year of chunks is about 5 minutes. Loop, memory and commit-delay numbers
-need code inside Core and are measured on the M1 dev instance.
+MariaDB instance, so a full year of chunks is about 5 minutes. Inside Core, on a seeded 3.2 GB,
+1,080-entity SQLite instance, a year generates in about 35 s, with recorder commits delayed at worst
+91 ms and memory up at most 36 MB. No callback of ours runs over 50 ms; the runner yields after every
+insight. One or two whole-process garbage collections (~230 ms each) still land during a generation
+([M0-FINDINGS §8](M0-FINDINGS.md#8-in-core-benchmark-5-33)).
 
 ## 10. Privacy and security
 

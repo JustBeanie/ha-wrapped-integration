@@ -1,6 +1,6 @@
 # M0 findings: what the data really looks like
 
-Measured on 2026-12-03 on one long-lived instance. Numbers are aggregates only; no names or
+Sections 1–6 were measured on 2026-12-03 on one long-lived instance; §7 and §8 on a throwaway one. Numbers are aggregates only; no names or
 entity IDs from the instance are recorded here.
 
 | | |
@@ -160,11 +160,82 @@ executor thread, with its own connection to the same MariaDB.
 - The supported schema list is a constant in the integration. Adding a version means a test run on
   that version, not just a number bump.
 
+## 7. Fresh default install (#1, #2)
+
+Measured on 2026-12-03 on a throwaway Home Assistant 2026.12.0 (Container, SQLite, default
+`recorder:`), shortly after onboarding, with one user who made two service calls and one Assist
+request over the WebSocket API.
+
+- **Statistics:** one statistic ID (the backup size sensor, a mean in MiB) and **no rows yet**.
+  Statistics only appear an hour after an entity with a `state_class` exists. A new install has
+  nothing for the energy or comfort cards until integrations with such sensors are added.
+- **`call_service` is recorded by default**, and both rows carried
+  `context_user_id`. Installs that keep it get "things you switched" for free; installs that exclude
+  it (like the long-lived one above) don't. That confirms the rule: no insight depends on it alone.
+- **Assist leaves no event.** A `conversation/process` call recorded nothing beyond the state
+  changes it caused, so the "assist" card stays out of the recorder path (§2).
+- **`logbook/get_events` is a narrower view, not a source.** For the same window it returned 8
+  entries (7 state changes and the start event) where the `events` table held 412 rows. It leaves
+  out registry, `call_service` and most other event types, and it adds nothing the recorder doesn't
+  already have. Wrapped reads the recorder; the logbook isn't used.
+
+## 8. In-Core benchmark (#5, #33)
+
+Measured on 2026-12-03/04 with `tools/bench` on a throwaway Home Assistant 2026.12.0 (Container,
+SQLite schema 53, 2 vCPU, 6 GiB) seeded with a year of synthetic history: 1,080 entities with
+registry entries, ~20 M state rows, 657,000 `automation_triggered` events, 2.45 M statistics rows
+for 280 IDs and 53 weekly recorder runs. The database is 3.2 GB. The bench integration samples
+event-loop lag every 10 ms, RSS every 0.5 s and recorder commit delay every 1 s (a probe state write,
+then `async_block_till_done()`). Its trace mode adds asyncio debug, a watchdog that snapshots
+the loop thread's stack (and every other busy thread) whenever the loop is 50 ms late, and
+timings for each garbage collection.
+
+| Run | Wall time | Loop lag > 50 ms (max) | Commit delay max | RSS increase |
+|---|---|---|---|---|
+| Idle, nothing running | — | 0 (1.7 ms) | — | 0 |
+| One aggregate SQL count of all 19,982,087 changes | 18.4 s | 1 (190 ms) | 7 ms | +36 MB |
+| History helpers, every entity one by one | 271 s | 44 (224 ms) | 9 ms | +4 MB |
+| HA Wrapped year generation, before the fix | 34.2 s | 3 (247 ms) | 91 ms | +28 MB |
+| HA Wrapped year generation, after the fix | 33.1 s | 1 (236 ms) | 17 ms | +0 MB |
+
+**History helpers vs aggregate:** the aggregate is about **15× faster** and stalls the loop far less.
+This confirms SPEC §5: aggregate queries on the recorder's read-only session are the primary path.
+History helpers stay a fallback for an unknown schema.
+
+**What the trace found:**
+
+1. **All insights ran as one loop step.** `generate()` awaited each insight's `compute()`, but
+   `compute()` never suspends, so the whole insight pass (100–230 ms on this data) held the loop.
+   `automation_cadence` was the heaviest: it built and sorted one dict per automation-day (tens of
+   thousands) to show five. **Fixed:** the runner now yields after every insight, and
+   `automation_cadence` keeps only the top five with `heapq.nsmallest`. After the fix, asyncio debug
+   reports **no callback over 50 ms** in any traced run.
+2. **The remaining spikes are full garbage collections.** Each run has one or two generation-2
+   collections of Home Assistant's whole heap (~450 MB RSS), each taking **227–236 ms**. They
+   line up one-to-one with the remaining lag samples. While they run, the loop thread is idle in
+   `select()` and every other thread is paused. Generation triggers them only by allocating; the
+   same pause happens whenever any part of Core allocates enough. The idle run had none in its
+   window.
+
+**Against the §9 budgets:**
+
+| Budget | Result |
+|---|---|
+| No single call over 50 ms on the loop | **Met** for our own code after the fix. One or two whole-process GC pauses (~230 ms) remain per generation |
+| Recorder commits never delayed over 1 s | **Met**: worst 91 ms, typically under 20 ms |
+| Peak memory increase under 150 MB | **Met**: worst +36 MB |
+| A year in under 15 minutes on a 1,000-entity / 5 GB DB | **Met** at 3.2 GB: about 35 s |
+
+**Limits of this run:** the history is synthetic. It produced 17 cards from 6 insight types, so the
+activity, presence and personal paths were not fully exercised. The SPEC's 5 GB size wasn't reached
+either. #33 stays open for a run on a real, larger instance, and to decide whether GC pauses need work
+(fewer long-lived allocations during the insight pass) or count as Core's own cost.
+
 ## Still open
 
 | Item | Why | Where it moves |
 |---|---|---|
-| Fresh default install (SQLite, 10 days, nothing excluded) | No test instance on hand | First thing on the M1 dev instance |
-| History helpers vs aggregate; loop stalls; memory; recorder commit delay | Needs code inside Core | Benchmark script on the M1 dev instance; issue #5 stays open |
-| `logbook/get_events` comparison | Not run | #2 stays open |
+| Fresh default install | Done (§7) | — |
+| History helpers vs aggregate; loop stalls; memory; recorder commit delay | Done on synthetic data (§8) | A real 5 GB instance, and the GC pauses, stay with #33 |
+| `logbook/get_events` comparison | Done (§7) | — |
 | Counting automation runs per automation cheaply | Two candidate paths | M2 |

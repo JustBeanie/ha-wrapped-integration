@@ -23,6 +23,7 @@ from custom_components.ha_wrapped.engine.runner import generate, year_period
 from custom_components.ha_wrapped.engine.story import Candidate, assemble
 from custom_components.ha_wrapped.engine.types import (
     Capability,
+    Fact,
     Inputs,
     Period,
     PeriodContext,
@@ -462,3 +463,24 @@ async def test_statistics_only_home_recap_survives_reload(
     recap = await setup_integration.runtime_data.jobs.async_get_recap(key)
     assert recap is not None
     assert recap.as_dict() == original
+
+
+async def test_insights_yield_to_the_loop_between_each_other(hass: HomeAssistant) -> None:
+    """A year of synchronous insights is many short loop steps, never one long one."""
+    order: list[str] = []
+
+    def first(ctx: PeriodContext) -> list[Fact]:
+        hass.loop.call_soon(order.append, "loop")
+        order.append("first")
+        return []
+
+    def second(ctx: PeriodContext) -> list[Fact]:
+        order.append("second")
+        return []
+
+    insights = [
+        replace(INSIGHTS[0], id="first", requires=frozenset(), build=first),
+        replace(INSIGHTS[0], id="second", requires=frozenset(), build=second),
+    ]
+    await generate(hass, "home", 2025, lambda _: None, providers=[], insights=insights)
+    assert order == ["first", "loop", "second"]
