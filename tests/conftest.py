@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Generator
+from collections.abc import AsyncGenerator, Generator
 from typing import Any
 from unittest.mock import patch
 
 from homeassistant.components.recorder import Recorder
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 import pytest
@@ -23,10 +24,21 @@ from custom_components.ha_wrapped.models import Job, JobManager, Recap
 
 
 @pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(
-    recorder_mock: Recorder, enable_custom_integrations: None
-) -> None:
-    """Start an in-memory recorder (before hass) and load custom integrations in every test."""
+async def auto_enable_custom_integrations(
+    recorder_mock: Recorder, enable_custom_integrations: None, hass: HomeAssistant
+) -> AsyncGenerator[None]:
+    """Start an in-memory recorder (before hass) and load custom integrations in every test.
+
+    On teardown, unload HA Wrapped before the recorder closes (#78). The harness tears
+    `recorder_mock` down before `hass`, so the recorder used to close its one shared
+    in-memory SQLite connection while a loaded entry still had a read in flight, which
+    can segfault. In Home Assistant the recorder stops at FINAL_WRITE, after the STOP
+    listener has joined every worker; unloading here restores that order.
+    """
+    yield
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is ConfigEntryState.LOADED:
+            await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.fixture(autouse=True)
