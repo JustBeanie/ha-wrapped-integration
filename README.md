@@ -89,11 +89,7 @@ your Companion app's existing delivery setup and contain a generic message and a
 
 ## Roadmap
 
-1.0 is out. Here's what's next:
-
-| Milestone | What it brings |
-|---|---|
-| [1.1 Video and media](https://github.com/JustBeanie/ha-wrapped-integration/milestone/9) | Export the story as a video, recaps in the Media panel, and fixes found on real homes |
+1.1 is out, with story videos and recaps in the Media panel.
 
 Still open from earlier milestones: the HACS default listing
 ([#40](https://github.com/JustBeanie/ha-wrapped-integration/issues/40)), a Companion app check
