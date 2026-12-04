@@ -67,7 +67,9 @@ each person who lives there.
 
 ## How it works
 
-1. Install **HA Wrapped** with HACS and restart Home Assistant.
+1. Install **HA Wrapped** with HACS and restart Home Assistant. Until it appears in the HACS default
+   list, add it as a custom repository first:
+   [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=JustBeanie&repository=ha-wrapped-integration&category=integration)
 2. Add the integration under **Settings → Devices & services**.
 3. Open **Wrapped** in the sidebar, or add the Wrapped card to a dashboard. Each person sees their own recap.
 
@@ -88,17 +90,17 @@ your Companion app's existing delivery setup and contain a generic message and a
 
 ## Roadmap
 
-| Milestone | What it brings |
-|---|---|
-| [M0 Data spike](https://github.com/JustBeanie/ha-wrapped-integration/milestone/1) | Check what data a real home actually has |
-| [M1 Integration skeleton](https://github.com/JustBeanie/ha-wrapped-integration/milestone/2) | An installable integration, sidebar panel and card that know who you are |
-| [M2 Home Wrapped](https://github.com/JustBeanie/ha-wrapped-integration/milestone/3) | The first recap, from long-term statistics |
-| [M3 Story player](https://github.com/JustBeanie/ha-wrapped-integration/milestone/4) | The swipeable story in the sidebar, on dashboards and on your phone |
-| [M4 My Wrapped](https://github.com/JustBeanie/ha-wrapped-integration/milestone/5) | A recap for every person |
-| [M5 Polish](https://github.com/JustBeanie/ha-wrapped-integration/milestone/6) | Faster on big homes, share images, schedules |
-| [M6 AI narration](https://github.com/JustBeanie/ha-wrapped-integration/milestone/7) | Optional reworded cards through AI Task |
-| [M7 Release](https://github.com/JustBeanie/ha-wrapped-integration/milestone/8) | 1.0 on HACS for everyone |
-| [1.1 Video and media](https://github.com/JustBeanie/ha-wrapped-integration/milestone/9) | Export the story as a video, recaps in the Media panel, fixes from 1.0 |
+| Milestone | What it brings | Status |
+|---|---|---|
+| [M0 Data spike](https://github.com/JustBeanie/ha-wrapped-integration/milestone/1) | Check what data a real home actually has | Done |
+| [M1 Integration skeleton](https://github.com/JustBeanie/ha-wrapped-integration/milestone/2) | An installable integration, sidebar panel and card that know who you are | Done |
+| [M2 Home Wrapped](https://github.com/JustBeanie/ha-wrapped-integration/milestone/3) | The first recap, from long-term statistics | Done |
+| [M3 Story player](https://github.com/JustBeanie/ha-wrapped-integration/milestone/4) | The swipeable story in the sidebar, on dashboards and on your phone | Done; Companion app check open |
+| [M4 My Wrapped](https://github.com/JustBeanie/ha-wrapped-integration/milestone/5) | A recap for every person | Done |
+| [M5 Polish](https://github.com/JustBeanie/ha-wrapped-integration/milestone/6) | Faster on big homes, share images, schedules | Done; performance budgets open |
+| [M6 AI narration](https://github.com/JustBeanie/ha-wrapped-integration/milestone/7) | Optional reworded cards through AI Task | Done |
+| [M7 Release](https://github.com/JustBeanie/ha-wrapped-integration/milestone/8) | 1.0 on HACS for everyone | 1.0 released; HACS default listing in review |
+| [1.1 Video and media](https://github.com/JustBeanie/ha-wrapped-integration/milestone/9) | Export the story as a video, recaps in the Media panel, fixes from 1.0 | Next |
 
 The full design is in the [spec](docs/SPEC.md).
 

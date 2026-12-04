@@ -44,37 +44,94 @@ def sparkle(x: float, y: float, r: float, fill: str) -> str:
             f'Q {x-k} {y+k} {x-r} {y} Q {x-k} {y-k} {x} {y-r} Z" fill="{fill}"/>')
 
 
+# Story colour worlds, the same values as frontend/src/worlds.ts.
+WORLDS = {
+    "coral": (CORAL, INK, GOLD, "#7B2CBF"),
+    "sun": (GOLD, INK, CORAL, "#FFF1C7"),
+    "grape": ("#34195F", CREAM, "#9D4EDD", CORAL),
+    "lagoon": ("#0B4F57", CREAM, "#2EC4B6", "#7AE7C7"),
+    "lime": ("#C8F04A", INK, "#2EC4B6", "#FFFBE0"),
+}
+
 # Example cards: illustrative numbers, not anyone's real data.
 CARDS = [
-    (INK, CREAM, "THIS YEAR", "4,812", "kitchen light flips"),
-    (CORAL, CREAM, "YOU ARE A", "Night Owl", "home archetype"),
-    (GOLD, INK, "PEAK", "14 Mar", "busiest day of the year"),
+    ("sun", "ENERGY", "2,153", "kWh", "About 22 kWh a day."),
+    ("grape", "ACTIVITY", "14M", "changes", "3.6 a second, all year."),
+    ("lagoon", "YOUR HOME IS A", "Night Shift", "", "Busiest after dark."),
 ]
 
 
-def card(x, y, w, h, rot, spec, big_size) -> str:
-    bg, fg, kicker, big, small = spec
+def glows(uid: str, world: str, x: float, y: float, w: float, h: float, r: float) -> str:
+    """Two soft radial glows over a surface, clipped to its rounded box."""
+    bg, _, a, b = WORLDS[world]
+    return f"""<defs>
+    <radialGradient id="ga-{uid}" cx="{x + w * 0.95}" cy="{y + h * 0.02}" r="{max(w, h) * 0.75}" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{a}" stop-opacity="0.65"/><stop offset="1" stop-color="{a}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gb-{uid}" cx="{x + w * 0.02}" cy="{y + h * 1.02}" r="{max(w, h) * 0.75}" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{b}" stop-opacity="0.6"/><stop offset="1" stop-color="{b}" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="clip-{uid}"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}"/></clipPath>
+  </defs>
+  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{bg}"/>
+  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="url(#ga-{uid})"/>
+  <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="url(#gb-{uid})"/>"""
+
+
+def ring(cx: float, cy: float, radius: float, width: float, color: str, clip: str) -> str:
+    """The open ring from the story backdrop: three quarters of a circle."""
+    import math
+
+    start, end = 0.75 * math.pi, 2.25 * math.pi
+    x1, y1 = cx + radius * math.cos(start), cy + radius * math.sin(start)
+    x2, y2 = cx + radius * math.cos(end), cy + radius * math.sin(end)
+    return (f'<path clip-path="url(#clip-{clip})" d="M{x1:.1f} {y1:.1f} A{radius} {radius} 0 1 1 {x2:.1f} {y2:.1f}" '
+            f'fill="none" stroke="{color}" stroke-width="{width}" opacity="0.18"/>')
+
+
+def card(x, y, w, h, rot, spec, big_size, uid, step=2) -> str:
+    """A tilted mini story card: progress segments, kicker, big number and a fun line."""
+    world, kicker, big, unit, line = spec
+    _, fg, _, _ = WORLDS[world]
     cx, cy = x + w / 2, y + h / 2
+    segs = 6
+    sw = (w - 48 - (segs - 1) * 5) / segs
+    bars = "".join(
+        f'<rect x="{x + 24 + i * (sw + 5):.1f}" y="{y + 22}" width="{sw:.1f}" height="5" rx="2.5" '
+        f'fill="{fg}" opacity="{0.9 if i <= step else 0.25}"/>'
+        for i in range(segs)
+    )
+    unit_text = (f'<tspan font-size="{int(big_size * 0.38)}" font-weight="700" dx="8">{unit}</tspan>'
+                 if unit else "")
     return f"""<g transform="rotate({rot} {cx} {cy})">
-    <rect x="{x+5}" y="{y+9}" width="{w}" height="{h}" rx="24" fill="{INK}" opacity="0.12"/>
-    <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="24" fill="{bg}"/>
-    <text x="{x+24}" y="{y+44}" font-family="{FONT}" font-size="17" font-weight="700" letter-spacing="1.5" fill="{fg}" opacity="0.8">{kicker}</text>
-    <text x="{x+22}" y="{y+h-62}" font-family="{FONT}" font-size="{big_size}" font-weight="800" fill="{fg}">{big}</text>
-    <text x="{x+24}" y="{y+h-30}" font-family="{FONT}" font-size="19" font-weight="600" fill="{fg}" opacity="0.9">{small}</text>
+    <rect x="{x+6}" y="{y+12}" width="{w}" height="{h}" rx="26" fill="{INK}" opacity="0.18"/>
+  {glows(uid, world, x, y, w, h, 26)}
+  {ring(x + w - 10, y + h - 20, w * 0.36, 26, fg, uid)}
+    {bars}
+    <text x="{x+24}" y="{y+62}" font-family="{FONT}" font-size="15" font-weight="800" letter-spacing="1.6" fill="{fg}" opacity="0.85">{kicker}</text>
+    <text x="{x+22}" y="{y+h-70}" font-family="{FONT}" font-size="{big_size}" font-weight="900" letter-spacing="-1.5" fill="{fg}">{big}{unit_text}</text>
+    <text x="{x+24}" y="{y+h-34}" font-family="{FONT}" font-size="17" font-weight="700" fill="{fg}">{line}</text>
   </g>"""
+
+
+def backdrop(w: int, h: int) -> str:
+    """The intro card's world: coral, two glows, the open ring and an outlined year."""
+    return f"""{glows("bg", "coral", 0, 0, w, h, 32)}
+  {ring(w * 0.58, h * 1.1, h * 0.62, 70, INK, "bg")}
+  <text clip-path="url(#clip-bg)" x="{w * 0.5}" y="{h + 40}" font-family="{FONT}" font-size="{int(h * 0.9)}" font-weight="900" letter-spacing="-12" fill="none" stroke="{INK}" stroke-opacity="0.12" stroke-width="2.5" text-anchor="middle">2026</text>"""
 
 
 def svg_open(w, h) -> str:
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
             f'role="img" aria-label="HA Wrapped: your home\'s year, unwrapped">\n  <title>HA Wrapped</title>\n'
-            f'  <rect width="{w}" height="{h}" rx="32" fill="{CREAM}"/>')
+            f'  {backdrop(w, h)}')
 
 
 def title_block(x, y, size) -> str:
-    return (f'<text x="{x}" y="{y}" font-family="{FONT}" font-size="{size}" font-weight="800" fill="{INK}" '
-            f'letter-spacing="-1.5">HA Wrapped</text>\n  '
+    return (f'<text x="{x}" y="{y}" font-family="{FONT}" font-size="{size}" font-weight="900" fill="{INK}" '
+            f'letter-spacing="-2">HA Wrapped</text>\n  '
             f'<text x="{x+2}" y="{y + size*0.66}" font-family="{FONT}" font-size="{int(size*0.45)}" '
-            f'font-weight="600" fill="{KNOT}">Your home\'s year, unwrapped.</text>')
+            f'font-weight="700" fill="{INK}" opacity="0.85">Your home\'s year, unwrapped.</text>')
 
 
 def banner() -> str:
@@ -84,12 +141,12 @@ def banner() -> str:
     cw, ch = 220, 250
     cy = (h - ch) / 2
     return f"""{svg_open(w, h)}
-  {sparkle(760, 92, 15, GOLD)}
-  {sparkle(745, 318, 9, CORAL)}
   <g transform="translate(64 {(h-m)/2}) scale({s})">{mark("banner")}</g>
   {title_block(296, 212, 76)}
-  {card(800, cy + 8, cw, ch, -5, CARDS[0], 52)}
-  {card(1030, cy - 4, cw, ch, 4, CARDS[1], 36)}
+  {card(790, cy + 8, cw, ch, -6, CARDS[0], 50, "b0", 1)}
+  {card(1022, cy - 6, cw, ch, 5, CARDS[1], 50, "b1", 3)}
+  {sparkle(782, 82, 15, GOLD)}
+  {sparkle(1240, 350, 10, CREAM)}
 </svg>
 """
 
@@ -103,14 +160,17 @@ def social() -> str:
     cy = 330
     rots = (-4, 2, 5)
     sizes = (56, 46, 52)
-    cards = "\n  ".join(card(x0 + i * (cw + gap), cy, cw, ch, rots[i], CARDS[i], sizes[i]) for i in range(3))
+    cards = "\n  ".join(
+        card(x0 + i * (cw + gap), cy, cw, ch, rots[i], CARDS[i], sizes[i], f"s{i}", i + 1)
+        for i in range(3)
+    )
     return f"""{svg_open(w, h)}
   {sparkle(1140, 90, 18, GOLD)}
-  {sparkle(1188, 150, 9, CORAL)}
+  {sparkle(1188, 150, 9, CREAM)}
   <g transform="translate({x0} 84) scale({s})">{mark("social")}</g>
   {title_block(x0 + m + 36, 172, 80)}
   {cards}
-  <text x="{w/2}" y="{h-24}" text-anchor="middle" font-family="{FONT}" font-size="20" font-weight="600" fill="{INK}" opacity="0.6">A year-in-review app for Home Assistant</text>
+  <text x="{w/2}" y="{h-24}" text-anchor="middle" font-family="{FONT}" font-size="20" font-weight="700" fill="{INK}" opacity="0.75">A year-in-review app for Home Assistant</text>
 </svg>
 """
 
