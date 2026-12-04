@@ -401,7 +401,7 @@ def test_home_archetypes_need_valid_comparisons() -> None:
     share = replace(
         fact, insight_id="attribution_share", value=75, details={"observed_changes": 100}
     )
-    assert choose(ctx, [share])["headline"] == "Automator"
+    assert choose(ctx, [share])["headline"] == "Tireless Automator"
     assert choose(ctx, [replace(share, details={"observed_changes": 99})]) is None
     gadget = replace(fact, insight_id="devices_added", value=5)
     assert choose(ctx, [gadget, share, fact])["headline"] == "Gadget Collector"

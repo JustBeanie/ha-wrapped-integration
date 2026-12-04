@@ -38,7 +38,7 @@ The ranker scores magnitude and coverage, penalises repeated categories and subj
 available energy total. Ties use a stable hash seeded by period and scope. It selects at most
 14 insight cards; fewer available facts produce a shorter story. No facts produces a clear empty
 state. The story has an intro, ranked insights, a supported archetype when available, a summary
-and an outro. M2 supports Gadget Collector when at least five retained devices were added.
+and an outro. The archetype rules are listed below.
 
 ## Retained recorder detail (M4 foundation)
 
@@ -249,13 +249,32 @@ selection persistence, entity permissions, save failures, consent and production
 Assist counts are deliberately unavailable in v1: recorder has no usable events and no supported
 per-user pipeline hook was found. The SPEC's conditional live-counter path is therefore omitted.
 
-Archetypes are ordered deterministic rules over computed facts. Night Owl and Climate Controller
-require at least ten attributed actions across three observed days and a strict majority for
-their pattern. Homebody requires at least 72 known presence hours and 70% home time. Existing
-Gadget Collector requires five additions; Automator requires at least 100 changes and a 75%
-automation share. Energy Saver additionally requires a validated matched prior-period comparison
-and at least 90% coverage; no current provider supplies that comparison, so it cannot appear from
-an invented baseline. Sparse or unknown evidence produces no archetype.
+Archetypes are scored rules over computed facts. Each rule has an evidence threshold, and its
+strength is how far the data clears it. The strongest becomes the personality; up to two more
+ride along as `traits` badges. Equal strengths keep the table order.
+
+| Scope | Personality | Evidence |
+| --- | --- | --- |
+| Home | Gadget Collector | At least 5 devices or 10 integrations added |
+| Home | Tireless Automator | 75% automation share over at least 100 changes, or 1,000 automation runs a day |
+| Home | Energy Saver | Grid import fell against a validated matched prior period with at least 90% coverage |
+| Home | Couch Command Center | At least 3 media hours a day |
+| Home | Spotless Floors | At least one vacuum run a day |
+| Home | Data Firehose | At least 100,000 recorded changes a day |
+| Home | Homebody House | Someone home on at least 90% of at least 14 days |
+| Home | Night Shift / Early Riser / Midday Rush | Busiest hour after 22:00, between 05:00 and 09:00, or around lunch |
+| Personal | Night Owl / Early Bird | Strict majority of at least 10 actions over 3 days after 22:00, or 05:00 to 09:00 |
+| Personal | Climate Controller | Strict majority of those actions on climate entities |
+| Personal | Homebody / Explorer | At least 70% home, or at least 50% away, over at least 72 known hours |
+
+Rates use the fact's own coverage clipped to the period, never the whole year, so a home with
+six weeks of history is not judged as if it had a year. Sparse or unknown evidence produces no
+archetype.
+
+Story cards may also carry a `fun` line from `engine/fun.py`: a rate, a unit conversion or a
+nudge that restates the card's own number ("About 3 a minute, every minute since Oct 20."). A fun
+line never contains a device, area or person name, so it is safe on share images with names
+hidden, and it says "since <date>" whenever the data starts more than a week into the period.
 
 `tests/test_activity.py` checks numeric timelines through the actual recorder and history and
 logbook helpers. `tests/test_recorder_backends.py` runs the production queries on isolated
