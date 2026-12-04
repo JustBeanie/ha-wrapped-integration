@@ -782,6 +782,15 @@ var Xe = class extends M {
       gap: 8px;
       margin: 16px 0;
     }
+    label.check {
+      flex-direction: row;
+      align-items: center;
+    }
+    label.check input {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+    }
     select,
     input {
       font: inherit;
