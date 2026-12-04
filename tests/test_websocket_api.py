@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.ha_wrapped.const import (
     CONF_ADMINS_VIEW_USERS,
+    CONF_AUTO_GENERATE,
     CONF_EXCLUDED_USERS,
     CONF_HOME_VISIBILITY,
     DEFAULT_OPTIONS,
@@ -34,7 +35,7 @@ async def test_exclusion_blocks_cached_personal_recap(
     hass.config_entries.async_update_entry(
         setup_integration,
         options={
-            **DEFAULT_OPTIONS,
+            **setup_integration.options,
             CONF_EXCLUDED_USERS: [started["result"]["job"]["user_id"]],
             CONF_ADMINS_VIEW_USERS: True,
         },
@@ -120,7 +121,9 @@ async def test_non_admin_cannot_view_or_generate_home(
     assert resp["error"]["code"] == "unauthorized"
 
 
-@pytest.mark.parametrize("options", [{**DEFAULT_OPTIONS, CONF_HOME_VISIBILITY: "everyone"}])
+@pytest.mark.parametrize(
+    "options", [{**DEFAULT_OPTIONS, CONF_AUTO_GENERATE: False, CONF_HOME_VISIBILITY: "everyone"}]
+)
 async def test_home_visible_to_everyone(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_read_only_access_token: str
 ) -> None:
@@ -162,7 +165,9 @@ async def test_cannot_read_other_users_recap(
     assert resp["success"]
 
 
-@pytest.mark.parametrize("options", [{**DEFAULT_OPTIONS, CONF_ADMINS_VIEW_USERS: True}])
+@pytest.mark.parametrize(
+    "options", [{**DEFAULT_OPTIONS, CONF_AUTO_GENERATE: False, CONF_ADMINS_VIEW_USERS: True}]
+)
 async def test_admin_can_read_users_when_enabled(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, hass_read_only_user: User
 ) -> None:
@@ -184,7 +189,7 @@ async def test_excluded_user(
     """An excluded user can't generate a recap and info says so."""
     hass.config_entries.async_update_entry(
         setup_integration,
-        options={**DEFAULT_OPTIONS, CONF_EXCLUDED_USERS: [hass_read_only_user.id]},
+        options={**setup_integration.options, CONF_EXCLUDED_USERS: [hass_read_only_user.id]},
     )
     await hass.async_block_till_done()
     client = await hass_ws_client(hass, hass_read_only_access_token)

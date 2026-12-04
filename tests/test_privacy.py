@@ -17,7 +17,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
-from custom_components.ha_wrapped.const import CONF_EXCLUDED_ENTITIES, DEFAULT_OPTIONS
+from custom_components.ha_wrapped.const import CONF_EXCLUDED_ENTITIES
 from custom_components.ha_wrapped.engine.runner import year_period
 from custom_components.ha_wrapped.engine.types import Inputs, PeriodContext
 from custom_components.ha_wrapped.insights.home import self_sufficiency
@@ -88,7 +88,8 @@ async def test_home_cache_invalidation_preserves_versions(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert (await jobs.async_get_recap(key)).version == 1
     hass.config_entries.async_update_entry(
-        setup_integration, options={**DEFAULT_OPTIONS, CONF_EXCLUDED_ENTITIES: ["light.private"]}
+        setup_integration,
+        options={**setup_integration.options, CONF_EXCLUDED_ENTITIES: ["light.private"]},
     )
     await hass.async_block_till_done()
     assert await jobs.async_get_recap(key) is None
@@ -275,8 +276,9 @@ async def test_visibility_is_rechecked_after_storage_await(
     jobs.async_start(RecapKey("home", 2025))
     await hass.async_block_till_done(wait_background_tasks=True)
     jobs.recaps.clear()
+    original_options = dict(setup_integration.options)
     hass.config_entries.async_update_entry(
-        setup_integration, options={**DEFAULT_OPTIONS, "home_wrapped_visibility": "everyone"}
+        setup_integration, options={**original_options, "home_wrapped_visibility": "everyone"}
     )
     await hass.async_block_till_done()
     client = await hass_ws_client(hass, hass_read_only_access_token)
@@ -293,7 +295,7 @@ async def test_visibility_is_rechecked_after_storage_await(
             {"type": "ha_wrapped/recap/get", "scope": "home", "year": 2025}
         )
         await loading.wait()
-        hass.config_entries.async_update_entry(setup_integration, options=DEFAULT_OPTIONS)
+        hass.config_entries.async_update_entry(setup_integration, options=original_options)
         release.set()
         result = await client.receive_json()
     assert not result["success"]

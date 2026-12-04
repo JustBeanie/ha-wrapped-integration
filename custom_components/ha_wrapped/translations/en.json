@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "description": "HA Wrapped turns your home's history into a year-in-review story. It reads the recorder, long-term statistics and registries, and adds a **Wrapped** item to the sidebar. Nothing leaves your home unless you turn on AI narration later."
+        "description": "HA Wrapped turns your home's history into a year-in-review story. It reads the recorder, long-term statistics and registries, and adds a **Wrapped** item to the sidebar. Recap facts stay in your home. Optional ready notifications use your Companion app's notification service."
       }
     },
     "abort": {
@@ -13,7 +13,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Privacy, history and temperatures",
+        "title": "Privacy, history and automatic recaps",
         "data": {
           "home_wrapped_visibility": "Who can see Home Wrapped",
           "admins_can_view_user_wrapped": "Admins can see other users' Wrapped",
@@ -22,6 +22,7 @@
           "excluded_areas": "Leave these areas out",
           "excluded_entity_patterns": "Entity ID patterns to leave out",
           "rollups": "Keep nightly rollups",
+          "auto_generate": "Generate seasonal recaps automatically",
           "indoor_temperature_sensors": "Indoor temperature sensors",
           "outdoor_temperature_sensors": "Outdoor temperature sensors"
         },
@@ -33,6 +34,7 @@
           "excluded_areas": "Entities inherit their device's area unless they have their own area.",
           "excluded_entity_patterns": "Use * for any characters and ? for one character, for example sensor.phone_*.",
           "rollups": "Keep daily activity, presence and live system observations for future recaps. Off stops collection; saved history stays until you remove the integration.",
+          "auto_generate": "Create previews on 1 December and final recaps on 1 January at 00:10 in your home's timezone. Catch up after restart or when enabled. Existing privacy exclusions still apply. Turning this off stops queued automatic work.",
           "indoor_temperature_sensors": "Use sensors that measure indoor air. Home Assistant area assignments provide room names.",
           "outdoor_temperature_sensors": "Use sensors that measure outdoor air. Current placement applies to the recap; sensor moves during the period are not tracked."
         }

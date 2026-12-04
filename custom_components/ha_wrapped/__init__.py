@@ -16,6 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 from .checkpoints import CheckpointStorage
 from .const import DOMAIN, ISSUE_STALE_ROLLUPS, ISSUE_UNSUPPORTED_SCHEMA, SUPPORTED_SCHEMA_VERSIONS
 from .models import JobManager, WrappedConfigEntry, WrappedData
+from .notifications import NotificationCoordinator, NotificationPreferences
 from .observation_storage import ObservationStorage
 from .observations import ObservationCoordinator
 from .panel import async_register_frontend, async_register_static, async_unregister_frontend
@@ -23,6 +24,7 @@ from .privacy import SIGNAL_PRIVACY_CHANGED, PrivacyPreferences
 from .recovery import RecoveryStorage
 from .rollup import RollupCoordinator
 from .rollup_storage import RollupStorage
+from .schedule import ScheduleCoordinator, ScheduleStorage
 from .services import async_setup_services
 from .storage import RecapStorage
 from .websocket_api import async_register as async_register_websocket
@@ -98,6 +100,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
     await observations.async_configure()
     rollups.async_configure()
     entry.async_on_unload(async_at_started(hass, entry.runtime_data.jobs.async_restore))
+    notifications = NotificationCoordinator(hass, entry, entry.runtime_data.jobs)
+    entry.runtime_data.notifications = notifications
+    schedule = ScheduleCoordinator(hass, entry, entry.runtime_data.jobs)
+    entry.runtime_data.schedule = schedule
+    entry.async_on_unload(notifications.async_stop)
+    entry.async_on_unload(schedule.async_stop)
+    schedule.async_configure()
     runtime = entry.runtime_data
 
     async def _async_shutdown(_event: Event) -> None:
@@ -114,6 +123,8 @@ async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry)
         entry.runtime_data.rollups.async_configure()
     if entry.runtime_data.observations is not None:
         await entry.runtime_data.observations.async_configure()
+    if entry.runtime_data.schedule is not None:
+        entry.runtime_data.schedule.async_configure()
     async_dispatcher_send(hass, SIGNAL_PRIVACY_CHANGED)
 
 
@@ -129,11 +140,19 @@ async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
 
 async def _async_stop_runtime(runtime: WrappedData) -> None:
     runtime.jobs.async_prepare_stop()
+    if runtime.schedule is not None:
+        runtime.schedule.async_stop()
+    if runtime.notifications is not None:
+        runtime.notifications.async_stop()
     if runtime.rollups is not None:
         runtime.rollups.async_stop()
     if runtime.observations is not None:
         runtime.observations.async_stop()
     await runtime.jobs.async_wait_stopped()
+    if runtime.schedule is not None:
+        await runtime.schedule.async_wait_stopped()
+    if runtime.notifications is not None:
+        await runtime.notifications.async_wait_stopped()
     if runtime.rollups is not None:
         await runtime.rollups.async_wait_stopped()
     if runtime.observations is not None:
@@ -150,3 +169,5 @@ async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     await ObservationStorage(hass, entry.entry_id).remove()
     await CheckpointStorage(hass, entry.entry_id).remove()
     await RecoveryStorage(hass, entry.entry_id).remove()
+    await ScheduleStorage(hass, entry.entry_id).remove()
+    await NotificationPreferences(hass, entry.entry_id).remove()

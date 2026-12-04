@@ -64,7 +64,7 @@ async def test_options_flow(
     """Options are saved and apply at once; unknown users are dropped from the defaults."""
     entry = setup_integration
     hass.config_entries.async_update_entry(
-        entry, options={**DEFAULT_OPTIONS, CONF_EXCLUDED_USERS: ["gone-user"]}
+        entry, options={**entry.options, CONF_EXCLUDED_USERS: ["gone-user"]}
     )
     await hass.async_block_till_done()
 
@@ -76,7 +76,7 @@ async def test_options_flow(
     assert excluded_default == []
 
     new = {
-        **DEFAULT_OPTIONS,
+        **entry.options,
         CONF_HOME_VISIBILITY: "everyone",
         CONF_ADMINS_VIEW_USERS: True,
         CONF_EXCLUDED_USERS: [hass_read_only_user.id],
@@ -97,7 +97,7 @@ async def test_temperature_options_reject_overlap_and_preserve_submitted_choices
     entry = setup_integration
     result = await hass.config_entries.options.async_init(entry.entry_id)
     choices = {
-        **DEFAULT_OPTIONS,
+        **entry.options,
         CONF_INDOOR_TEMPERATURES: ["sensor.kitchen"],
         CONF_OUTDOOR_TEMPERATURES: ["sensor.kitchen", "sensor.patio"],
     }

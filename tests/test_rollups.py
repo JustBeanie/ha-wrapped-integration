@@ -19,7 +19,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from sqlalchemy import delete
 
-from custom_components.ha_wrapped.const import CONF_ROLLUPS, DEFAULT_OPTIONS, DOMAIN
+from custom_components.ha_wrapped.const import CONF_ROLLUPS, DOMAIN
 from custom_components.ha_wrapped.engine.types import (
     Coverage,
     Inputs,
@@ -280,7 +280,7 @@ async def test_real_startup_backfill_and_downtime_catchup(
     hass.states.async_set("light.kitchen", "on")
     config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
-        config_entry, options={**DEFAULT_OPTIONS, CONF_ROLLUPS: True}
+        config_entry, options={**config_entry.options, CONF_ROLLUPS: True}
     )
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -339,7 +339,7 @@ async def test_schedule_option_coalescing_and_cancellation(
         patch.object(coordinator, "async_run", side_effect=blocked) as run,
     ):
         hass.config_entries.async_update_entry(
-            setup_integration, options={**DEFAULT_OPTIONS, CONF_ROLLUPS: True}
+            setup_integration, options={**setup_integration.options, CONF_ROLLUPS: True}
         )
         await started.wait()
         assert coordinator.status["running"]
@@ -348,7 +348,7 @@ async def test_schedule_option_coalescing_and_cancellation(
         coordinator.async_request()
         assert run.call_count == 1
         hass.config_entries.async_update_entry(
-            setup_integration, options={**DEFAULT_OPTIONS, CONF_ROLLUPS: False}
+            setup_integration, options={**setup_integration.options, CONF_ROLLUPS: False}
         )
         await hass.async_block_till_done(wait_background_tasks=True)
         assert not coordinator.running
@@ -575,7 +575,7 @@ async def test_recap_waits_for_the_current_rollup_day(
         patch.object(jobs, "_async_build", observe_build),
     ):
         hass.config_entries.async_update_entry(
-            setup_integration, options={**DEFAULT_OPTIONS, CONF_ROLLUPS: True}
+            setup_integration, options={**setup_integration.options, CONF_ROLLUPS: True}
         )
         await captured.wait()
         job = jobs.async_start(RecapKey("home", 2025, start="2025-01-01", end="2025-01-02"))
@@ -592,7 +592,7 @@ async def test_failed_frontend_setup_cannot_leave_a_rollup_timer(
 ) -> None:
     config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(
-        config_entry, options={**DEFAULT_OPTIONS, CONF_ROLLUPS: True}
+        config_entry, options={**config_entry.options, CONF_ROLLUPS: True}
     )
     with patch(
         "custom_components.ha_wrapped.async_register_frontend",

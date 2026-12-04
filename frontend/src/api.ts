@@ -11,6 +11,7 @@ import type {
   WrappedInfo,
   PersonalSources,
   SourceOptions,
+  NotificationOptions,
 } from "./types.js";
 
 export const getInfo = (hass: HomeAssistant): Promise<WrappedInfo> =>
@@ -118,6 +119,68 @@ export const setSources = (
 
 export const getStatus = (hass: HomeAssistant): Promise<Status> =>
   hass.connection.sendMessagePromise<Status>({ type: "ha_wrapped/status" });
+
+export const getNotifications = (
+  hass: HomeAssistant,
+): Promise<NotificationOptions> =>
+  hass.connection.sendMessagePromise({ type: "ha_wrapped/notifications/get" });
+
+export const setNotifications = (
+  hass: HomeAssistant,
+  targets: string[],
+): Promise<{ targets: string[] }> =>
+  hass.connection.sendMessagePromise({
+    type: "ha_wrapped/notifications/set",
+    targets,
+  });
+
+/** A notification carries a period, never an owner or an authorization decision. */
+export const notificationRequest = (
+  search: string,
+  info: WrappedInfo,
+): { scope: Scope; request: PeriodRequest } | null => {
+  const params = new URLSearchParams(search);
+  const scope = params.get("scope");
+  const yearText = params.get("year") ?? "";
+  const year = Number(yearText);
+  if (
+    (scope !== "home" && scope !== "user") ||
+    !/^\d{4}$/.test(yearText) ||
+    year < 2000 ||
+    year > new Date().getFullYear()
+  )
+    return null;
+  const request: PeriodRequest = { year };
+  const month = params.get("month");
+  const start = params.get("start");
+  const end = params.get("end");
+  if (month !== null) {
+    if (!/^(?:[1-9]|1[0-2])$/.test(month) || start !== null || end !== null)
+      return null;
+    request.month = Number(month);
+  } else if (start !== null || end !== null) {
+    const valid = (day: string | null): day is string =>
+      day !== null &&
+      /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+      Number.isFinite(Date.parse(day)) &&
+      new Date(day).toISOString().slice(0, 10) === day;
+    if (
+      !valid(start) ||
+      !valid(end) ||
+      start >= end ||
+      Number(start.slice(0, 4)) !== year
+    )
+      return null;
+    if (Date.parse(end) - Date.parse(start) > 366 * 24 * 60 * 60 * 1000)
+      return null;
+    request.start = start;
+    request.end = end;
+  }
+  return {
+    scope: scope === "home" && !info.can_view_home ? "user" : scope,
+    request,
+  };
+};
 
 export const samePeriod = (a: PeriodRequest, b: PeriodRequest): boolean =>
   a.year === b.year &&

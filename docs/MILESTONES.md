@@ -158,8 +158,16 @@ Logbook helper paths. SQLite VM/busy deadlines and server statement limits prese
 settings and are cleaned up before a connection returns to HA. Read failures stop publication of
 partial facts; private parameters are hidden from SQL debug and helper-error logs. Compatibility,
 real query interruption and writable connection reuse are tested on SQLite, MariaDB and PostgreSQL.
-Issue #29 remains open for the other source/entity/month caches. Scheduling,
-share images, the removed-AI-entity repair and the large-instance performance exit check remain pending.
+Issue #29 remains open for the other source/entity/month caches. Share images, the
+removed-AI-entity repair and the large-instance performance exit check remain pending.
+Seasonal scheduling and optional ready notifications are implemented: 1 December previews and
+1 January finals run at 00:10 in the home timezone, with startup/re-enable catch-up and verified
+deduplication receipts. The normal single-job lane, permissions, versioning and recovery still
+apply. Personal notification choices are self-only, default off and limited to the user's owned
+registered Companion app devices. Generic messages open the exact authorized period without an
+owner ID or recap facts. Timers, timezone changes, manual/busy work, failed receipts/publication,
+opt-out, device ownership changes and draining unload have integration regressions. Browser
+coverage includes keyboard saves, rollback/retry, empty/error states, account changes and links.
 Diagnostics now summarize cached capability/coverage evidence and job duration without exporting
 facts or private source metadata. Enabled daily roll-ups raise a repair after more than seven
 completed local days of lag; restoration checks saved day contents and the current timezone.

@@ -14,7 +14,11 @@ from pytest_homeassistant_custom_component.components.diagnostics import (
 )
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.ha_wrapped.const import CONF_EXCLUDED_USERS, DEFAULT_OPTIONS
+from custom_components.ha_wrapped.const import (
+    CONF_AUTO_GENERATE,
+    CONF_EXCLUDED_USERS,
+    DEFAULT_OPTIONS,
+)
 from custom_components.ha_wrapped.models import Job, JobManager, JobState, RecapKey
 
 
@@ -58,7 +62,9 @@ async def test_cancel_with_nothing_running(
     setup_integration.runtime_data.jobs.async_cancel()
 
 
-@pytest.mark.parametrize("options", [{**DEFAULT_OPTIONS, CONF_EXCLUDED_USERS: ["secret-id"]}])
+@pytest.mark.parametrize(
+    "options", [{**DEFAULT_OPTIONS, CONF_AUTO_GENERATE: False, CONF_EXCLUDED_USERS: ["secret-id"]}]
+)
 async def test_diagnostics_redacts_users(
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,

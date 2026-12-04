@@ -17,6 +17,7 @@ from ._compat import vol
 from .const import SCOPES
 from .helpers import InvalidRequestError, async_resolve_key, default_year, loaded_entry
 from .models import AlreadyRunningError, Job, WrappedConfigEntry
+from .notifications_api import async_register as async_register_notifications
 from .permissions import (
     PermissionDeniedError,
     can_view_home,
@@ -63,6 +64,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_privacy_set)
     websocket_api.async_register_command(hass, ws_sources_get)
     websocket_api.async_register_command(hass, ws_sources_set)
+    async_register_notifications(hass)
 
 
 def _entry_or_error(
@@ -375,6 +377,7 @@ def ws_status(
         result["recovery"] = data.jobs.recovery_status
         result["rollups"] = data.rollups.status if data.rollups is not None else None
         result["observations"] = data.observations.status if data.observations is not None else None
+        result["schedule"] = data.schedule.status if data.schedule is not None else None
         result["recorder"] = {
             "dialect": data.dialect,
             "schema_version": data.schema_version,

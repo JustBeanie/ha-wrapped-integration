@@ -24,6 +24,7 @@ from homeassistant.helpers.selector import (
 from ._compat import vol
 from .const import (
     CONF_ADMINS_VIEW_USERS,
+    CONF_AUTO_GENERATE,
     CONF_EXCLUDED_AREAS,
     CONF_EXCLUDED_ENTITIES,
     CONF_EXCLUDED_PATTERNS,
@@ -113,6 +114,9 @@ class WrappedOptionsFlow(OptionsFlow):
                     CONF_EXCLUDED_PATTERNS, default=current[CONF_EXCLUDED_PATTERNS]
                 ): TextSelector(TextSelectorConfig(multiple=True)),
                 vol.Required(CONF_ROLLUPS, default=current[CONF_ROLLUPS]): BooleanSelector(),
+                vol.Required(
+                    CONF_AUTO_GENERATE, default=current[CONF_AUTO_GENERATE]
+                ): BooleanSelector(),
                 vol.Optional(
                     CONF_INDOOR_TEMPERATURES, default=current[CONF_INDOOR_TEMPERATURES]
                 ): EntitySelector(
