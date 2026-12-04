@@ -84,12 +84,17 @@ export function shareCopy(
   cards: StoryCard[] = [],
 ): ShareCopy {
   const ranking = rowsOf(card.fact?.details.ranking);
-  const ranked = !card.data && ranking.length > 0;
-  const rows = card.data
-    ? rowsOf(card.data)
-    : ranked
+  // Zone rows are place names wherever they come from, so they're always treated as named.
+  const zones = card.visual === "zone_list";
+  const ranked = zones || (!card.data && ranking.length > 0);
+  const rows =
+    zones && ranking.length
       ? ranking
-      : rowsOf(card.fact?.details.monthly);
+      : card.data
+        ? rowsOf(card.data)
+        : ranked
+          ? ranking
+          : rowsOf(card.fact?.details.monthly);
   const base = {
     value: card.fact ? displayValue(card, language) : "",
     unit: card.fact ? displayUnit(card) : "",
@@ -117,7 +122,9 @@ export function shareCopy(
       "An insight from this year",
     rows: ranked
       ? rows.map((row, index) => ({
-          label: share?.rows[index] ?? `Item ${String(index + 1)}`,
+          label:
+            share?.rows[index] ??
+            `${zones ? "Place" : "Item"} ${String(index + 1)}`,
           value: row.value,
         }))
       : rows,
@@ -233,12 +240,16 @@ function footerText(
   ctx.globalAlpha = 1;
 }
 
-/** Draw one card; returns every string drawn, used as the preview's alt text. */
+/**
+ * Draw one card; returns every string drawn, used as the preview's alt text. `grow` (0 to 1)
+ * scales the bars, so a video can draw them growing in.
+ */
 export function drawCard(
   canvas: HTMLCanvasElement,
   copy: ShareCopy,
   footer: string,
   language: string,
+  grow = 1,
 ): string[] {
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -342,7 +353,10 @@ export function drawCard(
       const gap = rows.length > 12 ? 6 : 12;
       const width = (INNER - gap * (rows.length - 1)) / rows.length;
       rows.forEach((row, index) => {
-        const height = Math.max(4, (Math.abs(row.value) / max) * (area - 60));
+        const height = Math.max(
+          4,
+          (Math.abs(row.value) / max) * (area - 60) * grow,
+        );
         const x = PAD + index * (width + gap);
         ctx.beginPath();
         ctx.roundRect(x, y + area - 60 - height, width, height, [

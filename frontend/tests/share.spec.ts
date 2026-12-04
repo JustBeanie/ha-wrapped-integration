@@ -273,7 +273,9 @@ test("Save to Media uploads the drawn image under this recap", async ({
   const save = story(page).getByRole("button", { name: "Save to Media" });
   await expect(save).toBeEnabled();
   await expect(
-    story(page).getByText(/Nothing is uploaded unless you save it to Media/),
+    story(page)
+      .getByRole("dialog", { name: "Share image" })
+      .getByText(/Nothing is uploaded unless you save it to Media/),
   ).toBeVisible();
   await save.click();
   await expect(
@@ -337,6 +339,22 @@ test("without authenticated uploads there is no Save to Media", async ({
     story(page).getByRole("button", { name: "Save to Media" }),
   ).toHaveCount(0);
   await expect(
-    story(page).getByText("Made on this device. Nothing is uploaded."),
+    story(page)
+      .getByRole("dialog", { name: "Share image" })
+      .getByText("Made on this device. Nothing is uploaded."),
   ).toBeVisible();
+});
+
+test("zone names stay hidden even when the card carries them as data", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  const copy = await page.evaluate(async (module) => {
+    const { shareCopy } = (await import(module)) as typeof Share;
+    const zones = window.fixture.cards.find((card) => card.id === "zones");
+    if (!zones) throw new Error("No zone card");
+    return [shareCopy(zones, false, "en"), shareCopy(zones, true, "en")];
+  }, SHARE_MODULE);
+  expect(copy[0]?.rows.map((row) => row.label)).toEqual(["Place 1", "Place 2"]);
+  expect(copy[1]?.rows.map((row) => row.label)).toEqual(["Home", "Workshop"]);
 });

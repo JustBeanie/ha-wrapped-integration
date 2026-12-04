@@ -361,6 +361,11 @@ sources and a test fixture.
   "a light in the kitchen" idea. Every insight must be listed as fixed-label or named (a test
   enforces it); an unknown one falls back to its category title. Recaps saved before `share`
   existed fall back the same way, with rows numbered "Item 1".
+- **Video:** since 1.1 the whole story (without the summary grid) exports as a 1080 × 1920 clip,
+  3 s a card, recorded in real time with `MediaRecorder` from a canvas stream (WebM, or MP4 on
+  Safari, ~1.5 Mbit/s so a full story fits the 15 MiB Media cap). Every frame is the share
+  renderer's card plus entrance, count-up and bar growth; reduced motion cross-fades. The same
+  Show names rule applies, and the clip's text alternative is the drawn strings.
 
 ## 9. Generation lifecycle and performance
 

@@ -8,6 +8,62 @@ import {
   useThemeFont,
 } from "./share.js";
 
+/** Shared by the image and video dialogs. */
+export const dialogStyles = css`
+  dialog {
+    max-width: min(92vw, 560px);
+    border: none;
+    border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color, #141414);
+    padding: 20px;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+  img {
+    display: block;
+    width: 100%;
+    max-height: 55vh;
+    object-fit: contain;
+    border: 1px solid var(--divider-color, #ddd);
+    border-radius: 8px;
+  }
+  fieldset {
+    border: none;
+    padding: 0;
+    margin: 12px 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  button {
+    font: inherit;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: 1px solid var(--divider-color, #ccc);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  button.primary {
+    background: var(--primary-color, #03a9f4);
+    border-color: transparent;
+    color: var(--text-primary-color, #fff);
+  }
+  .note {
+    color: var(--secondary-text-color, #5f6368);
+    font-size: 0.9em;
+  }
+`;
+
 /** Preview and save a card or summary grid as a PNG; names are hidden until shown. */
 export class WrappedShare extends LitElement {
   static override properties = {
@@ -39,60 +95,7 @@ export class WrappedShare extends LitElement {
   /** Only the latest draw may publish; toggles can start a new one mid-encode. */
   private _drawing = 0;
 
-  static override styles = css`
-    dialog {
-      max-width: min(92vw, 560px);
-      border: none;
-      border-radius: var(--ha-card-border-radius, 12px);
-      background: var(--card-background-color, #fff);
-      color: var(--primary-text-color, #141414);
-      padding: 20px;
-    }
-    dialog::backdrop {
-      background: rgb(0 0 0 / 45%);
-    }
-    img {
-      display: block;
-      width: 100%;
-      max-height: 55vh;
-      object-fit: contain;
-      border: 1px solid var(--divider-color, #ddd);
-      border-radius: 8px;
-    }
-    fieldset {
-      border: none;
-      padding: 0;
-      margin: 12px 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px 20px;
-    }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 8px;
-    }
-    button {
-      font: inherit;
-      min-height: 44px;
-      padding: 0 16px;
-      border-radius: 8px;
-      border: 1px solid var(--divider-color, #ccc);
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-    }
-    button.primary {
-      background: var(--primary-color, #03a9f4);
-      border-color: transparent;
-      color: var(--text-primary-color, #fff);
-    }
-    .note {
-      color: var(--secondary-text-color, #5f6368);
-      font-size: 0.9em;
-    }
-  `;
+  static override styles = dialogStyles;
 
   /** Open the dialog for a card; the summary grid is offered when the story has one. */
   async open(card: StoryCard): Promise<void> {
