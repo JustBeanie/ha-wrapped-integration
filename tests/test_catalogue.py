@@ -81,6 +81,18 @@ def test_activity_cards_do_not_invent_absent_days_or_source_labels() -> None:
     assert media_sources(ctx)[0].details["ranking"][0]["label"] == "TV: Music"
     assert automation_cadence(ctx)[0].value == 9
     assert automation_cadence(ctx)[0].sources == ("S4",)
+    # Ties break by automation, then day; only the top five are kept.
+    ctx.inputs.event_days["automation_triggered"]["automation.c"] = {
+        f"2025-02-0{day}": 7 for day in range(1, 7)
+    }
+    ranking = automation_cadence(ctx)[0].details["ranking"]
+    assert [(row["subject"], row["day"], row["value"]) for row in ranking] == [
+        ("automation.b", "2025-01-01", 9),
+        ("automation.a", "2025-01-01", 7),
+        ("automation.c", "2025-02-01", 7),
+        ("automation.c", "2025-02-02", 7),
+        ("automation.c", "2025-02-03", 7),
+    ]
     assert vacuum_runs(ctx)[0].value == 2
     assert doorbell_rings(ctx)[0].value == 4
     assert coffee_cycles(ctx)[0].value == 5

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -190,6 +191,9 @@ async def generate(
         else:
             skipped[insight.id] = "Insufficient matching data or coverage for this period."
         progress(0.6 + 0.3 * (index + 1) / max(1, len(insights)))
+        # Insights compute synchronously; yield so a year of them is many short
+        # loop steps rather than one long one (SPEC §9: no call over 50 ms).
+        await asyncio.sleep(0)
     return Story(
         await async_worker(hass, assemble, ctx, candidates),
         skipped,

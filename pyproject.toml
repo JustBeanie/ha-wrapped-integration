@@ -49,6 +49,9 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "PLR2004", "SLF001", "D103"]
+# One-off measurement scripts run by hand on a throwaway instance: they print
+# reports and seed fake history, so docstrings and crypto-grade randomness don't apply.
+"tools/bench/**" = ["D102", "D103", "D107", "T201", "S311", "PLR0912", "PLR0915", "PLR2004", "ASYNC110"]
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true

@@ -31,8 +31,9 @@ rules, and CI (hassfest, HACS, `mypy --strict`, ruff, coverage ≥ 95 %) is gree
 - Output: `docs/M0-FINDINGS.md` with the numbers, and edits to SPEC §3, §5 and §9 where reality differs.
 
 **Status (2026-12-03):** findings written in [M0-FINDINGS.md](M0-FINDINGS.md) and folded into the
-spec; minimum HA is 2026.1. Still open: the fresh default install and the in-Core loop, memory and
-commit-delay measurements. They run on the M1 dev instance, so M0 closes when those numbers are in.
+spec; minimum HA is 2026.1. The fresh default install, the logbook comparison and the in-Core
+benchmark were added on 2026-12-04 from a throwaway instance (§7, §8). M0 is complete. The
+real-instance performance run and the GC pauses it found move to M5's #33.
 
 ## M1: Integration skeleton
 
@@ -66,8 +67,8 @@ deterministic ranking and versioned per-year storage are implemented. Tests use 
 helpers over seeded SQLite fixtures and verify numeric results, sparse data, units, permissions,
 reloads and failed writes. The insight calculations and limitations are in [INSIGHTS.md](INSIGHTS.md).
 M2 is merged and its reproducible saved-year exit check is verified; the GitHub milestone is
-closed. The M3 player and completed M4 slices are also merged. M0's outstanding measurements
-are still tracked separately.
+closed. The M3 player and completed M4 slices are also merged. M0's measurements are complete;
+the remaining performance work is #33.
 
 ## M3: Story player
 
@@ -113,7 +114,7 @@ is not reconstructed. Optional native HA selectors support
 indoor/outdoor sensors, separate classified extrema with current room names, provider exclusions,
 conflict validation and cache invalidation. Issue #28 remains open for the reliability
 definition/evidence. The real-instance
-logbook comparison and M0/M5 performance measurements remain separate exit checks.
+performance run (#33) remains a separate exit check.
 
 ## M5: Scale + polish
 

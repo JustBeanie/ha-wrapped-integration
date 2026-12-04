@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -80,13 +81,21 @@ def media_sources(ctx: PeriodContext) -> list[Fact]:
 def automation_cadence(ctx: PeriodContext) -> list[Fact]:
     """Report the highest observed daily trigger count, without claiming reliability."""
     days = ctx.inputs.event_days.get("automation_triggered", {})
+    # Only the top five are shown; a year of automations is tens of thousands of
+    # entity-days, so keep the best tuples instead of sorting a dict per day.
+    top = heapq.nsmallest(
+        5,
+        (
+            (-count, entity_id, day)
+            for entity_id, counts in days.items()
+            for day, count in counts.items()
+            if count > 0
+        ),
+    )
     ranking: list[dict[str, Any]] = [
-        {"label": f"{entity_id}: {day}", "subject": entity_id, "value": count, "day": day}
-        for entity_id, counts in days.items()
-        for day, count in counts.items()
-        if count > 0
+        {"label": f"{entity_id}: {day}", "subject": entity_id, "value": -count, "day": day}
+        for count, entity_id, day in top
     ]
-    ranking.sort(key=lambda item: (-item["value"], item["subject"], item["day"]))
     return activity_fact(
         ctx,
         "automation_cadence",
