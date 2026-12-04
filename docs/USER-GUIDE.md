@@ -72,8 +72,8 @@ Narration only rewrites wording. The plain story is always generated first and a
   unknown placeholder, or text over the length limit (80 characters for a headline, 160 for a
   subline). The intro and outro may not contain placeholders. A timeout (3 minutes), an error or a
   missing entity never fails the recap; it simply stays plain.
-- **Switching:** stories with accepted AI copy show an **AI narration** checkbox. Clear it to read
-  the plain copy and order.
+- **Switching:** stories with accepted AI copy show an **AI narration** checkbox in the **⋯ More
+  options** menu. Clear it to read the plain copy and order.
 - If the chosen entity is removed, a repair asks you to pick another one or clear the option.
 
 Selected temperature placements produce separate indoor/outdoor extreme cards with high/low
@@ -201,14 +201,24 @@ The card shows nothing to a user who isn't allowed to see that recap.
 
 ## Reading a story
 
-Use Previous and Next, arrow keys, a tap, or a horizontal swipe. Holding a story pauses playback
-until release. Play story starts optional six-second advancement; Pause stops it. Reduced motion
-turns automatic playback off, including when the operating system requests reduced motion.
-The progress rail shows your actual position. Summary items jump back to their source cards.
+Below the story are only the playback buttons: Previous, Play story (Pause while playing) and
+Next. You can also use the arrow keys, a tap, or a horizontal swipe. Holding a story pauses
+playback until release. Play story advances every six seconds, and the segmented bar along the
+top fills as each card plays.
+
+Everything else lives in the **⋯ More options** menu: Share image, Reduced motion, the AI
+narration switch and Regenerate recap. Reduced motion turns off automatic playback, slide
+transitions, number count-ups and the drifting background, and it is on automatically when the
+operating system asks for reduced motion.
+
+Each topic has its own colour world (energy in gold, comfort in teal, activity in purple and so
+on). Some cards add a playful line that restates their own number, such as "About 13 kWh a day",
+and the personality card can show up to two runner-up traits as badges. Summary items jump back
+to their source cards.
 
 ### Share images
 
-Share image opens a preview of the current card as a 1080 × 1350 PNG. Names are hidden by
+Share image (in the ⋯ menu) opens a preview of the current card as a 1080 × 1350 PNG. Names are hidden by
 default: headlines that would name a device, room, calendar or list are replaced by a generic
 one, and ranked rows become "Light 1", "Room 2" and so on. Tick Show names to include them.
 Summary grid switches to one image of every story card. Download PNG saves the image; Share
@@ -365,7 +375,7 @@ stop has not yet been confirmed. An already saved version is not generated again
 | No **Wrapped** item in the sidebar | Check the integration is loaded under Devices & services, then reload the browser |
 | The card says it isn't set up | The integration isn't loaded. See the line above |
 | "Another recap is being generated" | Only one runs at a time. Wait for it to finish |
-| No **AI narration** checkbox on a story | Narration is off, or every card failed the checks. **Generation status → AI send preview** shows which, and what was sent |
+| No **AI narration** checkbox in a story's ⋯ menu | Narration is off, or every card failed the checks. **Generation status → AI send preview** shows which, and what was sent |
 | A repair says the AI Task entity is missing | Pick another AI Task entity in the options, or clear the field to turn narration off |
 
 When you report a bug, attach the diagnostics download from **Settings → Devices & services → HA

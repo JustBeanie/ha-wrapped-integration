@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openMenu } from "./menu.js";
 
 const story = (page: Page) => page.locator("ha-wrapped-story").first();
 
@@ -6,6 +7,7 @@ async function openShare(page: Page, steps: number): Promise<void> {
   await page.goto("/preview.html");
   const next = story(page).getByRole("button", { name: "Next", exact: true });
   for (let step = 0; step < steps; step += 1) await next.click();
+  await openMenu(page);
   await story(page)
     .getByRole("button", { name: "Share image", exact: true })
     .click();

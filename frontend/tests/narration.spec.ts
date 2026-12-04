@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openMenu } from "./menu.js";
 
 const story = (page: Page) => page.locator("ha-wrapped-story").first();
 const toggle = (page: Page) =>
@@ -8,6 +9,7 @@ test("AI copy and order show by default and switch back to plain", async ({
   page,
 }) => {
   await page.goto("/preview.html?ai");
+  await openMenu(page);
   await expect(toggle(page)).toBeChecked();
   await expect(
     story(page).getByText("Here is how your home spent 2025."),

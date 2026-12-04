@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 import {
   errorMessage,
   generate,
@@ -83,11 +84,23 @@ export class WrappedTile extends LitElement {
         opacity: 0.5;
         cursor: progress;
       }
-      .narration {
-        display: inline-flex;
-        gap: 0.4em;
+      /* Controls handed to the story's "More options" menu look like menu items. */
+      [slot="menu"] {
+        display: flex;
         align-items: center;
-        margin-block-end: 0.5em;
+        gap: 10px;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: inherit;
+        padding: 10px 12px;
+        min-height: 44px;
+        font-size: 15px;
+      }
+      button[slot="menu"]:hover {
+        background: var(--secondary-background-color, #eef0f3);
       }
       .actions {
         display: flex;
@@ -272,6 +285,17 @@ export class WrappedTile extends LitElement {
       if (session === this._session) this._pending = false;
     }
   }
+  private _generateButton(busy: boolean, slot?: string): TemplateResult {
+    return html`<button
+      slot=${ifDefined(slot)}
+      ?disabled=${busy}
+      @click=${() => {
+        void this._generate();
+      }}
+    >
+      ${this._recap ? "Regenerate recap" : "Generate recap"}
+    </button>`;
+  }
   protected override render(): TemplateResult {
     const recap = this._recap;
     const busy = this._pending || this._job?.state === "generating";
@@ -294,9 +318,13 @@ export class WrappedTile extends LitElement {
         this._loading
           ? html`<p role="status">Loading your recap…</p>`
           : recap && this.mode === "story"
-            ? html`${
+            ? html`<ha-wrapped-story
+                .cards=${this._storyCards(recap)}
+                .language=${this.hass?.language ?? "en"}
+                .suspended=${this.suspended}
+                >${
                   hasNarration(recap)
-                    ? html`<label class="narration">
+                    ? html`<label slot="menu">
                         <input
                           type="checkbox"
                           .checked=${!this._plain}
@@ -308,11 +336,8 @@ export class WrappedTile extends LitElement {
                         AI narration
                       </label>`
                     : nothing
-                }<ha-wrapped-story
-                  .cards=${this._storyCards(recap)}
-                  .language=${this.hass?.language ?? "en"}
-                  .suspended=${this.suspended}
-                ></ha-wrapped-story>`
+                }${this.canGenerate ? this._generateButton(busy, "menu") : nothing}</ha-wrapped-story
+              >`
             : html`<section class="teaser">
                 <h2>
                   ${this.scope === "home" ? "Home Wrapped" : "My Wrapped"}
@@ -334,15 +359,8 @@ export class WrappedTile extends LitElement {
       }
       <div class="actions">
         ${
-          this.canGenerate
-            ? html`<button
-                ?disabled=${busy}
-                @click=${() => {
-                  void this._generate();
-                }}
-              >
-                ${recap ? "Regenerate recap" : "Generate recap"}
-              </button>`
+          this.canGenerate && !(recap && this.mode === "story" && !this._loading)
+            ? this._generateButton(busy)
             : nothing
         }
         ${this._pending && !this._job ? html`<p role="status">Starting generation…</p>` : nothing}

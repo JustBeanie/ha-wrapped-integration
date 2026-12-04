@@ -17,8 +17,14 @@ HACS default listing.
   traits as badges: Tireless Automator, Couch Command Center, Spotless Floors, Data Firehose,
   Homebody House, Night Shift, Early Riser, Midday Rush, Early Bird and Explorer.
 
+- A redesigned story: a colour world for each topic, slide transitions, count-up numbers,
+  drifting backgrounds and a segmented progress bar. Reduced motion turns all of it off.
+
 ### Changed
 
+- Story controls are playback only (Previous, Play, Next). Share image, Reduced motion, AI
+  narration and Regenerate recap moved into a ⋯ More options menu, on the panel and the
+  dashboard card.
 - Rankings show friendly names instead of entity IDs, even from saved roll-ups.
 - Numbers drop needless decimals ("213 starts", not "213.00 starts").
 - Sensor glitches, such as a 21,293 ppm CO2 reading, no longer become records.

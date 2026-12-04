@@ -43,11 +43,17 @@ const cards: StoryCard[] = [
     visual: "intro",
     headline: "Your Home Wrapped",
     subline: "A year of small moments, recorded by your home.",
+    period: {
+      start: "2025-01-01T00:00:00-07:00",
+      end: "2026-01-01T00:00:00-07:00",
+      timezone: "America/Denver",
+    },
   },
   {
     id: "energy",
     visual: "big_number",
     headline: "Electricity from the grid",
+    fun: "About 13 kWh a day.",
     fact: fact("energy_totals", 4812, "kWh"),
   },
   {
@@ -72,6 +78,7 @@ const cards: StoryCard[] = [
     id: "monthly",
     visual: "monthly_bars",
     headline: "Your energy, month by month",
+    category: "energy",
     fact: fact("monthly", 4812, "kWh"),
     data: [
       { label: "Jan", value: 420 },
@@ -86,6 +93,8 @@ const cards: StoryCard[] = [
     id: "heat",
     visual: "heat_strip",
     headline: "A week at home",
+    category: "activity",
+    fun: "Saturdays are for tinkering.",
     fact: fact("activity", 700, "actions"),
     data: [
       { label: "Mon", value: 20 },
@@ -101,6 +110,8 @@ const cards: StoryCard[] = [
     id: "clock",
     visual: "clock",
     headline: "When your home was busiest",
+    category: "activity",
+    fun: "Peak activity after dark. A true night shift.",
     fact: fact("clock", 600, "actions"),
     data: Array.from({ length: 24 }, (_, hour) => ({
       label: String(hour).padStart(2, "0"),
@@ -111,6 +122,7 @@ const cards: StoryCard[] = [
     id: "comparison",
     visual: "comparison",
     headline: "Your warmest and coolest moments",
+    category: "comfort",
     fact: fact("temperature_extremes", 32, "°C", {
       minimum: 12,
       maximum_date: "2025-07-14",
@@ -121,6 +133,7 @@ const cards: StoryCard[] = [
     id: "zones",
     visual: "zone_list",
     headline: "Places in your year",
+    category: "presence",
     fact: fact("zones", 800, "hours"),
     data: [
       { label: "Home", value: 740 },
@@ -132,6 +145,7 @@ const cards: StoryCard[] = [
     visual: "archetype",
     headline: "Gadget Collector",
     subline: "You added seven devices during this period.",
+    traits: ["Night Shift", "Tireless Automator"],
   },
   {
     id: "summary",
