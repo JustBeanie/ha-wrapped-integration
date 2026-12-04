@@ -4,9 +4,15 @@ All notable changes to HA Wrapped. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - unreleased
+## [Unreleased]
 
-The first public release. Requires Home Assistant 2026.1 or newer (recorder schema 53).
+Planned for 1.0.0: fixes from testing 0.5.0 on real installs, the brands entry and the
+HACS default listing.
+
+## [0.5.0] - 2026-12-04
+
+A pre-release for testing on real installs. Install it as a custom repository in HACS.
+Requires Home Assistant 2026.1 or newer (recorder schema 53).
 
 ### Added
 
@@ -47,4 +53,5 @@ The first public release. Requires Home Assistant 2026.1 or newer (recorder sche
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[1.0.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v1.0.0
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.5.0
