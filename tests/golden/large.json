@@ -668,6 +668,8 @@
     "motion_per_area": "Missing capabilities: activity",
     "media_sources": "Missing capabilities: activity",
     "automation_cadence": "Missing capabilities: activity",
+    "automation_steadiest": "Missing capabilities: activity",
+    "automation_noisiest": "Missing capabilities: activity",
     "peak_power": "Insufficient matching data or coverage for this period.",
     "utility_totals": "Insufficient matching data or coverage for this period.",
     "room_temperature_extremes": "Insufficient matching data or coverage for this period.",

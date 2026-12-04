@@ -112,8 +112,8 @@ removals, observed Core-version transitions and proven cumulative
 vacuum-area meters. Initial Core observation is a baseline, not an upgrade; absent registry history
 is not reconstructed. Optional native HA selectors support
 indoor/outdoor sensors, separate classified extrema with current room names, provider exclusions,
-conflict validation and cache invalidation. Issue #28 remains open for the reliability
-definition/evidence. The real-instance
+conflict validation and cache invalidation. The "reliable vs noisy" pair became steadiest and
+noisiest automation, because success isn't recorded (#28). The real-instance
 performance run (#33) remains a separate exit check.
 
 ## M5: Scale + polish

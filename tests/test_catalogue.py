@@ -17,6 +17,8 @@ from custom_components.ha_wrapped.insights.catalogue import (
     CATALOGUE_INSIGHTS,
     areas_created,
     automation_cadence,
+    automation_noisiest,
+    automation_steadiest,
     biggest_energy_month,
     coffee_cycles,
     doorbell_rings,
@@ -237,3 +239,45 @@ async def test_real_statistics_helpers_convert_power_and_volume(
     assert ctx.inputs.statistics["sensor.water"].total == pytest.approx(0.2)
     assert ctx.inputs.statistics["sensor.water"].unit == "m³"
     assert "sensor.last_clean" not in ctx.inputs.statistics  # Last-run area is not cumulative area.
+
+
+def test_automation_steadiness_and_noise_need_a_week_and_never_claim_success() -> None:
+    ctx = activity_context()
+    ctx.inputs.activity_coverage = Coverage(START, ctx.period.end, None, "Fixture observations")
+    ctx.inputs.event_sources = ("S4",)
+    week = [f"2025-03-{day:02d}" for day in range(1, 31)]
+    ctx.inputs.event_days = {
+        "automation_triggered": {
+            # Every day of the month, once.
+            "automation.porch": dict.fromkeys(week, 1),
+            # Ten days, forty triggers each: noisiest, less steady.
+            "automation.fan": dict.fromkeys(week[:10], 40),
+            # One huge burst is never ranked, nor a zero-count day counted.
+            "automation.burst": {"2025-03-01": 500, "2025-03-02": 0},
+            # Exactly a week is enough; six days is not.
+            "automation.week": dict.fromkeys(week[:7], 2),
+            "automation.short": dict.fromkeys(week[:6], 2),
+        }
+    }
+    steady = automation_steadiest(ctx)[0]
+    assert steady.value == 30
+    assert steady.unit == "days"
+    assert [row["subject"] for row in steady.details["ranking"]] == [
+        "automation.porch",
+        "automation.fan",
+        "automation.week",
+    ]
+    assert steady.details["ranking"][1]["triggers"] == 400
+    noisy = automation_noisiest(ctx)[0]
+    assert noisy.value == 40
+    assert [row["subject"] for row in noisy.details["ranking"]] == [
+        "automation.fan",
+        "automation.week",
+        "automation.porch",
+    ]
+    for fact in (steady, noisy):
+        assert "reliab" not in fact.label.lower()
+        assert "not ranked" in fact.details["method"]
+    ctx.inputs.event_days["automation_triggered"] = {"automation.short": dict.fromkeys(week[:6], 2)}
+    assert not automation_steadiest(ctx)
+    assert not automation_noisiest(ctx)
