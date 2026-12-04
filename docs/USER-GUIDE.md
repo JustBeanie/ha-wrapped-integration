@@ -186,6 +186,16 @@ until release. Play story starts optional six-second advancement; Pause stops it
 turns automatic playback off, including when the operating system requests reduced motion.
 The progress rail shows your actual position. Summary items jump back to their source cards.
 
+### Share images
+
+Share image opens a preview of the current card as a 1080 × 1350 PNG. Names are hidden by
+default: headlines that would name a device, room, calendar or list are replaced by a generic
+one, and ranked rows become "Light 1", "Room 2" and so on. Tick Show names to include them.
+Summary grid switches to one image of every story card. Download PNG saves the image; Share
+appears where your browser or companion app can share files. The image is drawn on your device
+and nothing is uploaded. Recaps generated before share images existed hide every insight
+headline behind its category ("An energy insight") until you regenerate them.
+
 Each fact includes coverage. Charts offer a Chart values table for exact numbers and assistive
 technology. The admin Generation status view shows progress, recorder support, coverage by source
 and insight, skipped reasons, and a button to regenerate the selected period. AI send preview

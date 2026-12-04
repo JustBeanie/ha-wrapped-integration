@@ -203,6 +203,13 @@ preserve the prior version; failed preference writes preserve the prior revision
 source-selection requests drain their authorized operation before caller cancellation propagates.
 Tests inject failures at the low-level HA writer and check recovery and immutable prior data.
 
+Share images (#31) are implemented: a per-card PNG and a summary-grid PNG are drawn on a canvas
+in the browser and never uploaded. Names are hidden by default through a backend `share` block on
+every insight card (generic headline, numbered nouns for ranked subjects, rooms and places); a
+test requires every insight to be classified, and recaps saved earlier fall back to category
+titles and numbered rows. Show names, Download PNG and the native share sheet (where files can be
+shared) are covered by browser tests on desktop, iPhone and Android viewports.
+
 ## M6: AI narration
 
 - Fact-sheet redaction and placeholder substitution; send preview in the status view.

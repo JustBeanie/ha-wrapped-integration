@@ -51,6 +51,10 @@
           ]
         }
       },
+      "share": {
+        "headline": "A meter's recorded energy",
+        "rows": []
+      },
       "id": "23dd89e755d21209"
     },
     {
@@ -86,6 +90,10 @@
             "sensor.co2"
           ]
         }
+      },
+      "share": {
+        "headline": "Highest recorded CO₂ level",
+        "rows": []
       },
       "id": "a1b221d3c65a7279"
     },
@@ -129,6 +137,10 @@
           ]
         }
       },
+      "share": {
+        "headline": "A meter's recorded energy",
+        "rows": []
+      },
       "id": "f72b8f0be647d052"
     },
     {
@@ -164,6 +176,10 @@
             "sensor.humidity"
           ]
         }
+      },
+      "share": {
+        "headline": "Recorded humidity range",
+        "rows": []
       },
       "id": "7153265611fcf1fd"
     },
@@ -207,6 +223,10 @@
           ]
         }
       },
+      "share": {
+        "headline": "A meter's recorded energy",
+        "rows": []
+      },
       "id": "b78175c0a94bd14f"
     },
     {
@@ -247,6 +267,10 @@
           ]
         }
       },
+      "share": {
+        "headline": "Hottest and coldest recorded days",
+        "rows": []
+      },
       "id": "24cd1bbf72374db0"
     },
     {
@@ -283,6 +307,10 @@
             "sensor.device"
           ]
         }
+      },
+      "share": {
+        "headline": "A meter's biggest observed month",
+        "rows": []
       },
       "id": "5d8ba730d9a36337"
     },
@@ -321,6 +349,10 @@
           ]
         }
       },
+      "share": {
+        "headline": "A meter's biggest observed month",
+        "rows": []
+      },
       "id": "6feec66cc74dbc0e"
     },
     {
@@ -356,6 +388,10 @@
             "sensor.battery"
           ]
         }
+      },
+      "share": {
+        "headline": "Possible battery replacements",
+        "rows": []
       },
       "id": "b3e600f50e7e2dcb"
     },
@@ -394,6 +430,10 @@
           ]
         }
       },
+      "share": {
+        "headline": "A meter's biggest observed month",
+        "rows": []
+      },
       "id": "e886df908349409b"
     },
     {
@@ -431,6 +471,10 @@
           ]
         }
       },
+      "share": {
+        "headline": "A meter's biggest observed month",
+        "rows": []
+      },
       "id": "d25e3dca2c32082e"
     },
     {
@@ -467,6 +511,10 @@
             "sensor.fixture_energy_0090"
           ]
         }
+      },
+      "share": {
+        "headline": "A meter's biggest observed month",
+        "rows": []
       },
       "id": "67ef481d8fe5e79f"
     },
@@ -510,6 +558,10 @@
           ]
         }
       },
+      "share": {
+        "headline": "A meter's recorded energy",
+        "rows": []
+      },
       "id": "cae08216171bfb75"
     },
     {
@@ -551,6 +603,10 @@
             "sensor.fixture_energy_0029"
           ]
         }
+      },
+      "share": {
+        "headline": "A meter's recorded energy",
+        "rows": []
       },
       "id": "57da9283b46d9206"
     },

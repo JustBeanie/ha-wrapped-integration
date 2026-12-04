@@ -9,6 +9,7 @@ import math
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
+from custom_components.ha_wrapped.engine.redact import share
 from custom_components.ha_wrapped.engine.types import (
     Capability,
     Coverage,
@@ -391,6 +392,8 @@ class HomeInsight:
             "headline": fact.label,
             "subline": f"{fact.value:,.2f} {fact.unit}",
             "fact": fact.as_dict(),
+            # Copy for share images while names are hidden (SPEC §8.3).
+            "share": share(fact, self.category),
         }
 
 
