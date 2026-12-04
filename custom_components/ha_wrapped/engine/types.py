@@ -150,6 +150,8 @@ class Inputs:
     phone_activity: dict[str, Presence] = field(default_factory=dict)
     user_action_counts: dict[str, int] = field(default_factory=dict)
     source_names: dict[str, str] = field(default_factory=dict)
+    # Friendly names for ranked entities, resolved once after collection (rollups keep IDs).
+    entity_names: dict[str, str] = field(default_factory=dict)
     presence_sources: tuple[str, ...] = ()
     phone_sources: tuple[str, ...] = ()
     uptime_seconds: float = 0
@@ -242,6 +244,12 @@ class PeriodContext:
     inputs: Inputs
     scope: Literal["home", "user"] = "home"
     user_id: str | None = None
+
+    def name(self, entity_id: str, fallback: str | None = None) -> str:
+        """Prefer the resolved friendly name; a provider's own name beats a bare ID."""
+        if named := self.inputs.entity_names.get(entity_id):
+            return named
+        return fallback if fallback and fallback != entity_id else entity_id
 
 
 @dataclass(slots=True)

@@ -59,7 +59,11 @@ def motion_per_area(ctx: PeriodContext) -> list[Fact]:
 def media_sources(ctx: PeriodContext) -> list[Fact]:
     """Compare app/source playing time separately for each player, without media titles."""
     ranking: list[dict[str, Any]] = [
-        {"label": f"{item.name}: {name}", "value": seconds / 3600, "subject": item.entity_id}
+        {
+            "label": f"{ctx.name(item.entity_id, item.name)}: {name}",
+            "value": seconds / 3600,
+            "subject": item.entity_id,
+        }
         for item in ctx.inputs.activity.values()
         if item.entity_id.startswith("media_player.") and not item.media_incomplete
         for name, seconds in item.media_sources.items()
@@ -93,7 +97,12 @@ def automation_cadence(ctx: PeriodContext) -> list[Fact]:
         ),
     )
     ranking: list[dict[str, Any]] = [
-        {"label": f"{entity_id}: {day}", "subject": entity_id, "value": -count, "day": day}
+        {
+            "label": f"{ctx.name(entity_id)}: {day}",
+            "subject": entity_id,
+            "value": -count,
+            "day": day,
+        }
         for count, entity_id, day in top
     ]
     return activity_fact(
@@ -131,7 +140,7 @@ def automation_steadiest(ctx: PeriodContext) -> list[Fact]:
         ),
     )
     ranking: list[dict[str, Any]] = [
-        {"label": entity_id, "subject": entity_id, "value": -days, "triggers": -total}
+        {"label": ctx.name(entity_id), "subject": entity_id, "value": -days, "triggers": -total}
         for days, total, entity_id in top
     ]
     return activity_fact(
@@ -157,7 +166,7 @@ def automation_noisiest(ctx: PeriodContext) -> list[Fact]:
         ),
     )
     ranking: list[dict[str, Any]] = [
-        {"label": entity_id, "subject": entity_id, "value": -rate, "days": -days}
+        {"label": ctx.name(entity_id), "subject": entity_id, "value": -rate, "days": -days}
         for rate, days, entity_id in top
     ]
     return activity_fact(
@@ -220,8 +229,7 @@ def peak_power(ctx: PeriodContext) -> list[Fact]:
             "peak_power",
             item.maximum,
             item.unit,
-            f"{item.name}: peak power in the hour of "
-            f"{item.maximum_at.astimezone(ZoneInfo(ctx.period.timezone)):%Y-%m-%d %H:%M %Z}",
+            f"Biggest power spike: {item.name}",
             [item],
             hour=item.maximum_at.astimezone(ZoneInfo(ctx.period.timezone)).isoformat(),
             method="Maximum recorded within this hour; statistics do not retain the exact instant.",

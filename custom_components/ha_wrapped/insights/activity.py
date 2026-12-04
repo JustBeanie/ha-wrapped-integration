@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 from custom_components.ha_wrapped.engine.types import (
@@ -62,7 +63,15 @@ def busiest_day(ctx: PeriodContext) -> list[Fact]:
     if not days:
         return []
     day = min(days, key=lambda key: (-days[key], key))
-    return _fact(ctx, "busiest_day", days[day], "changes", f"Your busiest recorded day: {day}")
+    when = date.fromisoformat(day)
+    return _fact(
+        ctx,
+        "busiest_day",
+        days[day],
+        "changes",
+        f"Your busiest day: {when:%A}, {when:%B} {when.day}",
+        date=day,
+    )
 
 
 def busiest_hour(ctx: PeriodContext) -> list[Fact]:
@@ -86,10 +95,11 @@ def _ranked_entities(
     predicate: Callable[[EntityActivity], bool],
     value: Callable[[EntityActivity], float],
 ) -> list[Fact]:
-    items = sorted(
+    ranked = sorted(
         (item for item in ctx.inputs.activity.values() if predicate(item) and value(item) > 0),
         key=lambda item: (-value(item), item.entity_id),
-    )[:5]
+    )
+    items = ranked[:5]
     if not items:
         return []
     return _fact(
@@ -99,7 +109,12 @@ def _ranked_entities(
         unit,
         label,
         ranking=[
-            {"label": item.name, "value": value(item), "subject": item.entity_id} for item in items
+            {
+                "label": ctx.name(item.entity_id, item.name),
+                "value": value(item),
+                "subject": item.entity_id,
+            }
+            for item in items
         ],
     )
 
@@ -136,7 +151,8 @@ def media_played(ctx: PeriodContext) -> list[Fact]:
     return _ranked_entities(
         ctx,
         "media_played",
-        "Your players' recorded playing time",
+        # The leader, not a sum: one TV is often several media_player entities.
+        "Your most-played media player",
         "hours",
         predicate=lambda item: item.entity_id.startswith("media_player."),
         value=lambda item: item.seconds.get("playing", 0) / 3600,
@@ -179,7 +195,7 @@ def _runs(ctx: PeriodContext, event_type: str, insight_id: str, label: str) -> l
     """Count retained trigger/start events; a trigger is not evidence of successful completion."""
     counts = ctx.inputs.events.get(event_type, {})
     ranking = [
-        {"label": entity_id, "value": count, "subject": entity_id}
+        {"label": ctx.name(entity_id), "value": count, "subject": entity_id}
         for entity_id, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:5]
     ]
     return _fact(

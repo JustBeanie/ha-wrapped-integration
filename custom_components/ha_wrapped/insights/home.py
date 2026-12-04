@@ -21,6 +21,36 @@ from custom_components.ha_wrapped.engine.types import (
 PLACEHOLDER_YEAR = 1970
 
 ENERGY_FACTORS = {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}
+# Physical limits for indoor/outdoor sensors. A reading outside them is a glitch (a CO2
+# sensor once reported 21,293 ppm on a real install) and must never become a record.
+CO2_MAX_PPM = 10_000
+TEMPERATURE_RANGE_C = (-60.0, 70.0)
+
+
+def display(value: float, unit: str) -> str:
+    """Whole numbers stay whole; otherwise keep only the precision the size warrants."""
+    if value == int(value) or abs(value) >= 100:  # noqa: PLR2004
+        text = f"{value:,.0f}"
+    elif abs(value) >= 10:  # noqa: PLR2004
+        text = f"{value:,.1f}".removesuffix(".0")
+    else:
+        text = f"{value:,.2f}".rstrip("0").rstrip(".")
+    return text if unit in {"", "count"} else f"{text} {unit}"
+
+
+def _plausible(item: Statistic) -> bool:
+    """Drop a whole sensor whose recorded extremes are physically implausible."""
+    low, high = item.minimum, item.maximum
+    if low is None or high is None:
+        return False
+    if item.kind == "co2":
+        return 0 <= high <= CO2_MAX_PPM
+    if item.kind == "humidity":
+        return low >= 0 and high <= 100  # noqa: PLR2004 -- percent
+    if item.kind == "temperature":
+        minimum, maximum = TEMPERATURE_RANGE_C
+        return minimum <= _celsius(low, item.unit) and _celsius(high, item.unit) <= maximum
+    return True
 
 
 def statistics_coverage(ctx: PeriodContext, stats: Iterable[Statistic]) -> Coverage:
@@ -222,7 +252,7 @@ def temperature_extremes(ctx: PeriodContext) -> list[Fact]:
     stats = [
         item
         for item in ctx.inputs.statistics.values()
-        if item.kind == "temperature" and item.minimum is not None and item.maximum is not None
+        if item.kind == "temperature" and _plausible(item)
     ]
     if not stats:
         return []
@@ -255,7 +285,7 @@ def humidity_range(ctx: PeriodContext) -> list[Fact]:
     stats = [
         item
         for item in ctx.inputs.statistics.values()
-        if item.kind == "humidity" and item.minimum is not None and item.maximum is not None
+        if item.kind == "humidity" and _plausible(item)
     ]
     if not stats:
         return []
@@ -275,9 +305,7 @@ def humidity_range(ctx: PeriodContext) -> list[Fact]:
 def co2_peak(ctx: PeriodContext) -> list[Fact]:
     """Highest measured CO₂ concentration; no health inference is made."""
     stats = [
-        item
-        for item in ctx.inputs.statistics.values()
-        if item.kind == "co2" and item.maximum is not None
+        item for item in ctx.inputs.statistics.values() if item.kind == "co2" and _plausible(item)
     ]
     if not stats:
         return []
@@ -390,7 +418,7 @@ class HomeInsight:
             "category": self.category,
             "visual": visual,
             "headline": fact.label,
-            "subline": f"{fact.value:,.2f} {fact.unit}",
+            "subline": display(fact.value, fact.unit),
             "fact": fact.as_dict(),
             # Copy for share images while names are hidden (SPEC §8.3).
             "share": share(fact, self.category),

@@ -85,7 +85,12 @@ def my_favourite_entity(ctx: PeriodContext) -> list[Fact]:
         "changes",
         "The entities you changed most",
         ranking=[
-            {"label": item.name, "value": item.changes, "subject": item.entity_id} for item in items
+            {
+                "label": ctx.name(item.entity_id, item.name),
+                "value": item.changes,
+                "subject": item.entity_id,
+            }
+            for item in items
         ],
     )
 
