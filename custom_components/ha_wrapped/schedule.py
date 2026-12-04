@@ -1,0 +1,261 @@
+"""Yearly preview/final generation, serialized with manual work and restart recovery."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from datetime import date, datetime, time
+import logging
+import re
+from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
+
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.start import async_at_started
+from homeassistant.util import dt as dt_util
+
+from .checkpoints import digest
+from .const import DOMAIN
+from .helpers import InvalidRequestError
+from .models import AlreadyRunningError, JobState, RecapKey
+from .permissions import PermissionDeniedError, eligible_user
+from .storage_helpers import VerifiedStore as Store
+from .work import async_join
+
+if TYPE_CHECKING:
+    from .models import JobManager, WrappedConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
+DECEMBER = 12
+MAX_PHASES = 4
+MAX_TARGETS = 4096
+
+
+def due_phase(now: datetime, timezone: str) -> tuple[date, int, datetime] | None:
+    """Catch up the latest preview/final season, starting at 00:10 local on its first day."""
+    zone = ZoneInfo(timezone)
+    local = now.astimezone(zone)
+    month = DECEMBER if local.month == DECEMBER else 1
+    day = date(local.year, month, 1)
+    boundary = datetime.combine(day, time(0, 10), zone)
+    if local < boundary:
+        return None
+    return day, local.year if month == DECEMBER else local.year - 1, boundary
+
+
+class ScheduleStorage:
+    """Bounded successful phase receipts, without saved facts or recipient names."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        """Bind only this entry's verified schedule ledger."""
+        self._store: Store[dict[str, list[str]]] = Store(hass, 1, f"{DOMAIN}/{entry_id}/schedule")
+
+    async def _load(self) -> dict[str, list[str]]:
+        reader: Store[dict[str, list[str]]] = Store(self._store.hass, 1, self._store.key)
+        data = await reader.async_load() or {}
+        if (
+            not isinstance(data, dict)
+            or len(data) > MAX_PHASES
+            or any(
+                not isinstance(day, str)
+                or not isinstance(keys, list)
+                or len(keys) > MAX_TARGETS
+                or any(
+                    not isinstance(key, str) or re.fullmatch(r"[a-f0-9]{64}", key) is None
+                    for key in keys
+                )
+                for day, keys in data.items()
+            )
+        ):
+            raise ValueError("Invalid schedule receipts")
+        for day in data:
+            try:
+                parsed = date.fromisoformat(day)
+            except ValueError:
+                raise ValueError("Invalid schedule receipt date") from None
+            if parsed.isoformat() != day or parsed.month not in (1, DECEMBER) or parsed.day != 1:
+                raise ValueError("Invalid schedule receipt date")
+        return data
+
+    async def contains(self, day: str, key: str) -> bool:
+        """Keep completed scheduled work from regenerating on reload."""
+        return key in (await self._load()).get(day, ())
+
+    async def mark(self, day: str, key: str) -> None:
+        """Record a verified completion; retain only the four newest seasonal phases."""
+        data = await self._load()
+        data[day] = sorted(set(data.get(day, ())) | {key})
+        if len(data[day]) > MAX_TARGETS:
+            raise ValueError("Schedule receipt bound exceeded")
+        await self._store.async_save({item: data[item] for item in sorted(data)[-MAX_PHASES:]})
+
+    async def remove(self) -> None:
+        """Remove only this entry's ledger when the integration is removed."""
+        await self._store.async_remove()
+
+
+class ScheduleCoordinator:
+    """One seasonal queue; completed receipts and saved publications survive restarts."""
+
+    def __init__(self, hass: HomeAssistant, entry: WrappedConfigEntry, jobs: JobManager) -> None:
+        """Use normal generation, authorization, recovery and publication boundaries."""
+        self.hass, self.entry, self.jobs = hass, entry, jobs
+        self.storage = ScheduleStorage(hass, entry.entry_id)
+        self._remove_timer: Callable[[], None] | None = None
+        self._remove_start: Callable[[], None] | None = None
+        self._remove_config: Callable[[], None] | None = None
+        self._task: asyncio.Task[None] | None = None
+        self._again = False
+        self._timezone = hass.config.time_zone
+        self._stopped = True
+        self.error: str | None = None
+
+    @property
+    def status(self) -> dict[str, Any]:
+        """Expose queue health without recipient IDs or preference contents."""
+        return {
+            "enabled": self.jobs.settings.auto_generate,
+            "running": self._task is not None and not self._task.done(),
+            "error": self.error,
+        }
+
+    def _active(self) -> bool:
+        return not self._stopped and self.jobs.settings.auto_generate
+
+    @callback
+    def async_configure(self) -> None:
+        """Apply the option immediately without replacing a running generation."""
+        if not self.jobs.settings.auto_generate:
+            self.async_stop()
+            return
+        self._stopped = False
+        if self._remove_timer is None:
+            self._remove_timer = async_track_time_change(
+                self.hass, self._scheduled, hour=0, minute=10, second=0
+            )
+            self._remove_config = self.hass.bus.async_listen(
+                EVENT_CORE_CONFIG_UPDATE, self._config_changed
+            )
+        if self.hass.is_running:
+            self.async_request()
+        elif self._remove_start is None:
+            self._remove_start = async_at_started(self.hass, self._started)
+
+    @callback
+    def _started(self, _hass: HomeAssistant) -> None:
+        self._remove_start = None
+        self.async_request()
+
+    @callback
+    def _scheduled(self, now: datetime) -> None:
+        local = now.astimezone(ZoneInfo(self.hass.config.time_zone))
+        if local.day == 1 and local.month in (1, DECEMBER):
+            self.async_request()
+
+    @callback
+    def _config_changed(self, _event: Event) -> None:
+        if self.hass.config.time_zone != self._timezone:
+            self._timezone = self.hass.config.time_zone
+            self.async_request()
+
+    @callback
+    def async_request(self) -> None:
+        """Coalesce startup/timer/option requests; never poll or run parallel generators."""
+        if self._stopped:
+            return
+        if self._task is not None and not self._task.done():
+            self._again = True
+            return
+        self._task = self.entry.async_create_background_task(
+            self.hass, self._run(), "ha_wrapped seasonal generation", eager_start=False
+        )
+        self._task.add_done_callback(self._finished)
+
+    @callback
+    def _finished(self, task: asyncio.Task[None]) -> None:
+        if self._task is task:
+            self._task = None
+        if self._again and self._active():
+            self._again = False
+            self.async_request()
+
+    async def _run(self) -> None:
+        phase = due_phase(dt_util.utcnow(), self.hass.config.time_zone)
+        if phase is None:
+            return
+        day, year, boundary = phase
+        timezone = self.hass.config.time_zone
+        try:
+            users = await self.hass.auth.async_get_users()
+            keys = [RecapKey("home", year)] + [
+                RecapKey("user", year, user.id)
+                for user in sorted(users, key=lambda user: user.id)
+                if eligible_user(user)
+            ]
+            for key in keys:
+                if not self._active() or self.hass.config.time_zone != timezone:
+                    break
+                await self.jobs.async_wait_stopped()
+                if not self._active() or self.hass.config.time_zone != timezone:
+                    break
+                await self.jobs.privacy.async_load()
+                if key.scope == "user" and key.user_id in self.jobs.settings.excluded_users:
+                    continue
+                receipt = digest([key.as_dict(), timezone])
+                if await self.storage.contains(day.isoformat(), receipt):
+                    continue
+                try:
+                    await self._generate(key, boundary)
+                    recap = await self.jobs.async_get_recap(key)
+                except (PermissionDeniedError, InvalidRequestError):
+                    continue
+                if recap is not None and recap.generated >= boundary:
+                    await self.storage.mark(day.isoformat(), receipt)
+            self.error = None
+        except (OSError, ValueError, HomeAssistantError) as err:
+            self.error = "Automatic Wrapped generation is unavailable. Try generating manually."
+            _LOGGER.warning("Wrapped schedule unavailable (%s)", type(err).__name__)
+
+    async def _generate(self, key: RecapKey, boundary: datetime) -> None:
+        try:
+            recap = await self.jobs.async_get_recap(key)
+            if recap is not None and recap.generated >= boundary:
+                return
+            while self._active():
+                try:
+                    job = self.jobs.async_start(key)
+                    break
+                except AlreadyRunningError:
+                    await self.jobs.async_wait_stopped()
+            else:
+                return
+            await self.jobs.async_wait_stopped()
+            if job.state is not JobState.READY:
+                _LOGGER.warning("An automatic Wrapped generation did not complete")
+        except (PermissionDeniedError, InvalidRequestError):
+            return
+
+    @callback
+    def async_stop(self) -> None:
+        """Remove future triggers and stop queued work, letting the current job finish."""
+        self._stopped = True
+        self._again = False
+        if self._remove_timer:
+            self._remove_timer()
+            self._remove_timer = None
+        if self._remove_start:
+            self._remove_start()
+            self._remove_start = None
+        if self._remove_config:
+            self._remove_config()
+            self._remove_config = None
+
+    async def async_wait_stopped(self) -> None:
+        """Join the queue after the job manager has drained on unload/shutdown."""
+        while (task := self._task) is not None:
+            await async_join(asyncio.gather(task, return_exceptions=True))
+            if self._task is task:
+                break

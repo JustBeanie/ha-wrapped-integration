@@ -4,6 +4,7 @@ import {
   errorMessage,
   generate,
   getInfo,
+  notificationRequest,
   getStatus,
   periodLabel,
   subscribeJobs,
@@ -11,6 +12,7 @@ import {
 } from "./api.js";
 import { brand } from "./styles.js";
 import "./sources.js";
+import "./notifications.js";
 import type {
   HomeAssistant,
   PeriodRequest,
@@ -257,6 +259,21 @@ export class WrappedPanel extends LitElement {
         this._scope = info.can_view_home ? "home" : "user";
         this._start = `${String(info.default_year)}-01-01`;
         this._end = `${String(info.default_year)}-12-31`;
+        const link = notificationRequest(window.location.search, info);
+        if (link) {
+          this._scope = link.scope;
+          this._year = link.request.year;
+          if (link.request.month !== undefined) {
+            this._kind = "month";
+            this._month = link.request.month;
+          } else if (link.request.start && link.request.end) {
+            this._kind = "custom";
+            this._start = link.request.start;
+            const last = new Date(`${link.request.end}T00:00:00Z`);
+            last.setUTCDate(last.getUTCDate() - 1);
+            this._end = last.toISOString().slice(0, 10);
+          } else this._kind = "year";
+        }
         if (info.is_admin) void this._refreshStatus();
       })
       .catch((err: unknown) => {
@@ -374,6 +391,11 @@ export class WrappedPanel extends LitElement {
         .enabled=${info.has_user_wrapped}
         .revision=${info.privacy_revision}
       ></ha-wrapped-sources>
+      <ha-wrapped-notifications
+        .hass=${this.hass}
+        .enabled=${info.has_user_wrapped}
+        .revision=${info.privacy_revision}
+      ></ha-wrapped-notifications>
     </details>`;
   }
   private _period(): PeriodRequest | null {
@@ -631,7 +653,7 @@ export class WrappedPanel extends LitElement {
                               this._recap = null;
                             }}
                           >
-                            ${Array.from({ length: 12 }, (_, i) => html`<option value=${i + 1}>${new Date(2025, i, 1).toLocaleString(this.hass?.language, { month: "long" })}</option>`)}
+                            ${Array.from({ length: 12 }, (_, i) => html`<option value=${i + 1} .selected=${this._month === i + 1}>${new Date(2025, i, 1).toLocaleString(this.hass?.language, { month: "long" })}</option>`)}
                           </select></label
                         >`
                       : nothing

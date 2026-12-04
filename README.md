@@ -41,6 +41,9 @@ each person who lives there.
   the facts you allow, and you can preview exactly what it will be sent.
 - **Sidebar and dashboards.** Watch the full story from the **Wrapped** sidebar panel, or put a
   Wrapped card on any dashboard.
+- **Seasonal recaps.** Automatic previews arrive on 1 December and final recaps on 1 January,
+  using your home's timezone. Turn this off in the integration's options. Each person can opt in
+  to a ready message on their own registered Companion app devices under **My Wrapped privacy**.
 - **Shareable.** Save any card as an image, with names hidden unless you choose to show them.
 - **Built to a high bar.** It's written to Home Assistant's Platinum integration quality level:
   fully typed, fully tested, translated, with diagnostics and repairs.
@@ -52,8 +55,9 @@ each person who lives there.
 3. Open **Wrapped** in the sidebar, or add the Wrapped card to a dashboard. Each person sees their own recap.
 
 It works on every kind of Home Assistant install: OS, Container, Core or Supervised. Everything
-runs inside your Home Assistant. Nothing leaves your home unless you pick an AI Task entity that
-uses a cloud service, and then only the facts you've previewed.
+runs inside your Home Assistant. Recap facts stay local unless you choose an AI Task entity that
+uses a cloud service, and then only the facts you've previewed. Optional ready notifications use
+your Companion app's existing delivery setup and contain a generic message and a link to Wrapped.
 
 ## Privacy
 
@@ -61,7 +65,8 @@ uses a cloud service, and then only the facts you've previewed.
   recaps and a small daily summary.
 - Each person sees **only their own** recap. Admins can't read other people's unless you allow it.
 - Leave out any person, room or entity you like.
-- No tracking, no accounts, no cloud.
+- No tracking or extra accounts. Optional notifications use your existing Companion app delivery
+  setup; they contain no recap facts, names or coordinates.
 - Places show as zone names only, never coordinates.
 
 ## Roadmap

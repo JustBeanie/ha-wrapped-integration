@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 from .checkpoints import CheckpointSession, CheckpointStorage
 from .const import (
     CONF_ADMINS_VIEW_USERS,
+    CONF_AUTO_GENERATE,
     CONF_EXCLUDED_AREAS,
     CONF_EXCLUDED_ENTITIES,
     CONF_EXCLUDED_PATTERNS,
@@ -41,8 +42,10 @@ from .recovery import PendingGeneration, RecoveryStorage
 from .work import WorkCancelledError, async_join, cancel_signal, work_checkpoint, work_completed
 
 if TYPE_CHECKING:
+    from .notifications import NotificationCoordinator
     from .observations import ObservationCoordinator
     from .rollup import RollupCoordinator
+    from .schedule import ScheduleCoordinator
 
 MONTHS_IN_YEAR = 12
 WORK_UPDATE_INTERVAL = 0.25
@@ -64,6 +67,7 @@ class Settings:
     rollups_enabled: bool = True
     indoor_temperatures: tuple[str, ...] = ()
     outdoor_temperatures: tuple[str, ...] = ()
+    auto_generate: bool = True
 
     @classmethod
     def from_options(cls, options: Mapping[str, Any]) -> Settings:
@@ -80,6 +84,7 @@ class Settings:
             rollups_enabled=bool(merged[CONF_ROLLUPS]),
             indoor_temperatures=tuple(sorted(set(merged[CONF_INDOOR_TEMPERATURES]))),
             outdoor_temperatures=tuple(sorted(set(merged[CONF_OUTDOOR_TEMPERATURES]))),
+            auto_generate=bool(merged[CONF_AUTO_GENERATE]),
         )
 
     def privacy_token(self, revision: int) -> str:
@@ -240,6 +245,7 @@ class JobManager:
 
     def __init__(self, hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
         """Initialise the manager."""
+        from .notifications import NotificationPreferences  # noqa: PLC0415
         from .observation_storage import ObservationStorage  # noqa: PLC0415
         from .rollup_storage import RollupStorage  # noqa: PLC0415
         from .storage import RecapStorage  # noqa: PLC0415
@@ -255,6 +261,7 @@ class JobManager:
         self._last_work_update = 0.0
         self._storage = RecapStorage(hass, entry.entry_id)
         self.privacy = PrivacyPreferences(hass, entry.entry_id)
+        self.notification_preferences = NotificationPreferences(hass, entry.entry_id)
         self.publication_lock = asyncio.Lock()
         self.work_lock = asyncio.Lock()
         self.rollup_storage = RollupStorage(hass, entry.entry_id)
@@ -443,6 +450,29 @@ class JobManager:
                 await self.checkpoint_storage.remove()
                 await self.recovery_storage.clear()
                 self._pending = None
+                await self.notification_preferences.set(user_id, ())
+
+    async def async_set_notifications(self, user_id: str, targets: tuple[str, ...]) -> None:
+        """Serialize a caller's notification selection against opt-out and unload."""
+        if self._stopping:
+            raise OSError("Wrapped is stopping; retry after reload")
+        await self._async_control(self._async_set_notifications(user_id, targets))
+
+    async def _async_set_notifications(self, user_id: str, targets: tuple[str, ...]) -> None:
+        from .notifications import owned_targets  # noqa: PLC0415
+        from .permissions import PermissionDeniedError, eligible_user  # noqa: PLC0415
+
+        async with self.publication_lock:
+            user = await self._hass.auth.async_get_user(user_id)
+            await self.privacy.async_load()
+            if user is None or not eligible_user(user):
+                raise PermissionDeniedError("unknown_user")
+            if targets and (
+                user_id in self.settings.excluded_users
+                or not set(targets) <= owned_targets(self._hass, user_id).keys()
+            ):
+                raise PermissionDeniedError("user_excluded")
+            await self.notification_preferences.set(user_id, targets)
 
     async def async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
         """Persist selections before invalidating stories generated with previous consent."""
@@ -780,6 +810,8 @@ class WrappedData:
     bundle_url: str
     rollups: RollupCoordinator | None = None
     observations: ObservationCoordinator | None = None
+    schedule: ScheduleCoordinator | None = None
+    notifications: NotificationCoordinator | None = None
 
     @property
     def settings(self) -> Settings:

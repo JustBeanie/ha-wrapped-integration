@@ -15,6 +15,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ha_wrapped.const import (
+    CONF_AUTO_GENERATE,
     CONF_EXCLUDED_ENTITIES,
     CONF_ROLLUPS,
     DEFAULT_OPTIONS,
@@ -112,7 +113,7 @@ async def health_entry(hass: HomeAssistant, freezer: object) -> MockConfigEntry:
         domain=DOMAIN,
         title="HA Wrapped",
         data={},
-        options={**DEFAULT_OPTIONS, CONF_ROLLUPS: True},
+        options={**DEFAULT_OPTIONS, CONF_ROLLUPS: True, CONF_AUTO_GENERATE: False},
     )
     freezer.move_to(NOW)
     entry.add_to_hass(hass)

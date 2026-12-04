@@ -13,7 +13,12 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ha_wrapped.const import CONF_ROLLUPS, DEFAULT_OPTIONS, DOMAIN
+from custom_components.ha_wrapped.const import (
+    CONF_AUTO_GENERATE,
+    CONF_ROLLUPS,
+    DEFAULT_OPTIONS,
+    DOMAIN,
+)
 from custom_components.ha_wrapped.models import Job, JobManager, Recap
 
 
@@ -27,14 +32,16 @@ def auto_enable_custom_integrations(
 @pytest.fixture
 def options() -> dict[str, Any]:
     """Options for the config entry; override per test."""
-    # Scheduled collection has dedicated tests; other fixtures control their recorder timeline.
-    return {**DEFAULT_OPTIONS, CONF_ROLLUPS: False}
+    # Collection and seasonal generation have dedicated tests; other fixtures own their timeline.
+    return {**DEFAULT_OPTIONS, CONF_ROLLUPS: False, CONF_AUTO_GENERATE: False}
 
 
 @pytest.fixture
 def config_entry(options: dict[str, Any]) -> MockConfigEntry:
     """Return an unadded config entry."""
-    return MockConfigEntry(domain=DOMAIN, title="HA Wrapped", data={}, options=options)
+    return MockConfigEntry(
+        domain=DOMAIN, title="HA Wrapped", data={}, options={CONF_AUTO_GENERATE: False, **options}
+    )
 
 
 @pytest.fixture

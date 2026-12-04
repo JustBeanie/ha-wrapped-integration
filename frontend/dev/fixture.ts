@@ -173,6 +173,9 @@ let staleRecaps = false;
 const personalSources = new Map<string, PersonalSources>();
 let sourcesFailure = false;
 let sourcesDelay = 0;
+const notificationTargets = new Map<string, string[]>();
+let notificationsFailure = false;
+let notificationsDelay = 0;
 let sequence = 1;
 let generationDelay = 100;
 let generationResponseDelay = 0;
@@ -237,8 +240,10 @@ const hass: HomeAssistant = {
           await new Promise((resolve) => setTimeout(resolve, privacyDelay));
         if (privacyFailure)
           throw new Error("Your preference could not be saved. Try again.");
-        if (message.opted_out) optedOut.add(hass.user.id);
-        else optedOut.delete(hass.user.id);
+        if (message.opted_out) {
+          optedOut.add(hass.user.id);
+          notificationTargets.delete(hass.user.id);
+        } else optedOut.delete(hass.user.id);
         privacyRevision++;
         staleRecaps = true;
         listeners.forEach((listener) => {
@@ -274,6 +279,37 @@ const hass: HomeAssistant = {
         if (sourcesFailure)
           throw new Error("Your sources could not be loaded. Try again.");
         return result as T;
+      }
+      if (message.type === "ha_wrapped/notifications/get") {
+        const owner = hass.user.id;
+        const result = {
+          enabled: !optedOut.has(owner) && !params.has("excluded"),
+          targets: notificationTargets.get(owner) ?? [],
+          candidates: params.has("no-notifications")
+            ? []
+            : [{ id: `phone-${owner}`, name: "Fixture phone" }],
+        };
+        if (notificationsDelay)
+          await new Promise((resolve) =>
+            setTimeout(resolve, notificationsDelay),
+          );
+        if (notificationsFailure)
+          throw new Error("Notification settings could not load. Try again.");
+        return result as T;
+      }
+      if (message.type === "ha_wrapped/notifications/set") {
+        const owner = hass.user.id;
+        if (notificationsDelay)
+          await new Promise((resolve) =>
+            setTimeout(resolve, notificationsDelay),
+          );
+        if (notificationsFailure)
+          throw new Error(
+            "Notification settings could not be saved. Try again.",
+          );
+        const targets = message.targets as string[];
+        notificationTargets.set(owner, [...targets]);
+        return { targets } as T;
       }
       if (message.type === "ha_wrapped/sources/set") {
         const owner = hass.user.id;
@@ -477,6 +513,8 @@ declare global {
       privacy: (value: boolean) => Promise<void>;
       sourcesFail: (value: boolean) => void;
       sourcesDelay: (ms: number) => void;
+      notificationsFail: (value: boolean) => void;
+      notificationsDelay: (ms: number) => void;
       generationDelay: (ms: number) => void;
       generationResponseDelay: (ms: number) => void;
       stopDelay: (ms: number) => void;
@@ -492,6 +530,12 @@ declare global {
 window.fixture = {
   calls,
   cards,
+  notificationsFail: (value) => {
+    notificationsFailure = value;
+  },
+  notificationsDelay: (ms) => {
+    notificationsDelay = ms;
+  },
   hass,
   delay: (ms) => {
     delay = ms;

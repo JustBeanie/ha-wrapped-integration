@@ -247,10 +247,11 @@ async def test_unload_removes_subscriptions_and_failed_unload_keeps_runtime(
     hass: HomeAssistant, setup_integration: MockConfigEntry
 ) -> None:
     jobs = setup_integration.runtime_data.jobs
-    assert len(jobs._listeners) == 2
+    listeners = tuple(jobs._listeners)
+    assert setup_integration.runtime_data.notifications._updated in listeners
     with patch.object(hass.config_entries, "async_unload_platforms", return_value=False):
         assert not await async_unload_entry(hass, setup_integration)
-    assert len(jobs._listeners) == 2
+    assert tuple(jobs._listeners) == listeners
     assert not jobs._stopping
     assert await hass.config_entries.async_unload(setup_integration.entry_id)
     await hass.async_block_till_done()

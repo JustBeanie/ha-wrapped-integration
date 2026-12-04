@@ -319,6 +319,55 @@ database/timezone changes, exact midnight, corrupt rehashed records, raw gaps, f
 revoked privacy and the capture/helper bypasses. The separate native three-process verifier
 continues to exercise S1.
 
+## Seasonal scheduling and ready notifications
+
+`auto_generate` is on by default in the integration's options. At 00:10 in the home timezone,
+1 December requests current-year previews and 1 January requests final recaps for the previous
+year. Startup and re-enabling catch up the latest due season. Before that day's 00:10 boundary,
+the new season waits for its timer. Home Wrapped and currently eligible, non-excluded users run
+sequentially through the normal job manager, authorization, cancellation, recovery and publication
+paths. A manual job is allowed to finish first. Disabling the option stops queued automatic work;
+the accepted job keeps its normal controls.
+
+A bounded, verified ledger records successful scope/period/timezone receipts for the four newest
+seasons. Its keys contain hashes rather than recipient names or facts. A publication made since
+the season's boundary also satisfies that season, including after a crash between publication and
+receipt writing. Preview and final use the same annual recap key, so the final creates a new
+version and preserves the preview. Failed or cancelled jobs are not successful receipts. Current
+privacy and ownership still guard every publication. Timezone changes request a new check;
+overlapping requests coalesce. Unload removes triggers and joins accepted work. Diagnostics and
+administrator status API expose only enabled/running/error health, without recipient selections.
+
+Ready notifications are off by default and separate from source consent. In **My Wrapped privacy**,
+each authenticated user can select only their own registered, currently push-enabled Companion app
+devices. The Mobile App adapter resolves the actual registered service and rechecks the config
+entry's owner and service availability before delivery. It never guesses a device service slug,
+uses a broadcast target, or copies a webhook/push token into Wrapped storage or service-call data.
+Preferences retain only selected config-entry IDs. Changing them does not cancel generation or
+invalidate a recap; opting out erases the selection. Integration removal erases the preferences
+and seasonal ledger.
+
+The adapter reads only an already-loaded Mobile App registry; it does not import or set up that
+optional integration. Its registration-map boundary is checked against the supported HA versions.
+
+Only new jobs that reach verified publication and runner finalization can send a message. Personal
+messages go only to their owner; Home messages additionally require current Home visibility.
+The generic message includes no facts or names. Its relative panel link keeps the exact scope and
+year/month/custom bounds and contains no owner ID. The panel treats this as navigation and checks
+the authenticated user's permissions normally. Both `url` and `clickAction` are supplied for the
+[Companion app's supported notification links](https://companion.home-assistant.io/docs/notifications/notifications-basic/#opening-a-url).
+Delivery uses the existing Companion app's local/cloud notification configuration. Reload does
+not replay old ready jobs. Delivery failures do not change saved recap success, and unload joins
+accepted delivery tasks. There are no automatic notification retries that could duplicate a push.
+
+Integration tests use real job authorization, verified recap/preference storage, timers and
+lifecycle boundaries; only the recap builder and external notification delivery are controlled.
+They cover preview/final versions, restart catch-up, current exclusions, timer/timezone changes,
+busy/manual work, failed receipts/publication, owner changes, opt-out and draining shutdown.
+Browser regressions cover optional selection, keyboard focus during saving, rollback/retry,
+empty/error recovery, account changes, privacy revocation and exact notification links. These are
+separate from physical Companion app delivery and native-webview checks.
+
 ## Remaining M5 work
 
 The frontend Stop controls, native status sensor and fresh-process recovery verifier are implemented.

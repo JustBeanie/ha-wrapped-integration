@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ha_wrapped.const import CONF_ROLLUPS, DEFAULT_OPTIONS
+from custom_components.ha_wrapped.const import CONF_AUTO_GENERATE, CONF_ROLLUPS, DEFAULT_OPTIONS
 from custom_components.ha_wrapped.engine.types import Inputs, Period, PeriodContext
 from custom_components.ha_wrapped.insights.observations import core_version_changes, devices_removed
 from custom_components.ha_wrapped.observation_storage import ObservationStorage
@@ -26,7 +26,7 @@ from .test_activity import OTHER, START, USER, activity_context
 
 @pytest.fixture
 def options() -> dict:
-    return {**DEFAULT_OPTIONS, CONF_ROLLUPS: True}
+    return {**DEFAULT_OPTIONS, CONF_ROLLUPS: True, CONF_AUTO_GENERATE: False}
 
 
 def snapshot(**changes: object) -> dict:

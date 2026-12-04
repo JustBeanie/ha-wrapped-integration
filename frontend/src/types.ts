@@ -54,6 +54,12 @@ export interface SourceOptions {
   }[];
 }
 
+export interface NotificationOptions {
+  enabled: boolean;
+  targets: string[];
+  candidates: { id: string; name: string }[];
+}
+
 export interface Job {
   job_id: string;
   can_cancel: boolean;

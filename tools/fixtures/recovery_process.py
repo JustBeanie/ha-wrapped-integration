@@ -32,7 +32,7 @@ from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from sqlalchemy import create_engine
 
-from custom_components.ha_wrapped.const import CONF_ROLLUPS, DOMAIN
+from custom_components.ha_wrapped.const import CONF_AUTO_GENERATE, CONF_ROLLUPS, DOMAIN
 from custom_components.ha_wrapped.models import JobState, Recap, RecapKey
 from custom_components.ha_wrapped.providers.statistics import StatisticsProvider
 from custom_components.ha_wrapped.work import work_checkpoint
@@ -117,10 +117,11 @@ async def setup(hass: HomeAssistant, config: Path, phase: str) -> None:
     entry = entries[0]
     if phase == "interrupt":
         hass.config_entries.async_update_entry(
-            entry, options={**entry.options, CONF_ROLLUPS: False}
+            entry, options={**entry.options, CONF_ROLLUPS: False, CONF_AUTO_GENERATE: False}
         )
         await hass.async_block_till_done()
     require(not entry.options[CONF_ROLLUPS], "Fixture collection must stay disabled")
+    require(not entry.options[CONF_AUTO_GENERATE], "Seasonal generation must stay disabled")
     require(get_instance(hass).schema_version == FIXTURE_SCHEMA, "Unexpected recorder schema")
 
 

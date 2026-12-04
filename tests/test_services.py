@@ -10,12 +10,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError,
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ha_wrapped.const import (
-    CONF_EXCLUDED_USERS,
-    DEFAULT_OPTIONS,
-    DOMAIN,
-    SERVICE_GENERATE,
-)
+from custom_components.ha_wrapped.const import CONF_EXCLUDED_USERS, DOMAIN, SERVICE_GENERATE
 
 
 async def _generate(hass: HomeAssistant, context: Context | None = None, **data: object) -> object:
@@ -91,7 +86,7 @@ async def test_excluded_user(
     """Excluded users get no recap, even from an automation."""
     hass.config_entries.async_update_entry(
         setup_integration,
-        options={**DEFAULT_OPTIONS, CONF_EXCLUDED_USERS: [hass_read_only_user.id]},
+        options={**setup_integration.options, CONF_EXCLUDED_USERS: [hass_read_only_user.id]},
     )
     await hass.async_block_till_done()
     with pytest.raises(Unauthorized):
