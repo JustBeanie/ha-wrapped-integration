@@ -34,6 +34,7 @@ export class WrappedTile extends LitElement {
     controls: { type: String },
     autoplay: { type: Boolean },
     inCard: { type: Boolean, attribute: "in-card" },
+    engine: { type: Number },
     _recap: { state: true },
     _job: { state: true },
     _error: { state: true },
@@ -102,6 +103,12 @@ export class WrappedTile extends LitElement {
         min-height: 44px;
         font-size: 15px;
       }
+      p.note[slot="menu"] {
+        margin: 0;
+        font-size: 13px;
+        opacity: 0.8;
+        min-height: 0;
+      }
       a.open:not([slot]) {
         display: inline-block;
         padding: 12px 0;
@@ -150,6 +157,8 @@ export class WrappedTile extends LitElement {
    * an inline story's footer to its controls once the recap is ready.
    */
   inCard = false;
+  /** The current engine revision; a recap made by an older one gets a quiet note. */
+  engine = 0;
   private _recap: Recap | null = null;
   private _job: Job | null = null;
   private _error = "";
@@ -379,6 +388,12 @@ export class WrappedTile extends LitElement {
                         />
                         AI narration
                       </label>`
+                    : nothing
+                }${
+                  this.canGenerate && (recap.engine ?? 0) < this.engine
+                    ? html`<p slot="menu" class="note">
+                        New in this version: regenerate for the latest cards.
+                      </p>`
                     : nothing
                 }${this.canGenerate ? this._generateButton(busy, "menu") : nothing}${
                   this.inCard ? this._openLink("menu") : nothing

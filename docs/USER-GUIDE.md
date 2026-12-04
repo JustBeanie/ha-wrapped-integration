@@ -216,7 +216,9 @@ playback until release. Play story advances every six seconds, and the segmented
 top fills as each card plays.
 
 Everything else lives in the **⋯ More options** menu: Share image, Reduced motion, the AI
-narration switch and Regenerate recap. Reduced motion turns off automatic playback, slide
+narration switch and Regenerate recap. If the recap was made by an older version of HA Wrapped,
+the menu also says "New in this version: regenerate for the latest cards"; regenerating picks up
+new card copy, fun lines and fixes. Reduced motion turns off automatic playback, slide
 transitions, number count-ups and the drifting background, and it is on automatically when the
 operating system asks for reduced motion.
 
@@ -230,7 +232,9 @@ to their source cards.
 Share image (in the ⋯ menu) opens a preview of the current card as a 1080 × 1350 PNG. Names are hidden by
 default: headlines that would name a device, room, calendar or list are replaced by a generic
 one, and ranked rows become "Light 1", "Room 2" and so on. Tick Show names to include them.
-Summary grid switches to one image of every story card. Download PNG saves the image; Share
+Summary grid switches to one image of every story card; tiles that share the grid's dark
+background get a lighter surface and an edge so they still stand out. Images use your theme's
+font when your browser has it, otherwise the system font. Download PNG saves the image; Share
 appears where your browser or companion app can share files. The image is drawn on your device
 and nothing is uploaded. Recaps generated before share images existed hide every insight
 headline behind its category ("An energy insight") until you regenerate them.

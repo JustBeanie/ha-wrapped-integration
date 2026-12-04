@@ -34,6 +34,8 @@ export interface WrappedInfo {
   user_excluded_by_admin: boolean;
   can_set_privacy: boolean;
   privacy_revision: number;
+  /** The engine revision new recaps get; older recaps can be regenerated for new cards. */
+  engine?: number;
 }
 
 export type JobState = "generating" | "ready" | "error" | "cancelled";
@@ -170,6 +172,8 @@ export interface Recap {
   user_id: string | null;
   generated: string;
   version: number;
+  /** Engine revision that made this recap; recaps from before 1.1 have none. */
+  engine?: number;
   cards: StoryCard[];
   skipped: Record<string, string>;
   capabilities: string[];
