@@ -108,6 +108,71 @@ def automation_cadence(ctx: PeriodContext) -> list[Fact]:
     )
 
 
+MIN_ACTIVE_DAYS = 7
+"""An automation must trigger on at least a week of days to be ranked as steady or noisy."""
+
+
+def _automation_days(ctx: PeriodContext) -> dict[str, dict[str, int]]:
+    return {
+        entity_id: active
+        for entity_id, counts in ctx.inputs.event_days.get("automation_triggered", {}).items()
+        if len(active := {day: count for day, count in counts.items() if count > 0})
+        >= MIN_ACTIVE_DAYS
+    }
+
+
+def automation_steadiest(ctx: PeriodContext) -> list[Fact]:
+    """Rank automations by how many observed days they triggered on, never by success."""
+    top = heapq.nsmallest(
+        5,
+        (
+            (-len(active), -sum(active.values()), entity_id)
+            for entity_id, active in _automation_days(ctx).items()
+        ),
+    )
+    ranking: list[dict[str, Any]] = [
+        {"label": entity_id, "subject": entity_id, "value": -days, "triggers": -total}
+        for days, total, entity_id in top
+    ]
+    return activity_fact(
+        ctx,
+        "automation_steadiest",
+        ranking[0]["value"] if ranking else 0,
+        "days",
+        "Your steadiest automation",
+        sources=ctx.inputs.event_sources,
+        ranking=ranking,
+        method="Days with at least one recorded trigger. Triggers show an automation ran, "
+        "not that it succeeded; automations active on fewer than 7 days are not ranked.",
+    )
+
+
+def automation_noisiest(ctx: PeriodContext) -> list[Fact]:
+    """Rank automations by triggers per active day, so one busy burst cannot win."""
+    top = heapq.nsmallest(
+        5,
+        (
+            (-round(sum(active.values()) / len(active), 1), -len(active), entity_id)
+            for entity_id, active in _automation_days(ctx).items()
+        ),
+    )
+    ranking: list[dict[str, Any]] = [
+        {"label": entity_id, "subject": entity_id, "value": -rate, "days": -days}
+        for rate, days, entity_id in top
+    ]
+    return activity_fact(
+        ctx,
+        "automation_noisiest",
+        ranking[0]["value"] if ranking else 0,
+        "triggers/day",
+        "Your chattiest automation",
+        sources=ctx.inputs.event_sources,
+        ranking=ranking,
+        method="Mean recorded triggers per day on which the automation triggered at all; "
+        "automations active on fewer than 7 days are not ranked.",
+    )
+
+
 def biggest_energy_month(ctx: PeriodContext) -> list[Fact]:
     """Compare monthly import deltas, or separate meters without household preferences."""
     stats = ctx.inputs.statistics
@@ -321,6 +386,8 @@ CATALOGUE_INSIGHTS = tuple(
         ("motion_per_area", "activity", Capability.ACTIVITY, motion_per_area),
         ("media_sources", "media", Capability.ACTIVITY, media_sources),
         ("automation_cadence", "automation", Capability.ACTIVITY, automation_cadence),
+        ("automation_steadiest", "automation", Capability.ACTIVITY, automation_steadiest),
+        ("automation_noisiest", "automation", Capability.ACTIVITY, automation_noisiest),
         ("biggest_energy_month", "energy", Capability.STATISTICS, biggest_energy_month),
         ("peak_power", "energy", Capability.STATISTICS, peak_power),
         ("utility_totals", "energy", Capability.STATISTICS, utility_totals),

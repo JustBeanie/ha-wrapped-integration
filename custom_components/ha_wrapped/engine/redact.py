@@ -30,6 +30,8 @@ SAFE_HEADLINES = frozenset(
         "motion_per_area",
         "media_sources",
         "automation_cadence",
+        "automation_steadiest",
+        "automation_noisiest",
         "utility_totals",
         "areas_created",
         "recording_time",

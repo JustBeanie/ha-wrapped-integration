@@ -67,6 +67,8 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `motion_per_area` | Motion-class binary sensor activations grouped by current area | S3/S12 | Overlapping sensors can count the same movement; no unique-visit claim |
 | `media_sources` | Playing hours per player and app name, otherwise source | S3/S12 | Only those two attribute scalars are selected; no titles or content IDs; missing labels are omitted; a bounded breakdown that overflows is suppressed |
 | `automation_cadence` | Highest recorded automation trigger count on a local day | S4/S12 | Cadence does not prove successful completion or reliability |
+| `automation_steadiest` | Automation that triggered on the most days, with its total triggers | S4/S12 | Steady is not reliable: a trigger shows a run, not success. Needs ≥ 7 active days |
+| `automation_noisiest` | Highest mean triggers per active day | S4/S12 | Per *active* day, so one burst can't win. Needs ≥ 7 active days |
 | `biggest_energy_month` | Largest monthly grid-import delta, or separate labelled meters without Energy preferences | S1/S6 | Missing hours are not extrapolated; incomplete configured groups are omitted |
 | `peak_power` | Per-meter largest hourly power maximum, normalized to W | S1 | Reports the hour; the exact instant is not retained; separate meters' peaks are never summed |
 | `utility_totals` | Configured gas/water meter deltas in a common unit | S1/S6 | Never guesses meter roles from names or combines incompatible units; a missing configured meter suppresses its group |
@@ -143,8 +145,10 @@ Facts identify the high/low rooms and sensors and use home-local dates. Coverage
 weakest of all considered sensors, including those that did not win an extreme. Changing a
 placement invalidates persisted recap caches, and diagnostics redact selected entity IDs.
 
-Issue #28 remains open for the automation reliability definition/evidence and the milestone's
-real-instance exit checks. Trigger counts do not establish successful completion.
+The catalogue's "most reliable vs most noisy" pair is defined from what the recorder can show.
+Neither traces nor failures are recorded, so no card claims an automation *worked*:
+`automation_steadiest` counts days with a trigger, and `automation_noisiest` the mean triggers per
+active day. Both ignore automations active on fewer than 7 days.
 
 Queries use the recorder's connection and executor, and issue only SELECT statements. The
 integration does not ask for database credentials. SQL aggregation is enabled only for tested
