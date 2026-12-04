@@ -283,6 +283,8 @@ const hass: HomeAssistant = {
           user_excluded_by_admin: params.has("excluded"),
           can_set_privacy: true,
           privacy_revision: privacyRevision,
+          // Fixture recaps carry no engine revision; ?stale makes the engine newer.
+          engine: params.has("stale") ? 2 : 0,
         } as T;
       if (message.type === "ha_wrapped/privacy/set") {
         if (privacyDelay)

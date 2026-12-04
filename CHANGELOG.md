@@ -14,11 +14,13 @@ Planned for 1.1: video export, recaps in the Media panel and fixes from 1.0 (mil
 - Fun lines for the busiest and quietest day, days someone was home, temperature and humidity
   ranges, and personal cards (actions, days home and away, longest trip, steps, calendar). The
   busiest-hour line now says how many changes happened in that hour (#95).
-- Recaps record the engine revision that made them, so the app can tell when one is out of date
-  (#94).
+- Recaps record the engine revision that made them. A recap made by an older version shows a
+  quiet "New in this version: regenerate for the latest cards" note in the ⋯ menu (#94).
 
 ### Fixed
 
+- Summary-grid share images lift tiles that share the grid's dark background with a lighter
+  surface and an edge, and draw with the theme's font when the browser has it (#96).
 - One TV seen through several integrations is ranked once, under its device name, with its
   largest value rather than a sum (#91).
 - Device energy meters inside another meter (a PC behind a UPS) are subtracted from it, as the

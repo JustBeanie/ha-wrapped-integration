@@ -1,6 +1,12 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import type { StoryCard } from "./types.js";
-import { drawCard, drawGrid, shareCopy, toBlob } from "./share.js";
+import {
+  drawCard,
+  drawGrid,
+  shareCopy,
+  toBlob,
+  useThemeFont,
+} from "./share.js";
 
 /** Preview and save a card or summary grid as a PNG; names are hidden until shown. */
 export class WrappedShare extends LitElement {
@@ -112,6 +118,7 @@ export class WrappedShare extends LitElement {
     // A fresh canvas per draw: an encode still running for an older choice
     // never shares pixels or encoder state with the newest one.
     const canvas = document.createElement("canvas");
+    useThemeFont(this);
     let drawn: string[];
     if (this._grid) {
       const summary = this._summary;

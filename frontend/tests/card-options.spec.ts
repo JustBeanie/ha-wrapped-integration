@@ -126,3 +126,20 @@ test("the teaser card links to Wrapped under the summary", async ({ page }) => {
   await expect(open).toBeVisible();
   expect(await open.getAttribute("slot")).toBeNull();
 });
+
+test("a recap from an older engine gets a quiet note in the menu", async ({
+  page,
+}) => {
+  await page.goto("/preview.html?card&story&stale");
+  const menu = await openMenu(page);
+  await expect(
+    menu.getByText("New in this version: regenerate for the latest cards."),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0); // Never a blocking banner.
+});
+
+test("a current recap has no regenerate note", async ({ page }) => {
+  await page.goto("/preview.html?card&story");
+  const menu = await openMenu(page);
+  await expect(menu.getByText(/New in this version/)).toHaveCount(0);
+});

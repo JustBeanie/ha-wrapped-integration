@@ -124,7 +124,37 @@ export function shareCopy(
   };
 }
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const SYSTEM_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+let FONT = SYSTEM_FONT;
+const THEME_FONTS = [
+  "--ha-font-family-body",
+  "--paper-font-body1_-_font-family",
+  "--primary-font-family",
+];
+
+function fontLoaded(family: string): boolean {
+  if (!family) return false;
+  try {
+    return document.fonts.check(`16px ${family}`);
+  } catch {
+    return false; // Not a valid font list.
+  }
+}
+
+/**
+ * Draw with the Home Assistant theme's font when the browser already has it; otherwise
+ * (or if the theme names a font that isn't loaded) keep the system stack. Returns the font.
+ */
+export function useThemeFont(element: Element): string {
+  const style = getComputedStyle(element);
+  const family =
+    THEME_FONTS.map((name) => style.getPropertyValue(name).trim()).find(
+      Boolean,
+    ) ?? "";
+  const loaded = fontLoaded(family);
+  FONT = loaded ? `${family}, ${SYSTEM_FONT}` : SYSTEM_FONT;
+  return FONT;
+}
 const PAD = 88;
 const INNER = WIDTH - PAD * 2;
 
@@ -399,6 +429,14 @@ export function drawGrid(
     ctx.beginPath();
     ctx.roundRect(x, y, width, height, 24);
     ctx.fill();
+    if (copy.world.background === world.background) {
+      // A tile in the grid's own world would vanish into it: lift it and give it an edge.
+      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.fill();
+      ctx.strokeStyle = alpha(copy.world.text, 0.28);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.fillStyle = copy.world.text;
     const pad = Math.min(24, height * 0.14);
     ctx.font = `500 ${String(Math.min(28, height * 0.2))}px ${FONT}`;

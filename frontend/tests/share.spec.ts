@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openMenu } from "./menu.js";
+import type * as Share from "../src/share.js";
+import type * as Worlds from "../src/worlds.js";
 
 const story = (page: Page) => page.locator("ha-wrapped-story").first();
 
@@ -202,4 +204,64 @@ test("the image uses the card's own colour world, like the story", async ({
   await expect(preview(page)).toHaveAttribute("alt", /About 13 kWh a day/);
   const dark = (await pixel()).slice(0, 3).reduce((sum, part) => sum + part, 0);
   expect(dark).toBeLessThan(300); // The ink world stays dark.
+});
+
+// Served by Vite inside the page; typed via the type-only imports above.
+const SHARE_MODULE: string = "/src/share.ts";
+const WORLDS_MODULE: string = "/src/worlds.ts";
+
+test("grid tiles in the grid's own world stand out from the background", async ({
+  page,
+}) => {
+  await page.goto("/preview.html?card&story");
+  const contrast = await page.evaluate(
+    async ({ shareModule, worldsModule }) => {
+      const share = (await import(shareModule)) as typeof Share;
+      const canvas = document.createElement("canvas");
+      const night = {
+        world: ((await import(worldsModule)) as typeof Worlds).WORLDS.night,
+        headline: "Recorded state changes",
+        value: "14,083,069",
+        unit: "",
+      };
+      share.drawGrid(
+        canvas,
+        "At a glance",
+        [night, night] as unknown as Share.ShareCopy[],
+        "",
+      );
+      const ctx = canvas.getContext("2d");
+      const at = (x: number, y: number): number => {
+        const data = ctx?.getImageData(x, y, 1, 1).data;
+        return data
+          ? [...data.slice(0, 3)].reduce((sum, part) => sum + part, 0)
+          : 0;
+      };
+      // Inside the first tile's corner area, and the backdrop just above the tiles.
+      return { tile: at(100, 300), edge: at(89, 300), backdrop: at(100, 205) };
+    },
+    { shareModule: SHARE_MODULE, worldsModule: WORLDS_MODULE },
+  );
+  expect(contrast.tile - contrast.backdrop).toBeGreaterThan(20);
+  expect(contrast.edge - contrast.backdrop).toBeGreaterThan(40);
+});
+
+test("share images use the theme font only when the browser has it", async ({
+  page,
+}) => {
+  await page.goto("/preview.html?card&story");
+  const fonts = await page.evaluate(async (shareModule) => {
+    const { useThemeFont } = (await import(shareModule)) as typeof Share;
+    const element = document.createElement("div");
+    document.body.append(element);
+    const system = useThemeFont(element);
+    element.style.setProperty("--ha-font-family-body", "serif");
+    const themed = useThemeFont(element);
+    element.style.setProperty("--ha-font-family-body", "Not A Loaded Font 9");
+    const missing = useThemeFont(element);
+    return { system, themed, missing };
+  }, SHARE_MODULE);
+  expect(fonts.system).toMatch(/^system-ui/);
+  expect(fonts.themed).toMatch(/^serif, system-ui/);
+  expect(fonts.missing).toMatch(/^system-ui/);
 });

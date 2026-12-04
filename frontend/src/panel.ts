@@ -769,6 +769,7 @@ export class WrappedPanel extends LitElement {
                             scope=${this._scope}
                             .request=${request}
                             mode="story"
+                            .engine=${info.engine ?? 0}
                             ?can-generate=${this._scope === "user" || info.can_generate_home}
                             @recap-loaded=${(e: CustomEvent<Recap | null>) => {
                               this._recap = e.detail;
