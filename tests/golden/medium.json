@@ -16,7 +16,7 @@
       "category": "energy",
       "visual": "monthly_bars",
       "headline": "sensor.solar",
-      "subline": "672.00 kWh",
+      "subline": "672 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 672.0,
@@ -62,7 +62,7 @@
       "category": "comfort",
       "visual": "big_number",
       "headline": "sensor.co2",
-      "subline": "899.99 ppm",
+      "subline": "900 ppm",
       "fact": {
         "insight_id": "co2_peak",
         "value": 899.98764,
@@ -102,7 +102,7 @@
       "category": "energy",
       "visual": "monthly_bars",
       "headline": "sensor.grid",
-      "subline": "336.00 kWh",
+      "subline": "336 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 336.0,
@@ -148,7 +148,7 @@
       "category": "comfort",
       "visual": "comparison",
       "headline": "Recorded humidity range",
-      "subline": "61.00 %",
+      "subline": "61 %",
       "fact": {
         "insight_id": "humidity_range",
         "value": 60.997991,
@@ -188,7 +188,7 @@
       "category": "energy",
       "visual": "monthly_bars",
       "headline": "sensor.export",
-      "subline": "168.00 kWh",
+      "subline": "168 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 168.0,
@@ -234,7 +234,7 @@
       "category": "comfort",
       "visual": "comparison",
       "headline": "Hottest and coldest recorded days",
-      "subline": "25.99 °C",
+      "subline": "26 °C",
       "fact": {
         "insight_id": "temperature_extremes",
         "value": 25.985859,
@@ -278,7 +278,7 @@
       "category": "energy",
       "visual": "big_number",
       "headline": "sensor.device: biggest observed month, 2025-01",
-      "subline": "33.60 kWh",
+      "subline": "33.6 kWh",
       "fact": {
         "insight_id": "biggest_energy_month",
         "value": 33.6,
@@ -319,7 +319,7 @@
       "category": "energy",
       "visual": "big_number",
       "headline": "sensor.fixture_energy_0092: biggest observed month, 2025-01",
-      "subline": "33.60 kWh",
+      "subline": "33.6 kWh",
       "fact": {
         "insight_id": "biggest_energy_month",
         "value": 33.6,
@@ -360,7 +360,7 @@
       "category": "devices",
       "visual": "big_number",
       "headline": "Possible battery replacements",
-      "subline": "1.00 count",
+      "subline": "1",
       "fact": {
         "insight_id": "batteries_replaced",
         "value": 1.0,
@@ -400,7 +400,7 @@
       "category": "energy",
       "visual": "big_number",
       "headline": "sensor.fixture_energy_0020: biggest observed month, 2025-01",
-      "subline": "33.60 kWh",
+      "subline": "33.6 kWh",
       "fact": {
         "insight_id": "biggest_energy_month",
         "value": 33.6,
@@ -441,7 +441,7 @@
       "category": "energy",
       "visual": "big_number",
       "headline": "sensor.fixture_energy_0069: biggest observed month, 2025-01",
-      "subline": "33.60 kWh",
+      "subline": "33.6 kWh",
       "fact": {
         "insight_id": "biggest_energy_month",
         "value": 33.6,
@@ -482,7 +482,7 @@
       "category": "energy",
       "visual": "big_number",
       "headline": "sensor.fixture_energy_0090: biggest observed month, 2025-01",
-      "subline": "33.60 kWh",
+      "subline": "33.6 kWh",
       "fact": {
         "insight_id": "biggest_energy_month",
         "value": 33.6,
@@ -523,7 +523,7 @@
       "category": "energy",
       "visual": "monthly_bars",
       "headline": "sensor.fixture_energy_0043",
-      "subline": "33.60 kWh",
+      "subline": "33.6 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 33.6,
@@ -569,7 +569,7 @@
       "category": "energy",
       "visual": "monthly_bars",
       "headline": "sensor.fixture_energy_0029",
-      "subline": "33.60 kWh",
+      "subline": "33.6 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 33.6,

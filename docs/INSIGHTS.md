@@ -53,7 +53,7 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `busiest_hour` | Most changes at a local clock hour | S3 | The repeated hour when DST ends is combined |
 | `most_toggled` | Top five lights and switches by transition count | S3 | Measures changes, not turn-on service calls |
 | `doors_opened` | Top five opening-class binary sensors by transitions to on | S3 | Door/window/opening/garage-door classes only; no motion heuristic |
-| `media_played` | Sum of playing intervals, including a retained boundary state | S3 | Paused, unknown and unavailable intervals are excluded; known recording-session gaps are excluded |
+| `media_played` | The most-played media player's playing intervals (not a sum: one TV is often several `media_player` entities), including a retained boundary state | S3 | Paused, unknown and unavailable intervals are excluded; known recording-session gaps are excluded |
 | `attribution_share` | Automation-attributed changes / all observed changes | S3, S4 | People, devices and unknown ancestry are shown alongside automations; unavailable if all causes are unknown |
 | `automation_runs` | Retained `automation_triggered` events, with top five entities | S4 | A trigger does not prove successful completion |
 | `script_runs` | Retained `script_started` events, with top five entities | S4 | Does not depend on `call_service` being recorded |

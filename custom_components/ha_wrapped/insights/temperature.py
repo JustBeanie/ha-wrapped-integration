@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext
 
-from .home import HomeInsight, _celsius, _fact
+from .home import HomeInsight, _celsius, _fact, _plausible
 
 
 def temperature_extremes(ctx: PeriodContext, place: str) -> list[Fact]:
@@ -18,8 +18,7 @@ def temperature_extremes(ctx: PeriodContext, place: str) -> list[Fact]:
         for sid, item in ctx.inputs.statistics.items()
         if ctx.inputs.temperature_places.get(sid) == place
         and item.kind == "temperature"
-        and item.minimum is not None
-        and item.maximum is not None
+        and _plausible(item)
         and item.minimum_at is not None
         and item.maximum_at is not None
     ]

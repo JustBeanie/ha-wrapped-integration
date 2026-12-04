@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from sqlalchemy.exc import SQLAlchemyError
 
 from custom_components.ha_wrapped.insights.activity import DETAIL_INSIGHTS
@@ -178,6 +179,7 @@ async def generate(
         except (HomeAssistantError, SQLAlchemyError, TimeoutError):
             ctx.inputs.unavailable[provider.id] = "Source could not be read."
         progress(0.6 * (index + 1) / max(1, len(sources)))
+    ctx.inputs.entity_names = _entity_names(hass, ctx.inputs)
     candidates: list[Candidate] = []
     skipped: dict[str, str] = {}
     for index, insight in enumerate(insights):
@@ -200,3 +202,18 @@ async def generate(
         tuple(sorted(ctx.inputs.capabilities)),
         ctx.inputs.unavailable,
     )
+
+
+def _entity_names(hass: HomeAssistant, inputs: Inputs) -> dict[str, str]:
+    """Name only entities the providers already admitted; saved roll-ups store bare IDs."""
+    wanted = set(inputs.activity) | {
+        entity_id for counts in inputs.events.values() for entity_id in counts
+    }
+    registry = er.async_get(hass)
+    names: dict[str, str] = {}
+    for entity_id in wanted:
+        if (state := hass.states.get(entity_id)) is not None and state.name != entity_id:
+            names[entity_id] = state.name
+        elif (entry := registry.async_get(entity_id)) and (entry.name or entry.original_name):
+            names[entity_id] = str(entry.name or entry.original_name)
+    return names
