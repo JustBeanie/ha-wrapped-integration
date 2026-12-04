@@ -6,8 +6,13 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
-Planned for 1.0.0: fixes from testing 0.5.0 on real installs, the brands entry and the
+Planned for 1.0.0: fixes from testing 0.6.0 on real installs, the brands entry and the
 HACS default listing.
+
+## [0.6.0] - 2026-12-04
+
+A second pre-release for testing on real installs: the fun pass and fixes found on a real home.
+Install or update it as a custom repository in HACS. Requires Home Assistant 2026.1 or newer.
 
 ### Added
 
@@ -16,7 +21,6 @@ HACS default listing.
 - More personalities, scored by how strongly the data supports them, with up to two runner-up
   traits as badges: Tireless Automator, Couch Command Center, Spotless Floors, Data Firehose,
   Homebody House, Night Shift, Early Riser, Midday Rush, Early Bird and Explorer.
-
 - A redesigned story: a colour world for each topic, slide transitions, count-up numbers,
   drifting backgrounds and a segmented progress bar. Reduced motion turns all of it off.
 
@@ -29,6 +33,12 @@ HACS default listing.
 - Numbers drop needless decimals ("213 starts", not "213.00 starts").
 - Sensor glitches, such as a 21,293 ppm CO2 reading, no longer become records.
 - "Automator" is now "Tireless Automator".
+
+### Fixed
+
+- A personal recap was cancelled, or hidden after it finished, when unrelated entities appeared
+  in Home Assistant while it was generating.
+- Unloading HA Wrapped no longer races the recorder shutdown (#78).
 
 ## [0.5.0] - 2026-12-04
 
@@ -75,4 +85,5 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - the `ha_wrapped.generate` action.
 
 [Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v0.5.0...HEAD
+[0.6.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.6.0
 [0.5.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.5.0

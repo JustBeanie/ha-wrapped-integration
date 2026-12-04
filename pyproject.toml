@@ -1,6 +1,6 @@
 [project]
 name = "ha-wrapped"
-version = "0.5.0"
+version = "0.6.0"
 description = "A year-in-review story for your Home Assistant home and each of its users."
 license = "MIT"
 requires-python = ">=3.13"
