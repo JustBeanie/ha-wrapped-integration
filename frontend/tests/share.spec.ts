@@ -135,3 +135,34 @@ test("the share sheet is offered only where files can be shared", async ({
     .poll(() => page.evaluate(() => (window as unknown as { shared: string[] }).shared))
     .toEqual(["ha-wrapped-top_consumer.png:image/png"]);
 });
+
+test("a slow earlier image never replaces a newer choice", async ({ page }) => {
+  // Make the first PNG encode finish last, as on a slow phone.
+  await page.addInitScript(() => {
+    // Called with .call(this) below, so the unbound reference is intended.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const original = HTMLCanvasElement.prototype.toBlob;
+    let calls = 0;
+    HTMLCanvasElement.prototype.toBlob = function (
+      this: HTMLCanvasElement,
+      callback: BlobCallback,
+      ...rest: [string?, number?]
+    ) {
+      const delay = calls === 0 ? 800 : 0;
+      calls += 1;
+      original.call(
+        this,
+        (blob) => setTimeout(() => {
+          callback(blob);
+        }, delay),
+        ...rest,
+      );
+    };
+  });
+  await openShare(page, 2);
+  await story(page).getByRole("checkbox", { name: "Summary grid" }).check();
+  const image = preview(page);
+  await expect(image).toHaveAttribute("alt", /^Your home at a glance/);
+  await page.waitForTimeout(1000);
+  await expect(image).toHaveAttribute("alt", /^Your home at a glance/);
+});

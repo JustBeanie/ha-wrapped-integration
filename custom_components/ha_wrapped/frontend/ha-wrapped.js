@@ -2784,7 +2784,7 @@ var pt = (e) => new Promise((t, n) => {
 	}, "image/png");
 }), mt = class extends L {
 	constructor(...e) {
-		super(...e), this.cards = [], this.language = "en", this.footer = "HA Wrapped", this._names = !1, this._grid = !1, this._url = "", this._alt = "", this._error = "", this._canvas = document.createElement("canvas");
+		super(...e), this.cards = [], this.language = "en", this.footer = "HA Wrapped", this._names = !1, this._grid = !1, this._url = "", this._alt = "", this._error = "", this._drawing = 0, this._canvas = document.createElement("canvas");
 	}
 	static {
 		this.properties = {
@@ -2858,7 +2858,7 @@ var pt = (e) => new Promise((t, n) => {
 		this.card = e, this._grid = e.visual === "summary_grid", this._names = !1, await this.updateComplete, this.renderRoot.querySelector("dialog")?.showModal(), await this._draw();
 	}
 	_close() {
-		this.renderRoot.querySelector("dialog")?.close(), this._url && URL.revokeObjectURL(this._url), this._url = "", this._blob = void 0;
+		this.renderRoot.querySelector("dialog")?.close(), this._drawing += 1, this._url && URL.revokeObjectURL(this._url), this._url = "", this._blob = void 0;
 	}
 	get _summary() {
 		return this.cards.find((e) => e.visual === "summary_grid");
@@ -2866,19 +2866,21 @@ var pt = (e) => new Promise((t, n) => {
 	async _draw() {
 		let e = this.card;
 		if (!e) return;
+		let t = ++this._drawing;
 		this._error = "";
-		let t = lt, n;
+		let n = lt, r;
 		if (this._grid) {
-			let e = this._summary, r = e?.card_ids ?? [], i = this.cards.filter((e) => r.includes(e.id)).map((e) => ct(e, this._names, this.language));
-			n = ft(this._canvas, e?.headline ?? "My year at a glance", i, t, this.footer);
-		} else n = dt(this._canvas, ct(e, this._names, this.language), t, this.footer, this.language);
+			let e = this._summary, t = e?.card_ids ?? [], i = this.cards.filter((e) => t.includes(e.id)).map((e) => ct(e, this._names, this.language));
+			r = ft(this._canvas, e?.headline ?? "My year at a glance", i, n, this.footer);
+		} else r = dt(this._canvas, ct(e, this._names, this.language), n, this.footer, this.language);
+		let i;
 		try {
-			this._blob = await pt(this._canvas);
+			i = await pt(this._canvas);
 		} catch (e) {
-			this._error = e instanceof Error ? e.message : String(e);
+			t === this._drawing && (this._error = e instanceof Error ? e.message : String(e));
 			return;
 		}
-		this._url && URL.revokeObjectURL(this._url), this._url = URL.createObjectURL(this._blob), this._alt = n.join(" · ");
+		t === this._drawing && (this._blob = i, this._url && URL.revokeObjectURL(this._url), this._url = URL.createObjectURL(this._blob), this._alt = r.join(" · "));
 	}
 	get _filename() {
 		return `ha-wrapped-${(this._grid ? "summary" : this.card?.insight_id ?? this.card?.id ?? "card").replace(/[^a-z0-9_-]/gi, "-")}.png`;

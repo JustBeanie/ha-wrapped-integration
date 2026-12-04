@@ -24,6 +24,8 @@ export class WrappedShare extends LitElement {
   private _alt = "";
   private _error = "";
   private _blob: Blob | undefined;
+  /** Only the latest draw may publish; toggles can start a new one mid-encode. */
+  private _drawing = 0;
   private _canvas = document.createElement("canvas");
 
   static override styles = css`
@@ -93,6 +95,7 @@ export class WrappedShare extends LitElement {
 
   private _close(): void {
     this.renderRoot.querySelector("dialog")?.close();
+    this._drawing += 1;
     if (this._url) URL.revokeObjectURL(this._url);
     this._url = "";
     this._blob = undefined;
@@ -105,6 +108,7 @@ export class WrappedShare extends LitElement {
   private async _draw(): Promise<void> {
     const card = this.card;
     if (!card) return;
+    const attempt = ++this._drawing;
     this._error = "";
     const colors = BRAND;
     let drawn: string[];
@@ -130,12 +134,16 @@ export class WrappedShare extends LitElement {
         this.language,
       );
     }
+    let blob: Blob;
     try {
-      this._blob = await toBlob(this._canvas);
+      blob = await toBlob(this._canvas);
     } catch (err) {
-      this._error = err instanceof Error ? err.message : String(err);
+      if (attempt === this._drawing)
+        this._error = err instanceof Error ? err.message : String(err);
       return;
     }
+    if (attempt !== this._drawing) return;
+    this._blob = blob;
     if (this._url) URL.revokeObjectURL(this._url);
     this._url = URL.createObjectURL(this._blob);
     this._alt = drawn.join(" · ");
