@@ -19,7 +19,7 @@ from custom_components.ha_wrapped.engine.types import (
     PeriodContext,
 )
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
-from custom_components.ha_wrapped.work import async_recorder, async_worker
+from custom_components.ha_wrapped.work import async_pace, async_recorder, async_worker
 
 from .access import SourcePolicy
 from .activity import day_end
@@ -187,7 +187,7 @@ class HouseholdPresenceProvider:
                     data.known_seconds += known
                     if data.away_eligible:
                         data.away_seconds += away
-                    await asyncio.sleep(0)
+                    await async_pace()
                 cursor = stop
             if cacheable:
                 snapshot = await async_worker(self.hass, encode, data)

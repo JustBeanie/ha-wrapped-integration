@@ -160,7 +160,9 @@ async def generate(
             presence,
             StatisticsProvider(hass, policy, checkpoints),
             phone,
-            PersonalInventoryProvider(hass, policy, personal_sources or PersonalSources()),
+            PersonalInventoryProvider(
+                hass, policy, personal_sources or PersonalSources(), checkpoints
+            ),
             ManualShareProvider(hass, policy, comparison_consent, rollup_storage, checkpoints),
         )
     )
