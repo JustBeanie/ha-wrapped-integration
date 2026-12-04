@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to HA Wrapped. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - unreleased
+
+The first public release. Requires Home Assistant 2026.1 or newer (recorder schema 53).
+
+### Added
+
+- **Home Wrapped:** a year, month or custom-period recap of the whole home.
+  - Sources: long-term statistics, recorder history and events, the Energy dashboard, registries, backups and the calendar.
+  - Topics: energy, comfort, devices, automations, presence, media and system.
+  - Every card states its coverage.
+- **My Wrapped:** a recap for each person.
+  - Topics: what they switched, when they are most active, presence, rooms and places, phone activity, calendars and to-dos.
+  - It is presence-first, because few recorded actions carry a user.
+  - Each person can opt out and choose which of their own sources to include.
+- **Story player:**
+  - a swipeable story in the **Wrapped** sidebar panel and in a dashboard card;
+  - keyboard, touch and reduced-motion support;
+  - a summary grid and an archetype card.
+- **Share images:**
+  - 1080×1350 PNGs of one card or a summary grid;
+  - names hidden unless shown on purpose;
+  - download or the native share sheet. Nothing is uploaded.
+- **AI narration (optional):** rewording through any `ai_task` entity.
+  - Off by default. HA Wrapped holds no API keys and has no provider code.
+  - Only a redacted fact sheet is sent; you can preview exactly what is sent.
+  - Guardrails per card: numbers must appear in the facts, names stay placeholders, and lengths are limited. Any failure falls back to the plain copy.
+  - The story keeps both versions, and an AI/plain toggle switches between them.
+- **Scale and reliability:**
+  - completed months are checkpointed for every history source;
+  - recorder reads are paced;
+  - one job lane;
+  - interrupted generation resumes after a restart;
+  - every recap version is kept.
+- **Seasonal recaps:** automatic previews on 1 December and finals on 1 January, plus opt-in ready notifications to each person's own Companion app devices.
+- **Nightly roll-ups:** keep a daily summary beyond recorder retention, so the next year's recap is complete.
+- **Privacy controls:** leave out users, entities, areas or ID patterns. Home Wrapped can be admin-only. Admins see only their own My Wrapped unless that is allowed.
+- **Platinum quality scale:**
+  - typed and translated throughout;
+  - diagnostics with private IDs redacted;
+  - repairs for an untested recorder schema, stale roll-ups and a removed AI Task entity;
+  - a generate button, a status sensor and a `recap_ready` event;
+  - the `ha_wrapped.generate` action.
+
+[1.0.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v1.0.0

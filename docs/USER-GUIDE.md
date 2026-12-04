@@ -337,8 +337,12 @@ stop has not yet been confirmed. An already saved version is not generated again
   cannot prove its duration. Media source cards use recorded app/source labels, never titles.
   Automation cadence describes triggers, and does not establish successful completion.
 
-- **Preview:** Home stories are available. Personal insights, detailed activity, and attribution
-  arrive in M4. Some visual types therefore appear only when a later provider supplies their data.
+- **Pre-release:** everything described here is built; 1.0 is not on HACS yet. Some visual types
+  appear only when your home has the data that feeds them.
+- **AI narration rewrites wording only.** It can't add facts, and a card whose AI copy fails the
+  checks keeps its plain wording. How good the wording is depends on the AI Task entity you pick;
+  small local models fall back more often. Narration runs when a recap is generated, so changing
+  the AI options takes effect on the next regeneration.
 - **Companion apps:** automated browser checks cover responsive layouts and mobile interactions.
   Real iOS and Android companion-app checks remain open until recorded on those apps.
 - **Available data controls the story.** Missing inputs are skipped with a reason. Inventory counts
@@ -361,6 +365,8 @@ stop has not yet been confirmed. An already saved version is not generated again
 | No **Wrapped** item in the sidebar | Check the integration is loaded under Devices & services, then reload the browser |
 | The card says it isn't set up | The integration isn't loaded. See the line above |
 | "Another recap is being generated" | Only one runs at a time. Wait for it to finish |
+| No **AI narration** checkbox on a story | Narration is off, or every card failed the checks. **Generation status → AI send preview** shows which, and what was sent |
+| A repair says the AI Task entity is missing | Pick another AI Task entity in the options, or clear the field to turn narration off |
 
 When you report a bug, attach the diagnostics download from **Settings → Devices & services → HA
 Wrapped → ⋮ → Download diagnostics**. User and selected source IDs are redacted. The download

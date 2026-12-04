@@ -20,17 +20,26 @@ recorded and turns it into a short story you swipe through: one for the whole ho
 each person who lives there.
 
 > [!NOTE]
-> **Early preview.** The integration, Home recap engine and story player are available. Personal
-> insights are still being built. See the [user guide](docs/USER-GUIDE.md), and follow the
-> [milestones](docs/MILESTONES.md) or the [issues](https://github.com/JustBeanie/ha-wrapped-integration/issues)
+> **Pre-release.** Home Wrapped, My Wrapped, share images and optional AI narration are built.
+> The 1.0 release on HACS is being prepared. See the [user guide](docs/USER-GUIDE.md), and follow
+> the [milestones](docs/MILESTONES.md) or the [issues](https://github.com/JustBeanie/ha-wrapped-integration/issues)
 > to see where it's at.
+
+<p align="center">
+  <img src="docs/images/panel-story.png" alt="The Wrapped sidebar panel showing a story card, &quot;Your biggest energy users&quot;, with three ranked rows and a coverage note" width="720">
+</p>
+<p align="center">
+  <img src="docs/images/phone-story.png" alt="The same story card on a phone" width="240">
+  <img src="docs/images/dashboard-card.png" alt="The Wrapped dashboard card showing 4,812 kWh from the grid in 2025" width="320">
+</p>
+<p align="center"><sub>Screenshots use the synthetic fixture home, not real household data.</sub></p>
 
 ## What you'll get
 
 - **Home Wrapped:** the big picture for the whole house. Energy used and made, the hottest and
   coldest days, the light you switched most, your hardest-working automation, new devices, and more.
 - **My Wrapped:** a recap for each person. What you switched, when you're most active, days home
-  and away, Assist commands, chores done. Only you can see yours.
+  and away, the rooms and places you spent time in, chores done. Only you can see yours.
 - **Real numbers.** Every card is calculated straight from your data, so the same data always
   gives the same story.
 - **Uses everything you have.** Long-term statistics, recorder history, the logbook, the Energy
