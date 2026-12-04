@@ -80,7 +80,8 @@ export class WrappedStory extends LitElement {
         color: var(--fg);
         border-radius: 28px;
         padding: clamp(24px, 5vw, 56px);
-        min-height: 500px;
+        /* One steady height for most cards, so the buttons below don't jump around. */
+        min-height: clamp(460px, 64vh, 640px);
         display: flex;
         flex-direction: column;
         justify-content: center;

@@ -105,14 +105,14 @@
       "insight_id": "co2_peak",
       "category": "comfort",
       "visual": "big_number",
-      "headline": "sensor.co2",
+      "headline": "Your highest CO₂ level",
       "subline": "901 ppm",
       "fact": {
         "insight_id": "co2_peak",
         "value": 900.987729,
         "unit": "ppm",
         "subject": "sensor.co2",
-        "label": "sensor.co2",
+        "label": "Your highest CO₂ level",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -140,20 +140,20 @@
         "rows": []
       },
       "fun": "Fresh air, mostly.",
-      "id": "805b8b525cd356c0"
+      "id": "4e86ca6e3c185047"
     },
     {
       "insight_id": "energy_totals",
       "category": "energy",
       "visual": "monthly_bars",
-      "headline": "sensor.grid",
+      "headline": "grid",
       "subline": "8,760 kWh",
       "fact": {
         "insight_id": "energy_totals",
         "value": 8760.0,
         "unit": "kWh",
         "subject": "sensor.grid",
-        "label": "sensor.grid",
+        "label": "grid",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -230,7 +230,7 @@
         "headline": "A meter's recorded energy",
         "rows": []
       },
-      "id": "fc61182ae02a650e"
+      "id": "2c0663dce3ba06dd"
     },
     {
       "insight_id": "energy_totals",
@@ -851,14 +851,14 @@
       "insight_id": "biggest_energy_month",
       "category": "energy",
       "visual": "big_number",
-      "headline": "sensor.grid: biggest observed month, 2025-01",
+      "headline": "grid: biggest observed month, 2025-01",
       "subline": "744 kWh",
       "fact": {
         "insight_id": "biggest_energy_month",
         "value": 744.0,
         "unit": "kWh",
         "subject": "sensor.grid",
-        "label": "sensor.grid: biggest observed month, 2025-01",
+        "label": "grid: biggest observed month, 2025-01",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -886,7 +886,7 @@
         "headline": "A meter's biggest observed month",
         "rows": []
       },
-      "id": "9074632e2340f316"
+      "id": "1ddd8077018de05c"
     },
     {
       "insight_id": "biggest_energy_month",
@@ -935,8 +935,8 @@
       "headline": "Your home at a glance",
       "card_ids": [
         "88aef39819b6a395",
-        "805b8b525cd356c0",
-        "fc61182ae02a650e",
+        "4e86ca6e3c185047",
+        "2c0663dce3ba06dd",
         "7cf39fa6d974ca9d",
         "03497660281e5a93",
         "5adab12deb779c24",
@@ -946,7 +946,7 @@
         "33065c22455a7105",
         "58ff5e7c7bee4684",
         "407cbd7af6843a39",
-        "9074632e2340f316",
+        "1ddd8077018de05c",
         "5e3b342427025329"
       ]
     },

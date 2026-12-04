@@ -2,20 +2,33 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
 
 from custom_components.ha_wrapped.engine.runner import _entity_names
-from custom_components.ha_wrapped.engine.types import Coverage, EntityActivity, Inputs, Statistic
+from custom_components.ha_wrapped.engine.types import (
+    Coverage,
+    EntityActivity,
+    Inputs,
+    Statistic,
+    readable_id,
+)
 from custom_components.ha_wrapped.insights.activity import busiest_day, media_played
-from custom_components.ha_wrapped.insights.catalogue import automation_cadence, peak_power
+from custom_components.ha_wrapped.insights.catalogue import (
+    automation_cadence,
+    peak_power,
+    quietest_day,
+)
 from custom_components.ha_wrapped.insights.home import (
     co2_peak,
     display,
     humidity_range,
     temperature_extremes,
 )
+from custom_components.ha_wrapped.providers.statistics import _statistic_name
 
 from .test_activity import START, activity_context
 
@@ -62,7 +75,7 @@ async def test_rankings_use_friendly_names_even_from_saved_rollups(hass: HomeAss
 
     fact = media_played(ctx)[0]
     labels = [row["label"] for row in fact.details["ranking"]]
-    assert labels == ["Living Room TV", "media_player.gone"]  # A removed entity keeps its ID.
+    assert labels == ["Living Room TV", "Gone"]  # A removed entity reads as words.
     assert fact.label == "Your most-played media player"
     assert fact.value == 2  # The leader, never a sum: one TV is often several entities.
 
@@ -124,7 +137,48 @@ def test_headlines_read_like_sentences() -> None:
 def test_inputs_default_to_no_names() -> None:
     assert Inputs().entity_names == {}
     ctx = activity_context()
-    assert ctx.name("light.x") == "light.x"
+    assert ctx.name("light.x") == "X"
     assert ctx.name("light.x", "Desk lamp") == "Desk lamp"
     ctx.inputs.entity_names["light.x"] = "Resolved"
     assert ctx.name("light.x", "Desk lamp") == "Resolved"
+
+
+def test_removed_entities_read_as_words() -> None:
+    assert readable_id("automation.shelly_gen2_mqtt_discovery") == "Shelly gen2 mqtt discovery"
+    assert readable_id("vacuum.jaws_2026") == "Jaws 2026"
+    assert readable_id("broken") == "broken"
+
+
+def test_quietest_day_skips_partly_observed_days() -> None:
+    """Today is still running, so it must never be called the quietest day."""
+    ctx = activity_context()
+    ctx.inputs.activity_coverage = Coverage(
+        datetime(2025, 1, 2, 11, 12, tzinfo=UTC),
+        datetime(2025, 1, 5, 16, 42, tzinfo=UTC),
+        None,
+        "x",
+    )
+    ctx.inputs.activity = {
+        "light.a": EntityActivity(
+            "light.a",
+            "A",
+            days={"2025-01-02": 1, "2025-01-03": 9, "2025-01-04": 4, "2025-01-05": 2},
+        )
+    }
+    fact = quietest_day(ctx)[0]
+    assert fact.details["observed_day"] == "2025-01-04"
+    assert fact.label == "Your quietest day: Saturday, January 4"
+    ctx.inputs.activity = {
+        "light.a": EntityActivity("light.a", "A", days={"2025-01-02": 1, "2025-01-05": 2})
+    }
+    assert quietest_day(ctx) == []
+
+
+async def test_statistics_use_the_full_friendly_name(hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.washer_power", "5", {"friendly_name": "Washing Machine Power"})
+    entry = er.async_get(hass).async_get_or_create(
+        "sensor", "test", "washer", suggested_object_id="washer_power", original_name="Power"
+    )
+    assert _statistic_name(hass, "sensor.washer_power", {}, entry) == "Washing Machine Power"
+    assert _statistic_name(hass, "sensor.gone", {"name": "Old meter"}, None) == "Old meter"
+    assert _statistic_name(hass, "sensor.gone", {}, None) == "sensor.gone"

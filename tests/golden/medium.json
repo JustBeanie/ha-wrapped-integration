@@ -61,14 +61,14 @@
       "insight_id": "co2_peak",
       "category": "comfort",
       "visual": "big_number",
-      "headline": "sensor.co2",
+      "headline": "Your highest CO₂ level",
       "subline": "900 ppm",
       "fact": {
         "insight_id": "co2_peak",
         "value": 899.98764,
         "unit": "ppm",
         "subject": "sensor.co2",
-        "label": "sensor.co2",
+        "label": "Your highest CO₂ level",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -96,20 +96,20 @@
         "rows": []
       },
       "fun": "Fresh air, mostly.",
-      "id": "a1b221d3c65a7279"
+      "id": "2f278677ce9460bb"
     },
     {
-      "insight_id": "energy_totals",
+      "insight_id": "biggest_energy_month",
       "category": "energy",
-      "visual": "monthly_bars",
-      "headline": "sensor.grid",
+      "visual": "big_number",
+      "headline": "grid: biggest observed month, 2025-01",
       "subline": "336 kWh",
       "fact": {
-        "insight_id": "energy_totals",
+        "insight_id": "biggest_energy_month",
         "value": 336.0,
         "unit": "kWh",
         "subject": "sensor.grid",
-        "label": "sensor.grid",
+        "label": "grid: biggest observed month, 2025-01",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -126,23 +126,18 @@
         },
         "comparison": null,
         "details": {
-          "group": "meter",
-          "monthly": [
-            {
-              "label": "2025-01",
-              "value": 336.0
-            }
-          ],
+          "month": "2025-01",
+          "method": "Observed monthly consumption; missing hours are not extrapolated.",
           "statistic_ids": [
             "sensor.grid"
           ]
         }
       },
       "share": {
-        "headline": "A meter's recorded energy",
+        "headline": "A meter's biggest observed month",
         "rows": []
       },
-      "id": "f72b8f0be647d052"
+      "id": "a3340eafaa9c4ff8"
     },
     {
       "insight_id": "humidity_range",
@@ -617,8 +612,8 @@
       "headline": "Your home at a glance",
       "card_ids": [
         "23dd89e755d21209",
-        "a1b221d3c65a7279",
-        "f72b8f0be647d052",
+        "2f278677ce9460bb",
+        "a3340eafaa9c4ff8",
         "7153265611fcf1fd",
         "b78175c0a94bd14f",
         "24cd1bbf72374db0",

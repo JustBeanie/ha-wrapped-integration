@@ -36,6 +36,17 @@ def _number(value: Any) -> float | None:
     return None
 
 
+def _statistic_name(
+    hass: HomeAssistant, statistic_id: str, meta: dict[str, Any], entity: er.RegistryEntry | None
+) -> str:
+    """Prefer the full friendly name: an entity's own name ("Power") omits its device."""
+    if (state := hass.states.get(statistic_id)) is not None and state.name != statistic_id:
+        return str(state.name)
+    return str(
+        meta.get("name") or (entity.name or entity.original_name if entity else "") or statistic_id
+    )
+
+
 def statistic_kind(unit: str, device_class: str, statistic_id: str) -> str:
     """Classify known units; stale statistic IDs remain eligible."""
     hint = f"{device_class} {statistic_id}".lower()
@@ -124,11 +135,7 @@ class StatisticsProvider:
                 continue
             selected[sid] = Statistic(
                 sid,
-                str(
-                    meta.get("name")
-                    or (entity.name or entity.original_name if entity else "")
-                    or sid
-                ),
+                _statistic_name(self.hass, sid, meta, entity),
                 "m²" if kind == "vacuum_area" else CANONICAL_UNITS.get(kind, unit),
                 kind,
             )

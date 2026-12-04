@@ -317,7 +317,7 @@ def co2_peak(ctx: PeriodContext) -> list[Fact]:
             "co2_peak",
             cast(float, top.maximum),
             "ppm",
-            top.name,
+            "Your highest CO₂ level",
             [top],
             date=top.maximum_at.isoformat() if top.maximum_at else None,
         )

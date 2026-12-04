@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, time
 import heapq
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -12,23 +13,39 @@ from .activity import _fact as activity_fact, _ranked_entities
 from .home import ENERGY_FACTORS, HomeInsight, _fact as statistic_fact, _inventory
 
 
+def _partial_days(ctx: PeriodContext) -> set[str]:
+    """Local dates the observed window only partly covers, such as today."""
+    coverage = ctx.inputs.activity_coverage
+    if coverage is None:
+        return set()
+    zone = ZoneInfo(ctx.period.timezone)
+    edges: set[str] = set()
+    for moment in (coverage.start, coverage.end):
+        if moment is not None and (local := moment.astimezone(zone)).time() != time(0):
+            edges.add(local.date().isoformat())
+    return edges
+
+
 def quietest_day(ctx: PeriodContext) -> list[Fact]:
-    """Choose among days with observations; absent days are never zero-filled."""
+    """Choose among fully observed days; absent and partial days never count as quiet."""
     days: dict[str, int] = {}
     for item in ctx.inputs.activity.values():
         for day, count in item.days.items():
             days[day] = days.get(day, 0) + count
+    for day in _partial_days(ctx):
+        days.pop(day, None)
     if not days:
         return []
     day = min(days, key=lambda key: (days[key], key))
+    when = date.fromisoformat(day)
     return activity_fact(
         ctx,
         "quietest_day",
         days[day],
         "changes",
-        f"Your quietest observed day: {day}",
+        f"Your quietest day: {when:%A}, {when:%B} {when.day}",
         observed_day=day,
-        method="Only days with recorded eligible changes are compared.",
+        method="Only fully observed days with recorded eligible changes are compared.",
     )
 
 
