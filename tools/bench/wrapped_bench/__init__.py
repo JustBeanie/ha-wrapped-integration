@@ -11,8 +11,8 @@ The result is returned and written to /config/bench/<mode>-<time>.json.
 from __future__ import annotations
 
 import asyncio
-import gc
 from datetime import timedelta
+import gc
 import json
 import logging
 from pathlib import Path
@@ -228,6 +228,11 @@ class SlowCallbacks(logging.Handler):
             self.records.append(f"{message[:200]} ... {message[-40:]}")
 
 
+def _where(entry: traceback.FrameSummary) -> str:
+    """Short `dir/file:line function` for one stack frame."""
+    return f"{'/'.join(entry.filename.rsplit('/', 2)[-2:])}:{entry.lineno} {entry.name}"
+
+
 class StallWatch:
     """Watchdog thread that snapshots the loop thread's stack during a stall.
 
@@ -274,10 +279,7 @@ class StallWatch:
                 frame = sys._current_frames().get(self.loop_thread)  # noqa: SLF001
                 if frame is None:
                     continue
-                lines = [
-                    f"{'/'.join(entry.filename.rsplit('/', 2)[-2:])}:{entry.lineno} {entry.name}"
-                    for entry in traceback.extract_stack(frame)
-                ]
+                lines = [_where(entry) for entry in traceback.extract_stack(frame)]
                 key = " <- ".join(reversed(lines[-8:]))
                 self.stacks[key] = self.stacks.get(key, 0) + 1
                 # An idle loop thread (in select) means another thread holds the
@@ -288,10 +290,7 @@ class StallWatch:
                     entries = traceback.extract_stack(other)
                     if entries and entries[-1].name in {"wait", "_worker", "select", "get"}:
                         continue
-                    inner = [
-                        f"{'/'.join(entry.filename.rsplit('/', 2)[-2:])}:{entry.lineno} {entry.name}"
-                        for entry in entries[-6:]
-                    ]
+                    inner = [_where(entry) for entry in entries[-6:]]
                     other_key = "OTHER " + " <- ".join(reversed(inner))
                     self.stacks[other_key] = self.stacks.get(other_key, 0) + 1
 
