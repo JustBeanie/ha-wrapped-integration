@@ -136,6 +136,7 @@
         "headline": "Recorded humidity range",
         "rows": []
       },
+      "fun": "Anywhere from 39% to 60.6%. Your hair noticed.",
       "id": "badbaa65abe590ee"
     },
     {
@@ -226,6 +227,7 @@
         "headline": "Hottest and coldest recorded days",
         "rows": []
       },
+      "fun": "From 19 °C to 26 °C: a 7° swing. Pretty steady, all told.",
       "id": "918c5d6040d1776b"
     },
     {

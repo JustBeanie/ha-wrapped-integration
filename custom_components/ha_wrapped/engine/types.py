@@ -126,6 +126,9 @@ class Inputs:
     statistics: dict[str, Statistic] = field(default_factory=dict)
     energy: dict[str, tuple[str, ...]] = field(default_factory=dict)
     incomplete_energy: set[str] = field(default_factory=set)
+    # Device meters measured inside another device meter (Energy dashboard
+    # `included_in_stat`): child statistic -> parent statistic.
+    energy_parents: dict[str, str] = field(default_factory=dict)
     devices: tuple[datetime, ...] = ()
     integrations: tuple[datetime, ...] = ()
     backups: tuple[datetime, ...] = ()
@@ -152,6 +155,9 @@ class Inputs:
     source_names: dict[str, str] = field(default_factory=dict)
     # Friendly names for ranked entities, resolved once after collection (rollups keep IDs).
     entity_names: dict[str, str] = field(default_factory=dict)
+    # One physical thing is often several entities (a TV via Cast, ADB and its own
+    # integration): entity_id -> (group key, device name or None), resolved with the names.
+    entity_groups: dict[str, tuple[str, str | None]] = field(default_factory=dict)
     presence_sources: tuple[str, ...] = ()
     phone_sources: tuple[str, ...] = ()
     uptime_seconds: float = 0
@@ -252,6 +258,10 @@ class PeriodContext:
         if fallback and fallback != entity_id:
             return fallback
         return readable_id(entity_id)
+
+    def group(self, entity_id: str) -> tuple[str, str | None]:
+        """Return the physical thing an entity belongs to, and its device name if known."""
+        return self.inputs.entity_groups.get(entity_id, (entity_id, None))
 
 
 def readable_id(entity_id: str) -> str:

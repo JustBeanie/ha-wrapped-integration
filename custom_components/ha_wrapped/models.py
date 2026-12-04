@@ -37,6 +37,7 @@ from .const import (
     CONF_OUTDOOR_TEMPERATURES,
     CONF_ROLLUPS,
     DEFAULT_OPTIONS,
+    ENGINE_REVISION,
     VISIBILITY_EVERYONE,
 )
 from .engine.types import Period
@@ -225,6 +226,7 @@ class Recap:
     unavailable: dict[str, str] = field(default_factory=dict)
     privacy_token: str = ""
     narration: dict[str, Any] | None = None
+    engine: int = ENGINE_REVISION
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict."""
@@ -232,6 +234,7 @@ class Recap:
             **self.key.as_dict(),
             "generated": self.generated.isoformat(),
             "version": self.version,
+            "engine": self.engine,
             "cards": list(self.cards),
             "skipped": self.skipped,
             "capabilities": list(self.capabilities),

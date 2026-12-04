@@ -215,25 +215,51 @@ def self_sufficiency(ctx: PeriodContext) -> list[Fact]:
     ]
 
 
+def _own_kwh(ctx: PeriodContext, stats: list[Statistic]) -> dict[str, float]:
+    """Each device meter's own use: a parent (a UPS, a power strip) minus meters inside it."""
+    own = {item.statistic_id: _kwh([item]) for item in stats}
+    for child, parent in ctx.inputs.energy_parents.items():
+        if child in own and parent in own:
+            own[parent] -= _kwh([ctx.inputs.statistics[child]])
+    return own
+
+
 def top_consumer(ctx: PeriodContext) -> list[Fact]:
     """Compare only configured individual devices in a common energy unit."""
     stats = _energy_group(ctx, "device")
     if not stats:
         return []
-    top = min(stats, key=lambda item: (-_kwh([item]), item.statistic_id))
+    own = _own_kwh(ctx, stats)
+    ranked = sorted(
+        (item for item in stats if own[item.statistic_id] > 0),
+        key=lambda item: (-own[item.statistic_id], item.statistic_id),
+    )
+    if not ranked:
+        return []
+    top = ranked[0]
+    nested = any(
+        child in own and parent in own for child, parent in ctx.inputs.energy_parents.items()
+    )
+    details: dict[str, Any] = {}
+    if nested:
+        details["method"] = (
+            "Meters measured inside another meter are subtracted from it, as the Energy "
+            "dashboard does, so nothing is counted twice."
+        )
     return [
         _fact(
             ctx,
             "top_consumer",
-            _kwh([top]),
+            own[top.statistic_id],
             "kWh",
             top.name,
             [top],
             sources=("S1", "S6"),
             ranking=[
-                {"label": item.name, "value": round(_kwh([item]), 6)}
-                for item in sorted(stats, key=lambda item: (-_kwh([item]), item.statistic_id))[:5]
+                {"label": item.name, "value": round(own[item.statistic_id], 6)}
+                for item in ranked[:5]
             ],
+            **details,
         )
     ]
 

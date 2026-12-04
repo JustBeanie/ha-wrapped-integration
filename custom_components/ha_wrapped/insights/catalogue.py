@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext
 
-from .activity import _fact as activity_fact, _ranked_entities
+from .activity import _fact as activity_fact, _ranked_entities, merge_by_device
 from .home import ENERGY_FACTORS, HomeInsight, _fact as statistic_fact, _inventory
 
 
@@ -75,18 +75,17 @@ def motion_per_area(ctx: PeriodContext) -> list[Fact]:
 
 def media_sources(ctx: PeriodContext) -> list[Fact]:
     """Compare app/source playing time separately for each player, without media titles."""
-    ranking: list[dict[str, Any]] = [
-        {
-            "label": f"{ctx.name(item.entity_id, item.name)}: {name}",
-            "value": seconds / 3600,
-            "subject": item.entity_id,
-        }
-        for item in ctx.inputs.activity.values()
-        if item.entity_id.startswith("media_player.") and not item.media_incomplete
-        for name, seconds in item.media_sources.items()
-        if seconds > 0
-    ]
-    ranking.sort(key=lambda item: (-item["value"], item["label"]))
+    rows = sorted(
+        (
+            (item.entity_id, item.name, seconds / 3600, name)
+            for item in ctx.inputs.activity.values()
+            if item.entity_id.startswith("media_player.") and not item.media_incomplete
+            for name, seconds in item.media_sources.items()
+            if seconds > 0
+        ),
+        key=lambda row: (-row[2], row[0], row[3]),
+    )
+    ranking = merge_by_device(ctx, rows)
     return activity_fact(
         ctx,
         "media_sources",

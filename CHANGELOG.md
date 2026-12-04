@@ -9,6 +9,23 @@ All notable changes to HA Wrapped. The format follows
 Planned for 1.1: video export, recaps in the Media panel and fixes from 1.0 (milestone
 "1.1: Video and media").
 
+### Added
+
+- Fun lines for the busiest and quietest day, days someone was home, temperature and humidity
+  ranges, and personal cards (actions, days home and away, longest trip, steps, calendar). The
+  busiest-hour line now says how many changes happened in that hour (#95).
+- Recaps record the engine revision that made them, so the app can tell when one is out of date
+  (#94).
+
+### Fixed
+
+- One TV seen through several integrations is ranked once, under its device name, with its
+  largest value rather than a sum (#91).
+- Device energy meters inside another meter (a PC behind a UPS) are subtracted from it, as the
+  Energy dashboard does, so nothing is counted twice (#92).
+- Personality strengths are log-scaled and capped, so one runaway count no longer decides the
+  personality, and "Integrations added" no longer counts helpers or ignored discoveries (#93).
+
 ### Changed
 
 - An inline story on a dashboard card shows only its controls underneath. "Open Wrapped" is in

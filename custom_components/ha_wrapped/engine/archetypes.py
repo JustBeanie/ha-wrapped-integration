@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import math
 
 from .fun import LUNCH_HOURS, MORNING_HOURS, NIGHT_HOURS, span
 from .types import Fact, PeriodContext
@@ -31,6 +32,15 @@ MIN_HOME_DAYS = 14
 MIN_COMPARISON_COVERAGE = 0.9
 MAX_TRAITS = 2
 HOUR_TRAIT_STRENGTH = 1.0
+# Strength is "how far past the threshold", which grows without bound for counts: 191
+# integrations scored 19x and swamped everything. Log-scale it and cap it, so a
+# personality wins on balance rather than on one runaway count.
+MAX_STRENGTH = 3.0
+
+
+def balanced(strength: float) -> float:
+    """1x the threshold -> 1, 2x -> 2, 4x or more -> 3."""
+    return min(MAX_STRENGTH, 1 + math.log2(max(1.0, strength)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +62,7 @@ def choose(ctx: PeriodContext, facts: list[Fact]) -> dict[str, object] | None:
     if not traits:
         return None
     # Stable: equal strengths keep the table order.
-    ranked = sorted(traits, key=lambda trait: -trait.strength)
+    ranked = sorted(traits, key=lambda trait: -balanced(trait.strength))
     best = ranked[0]
     return {
         "headline": best.headline,
@@ -184,13 +194,15 @@ def _homebody_house(facts: list[Fact], by_id: dict[str, Fact]) -> Trait | None:
     )
 
 
+# Table order breaks ties at MAX_STRENGTH: how the home behaved all year comes before how
+# much was added to it.
 HOME_RULES: tuple[Rule, ...] = (
-    _gadgets,
     _automator,
     _energy_saver,
     _couch,
     _spotless,
     _firehose,
+    _gadgets,
     _homebody_house,
     _hour_trait,
 )

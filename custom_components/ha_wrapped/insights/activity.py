@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 from typing import Any
 
@@ -99,29 +99,50 @@ def _ranked_entities(
     *,
     predicate: Callable[[EntityActivity], bool],
     value: Callable[[EntityActivity], float],
+    by_device: bool = False,
 ) -> list[Fact]:
     ranked = sorted(
         (item for item in ctx.inputs.activity.values() if predicate(item) and value(item) > 0),
         key=lambda item: (-value(item), item.entity_id),
     )
-    items = ranked[:5]
-    if not items:
-        return []
-    return _fact(
-        ctx,
-        insight_id,
-        value(items[0]),
-        unit,
-        label,
-        ranking=[
+    rows: list[dict[str, Any]] = (
+        merge_by_device(ctx, [(item.entity_id, item.name, value(item), None) for item in ranked])
+        if by_device
+        else [
             {
                 "label": ctx.name(item.entity_id, item.name),
                 "value": value(item),
                 "subject": item.entity_id,
             }
-            for item in items
-        ],
-    )
+            for item in ranked
+        ]
+    )[:5]
+    if not rows:
+        return []
+    return _fact(ctx, insight_id, float(rows[0]["value"]), unit, label, ranking=rows)
+
+
+def merge_by_device(
+    ctx: PeriodContext, rows: Sequence[tuple[str, str, float, str | None]]
+) -> list[dict[str, Any]]:
+    """One row per physical device (and source): (entity_id, name, value, source) in.
+
+    Several entities of one device overlap (a TV via Cast, ADB and its own integration), so
+    a device keeps its largest value, never a sum, and rows carry the device's name.
+    Rows must arrive sorted by value, largest first.
+    """
+    merged: dict[tuple[str, str | None], dict[str, Any]] = {}
+    for entity_id, name, value, source in rows:
+        key, device = ctx.group(entity_id)
+        if (key, source) in merged:
+            continue
+        base = device or ctx.name(entity_id, name)
+        merged[key, source] = {
+            "label": f"{base}: {source}" if source else base,
+            "value": value,
+            "subject": entity_id,
+        }
+    return sorted(merged.values(), key=lambda row: (-row["value"], row["label"]))
 
 
 def most_toggled(ctx: PeriodContext) -> list[Fact]:
@@ -161,6 +182,7 @@ def media_played(ctx: PeriodContext) -> list[Fact]:
         "hours",
         predicate=lambda item: item.entity_id.startswith("media_player."),
         value=lambda item: item.seconds.get("playing", 0) / 3600,
+        by_device=True,
     )
 
 

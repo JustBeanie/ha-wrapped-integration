@@ -404,7 +404,9 @@ def test_home_archetypes_need_valid_comparisons() -> None:
     assert choose(ctx, [share])["headline"] == "Tireless Automator"
     assert choose(ctx, [replace(share, details={"observed_changes": 99})]) is None
     gadget = replace(fact, insight_id="devices_added", value=5)
-    assert choose(ctx, [gadget, share, fact])["headline"] == "Gadget Collector"
+    # Ties keep the table order, which puts behaviour before inventory counts.
+    assert choose(ctx, [gadget, share, fact])["headline"] == "Tireless Automator"
+    assert choose(ctx, [gadget])["headline"] == "Gadget Collector"
 
 
 async def test_manual_share_default_off_and_unanimous_consent(hass: HomeAssistant) -> None:
