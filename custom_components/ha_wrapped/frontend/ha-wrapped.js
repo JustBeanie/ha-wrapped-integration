@@ -2284,6 +2284,9 @@ var ut = class extends N {
       }
       .stage {
         position: relative;
+        /* An entering slide starts offset and tilted; it must never widen the page. */
+        overflow-x: clip;
+        overflow-clip-margin: 6px;
       }
 
       /* Colour worlds. */

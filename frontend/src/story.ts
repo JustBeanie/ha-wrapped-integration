@@ -95,6 +95,9 @@ export class WrappedStory extends LitElement {
       }
       .stage {
         position: relative;
+        /* An entering slide starts offset and tilted; it must never widen the page. */
+        overflow-x: clip;
+        overflow-clip-margin: 6px;
       }
 
       /* Colour worlds. */
