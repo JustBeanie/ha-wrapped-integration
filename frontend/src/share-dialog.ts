@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import type { StoryCard } from "./types.js";
+import type { SaveToMedia, StoryCard } from "./types.js";
 import {
   drawCard,
   drawGrid,
@@ -14,6 +14,8 @@ export class WrappedShare extends LitElement {
     cards: { attribute: false },
     language: { type: String },
     footer: { type: String },
+    save: { attribute: false },
+    _saved: { state: true },
     _names: { state: true },
     _grid: { state: true },
     _url: { state: true },
@@ -24,6 +26,10 @@ export class WrappedShare extends LitElement {
   card: StoryCard | undefined;
   language = "en";
   footer = "HA Wrapped";
+  /** Present when the image can be saved to the Media panel. */
+  save: SaveToMedia | undefined;
+  private _saved: "" | "saving" | "saved" = "";
+  private _title = "";
   private _names = false;
   private _grid = false;
   private _url = "";
@@ -119,6 +125,7 @@ export class WrappedShare extends LitElement {
     // never shares pixels or encoder state with the newest one.
     const canvas = document.createElement("canvas");
     useThemeFont(this);
+    this._saved = "";
     let drawn: string[];
     if (this._grid) {
       const summary = this._summary;
@@ -126,19 +133,12 @@ export class WrappedShare extends LitElement {
       const copies = this.cards
         .filter((item) => ids.includes(item.id))
         .map((item) => shareCopy(item, this._names, this.language, this.cards));
-      drawn = drawGrid(
-        canvas,
-        summary?.headline ?? "My year at a glance",
-        copies,
-        this.footer,
-      );
+      this._title = summary?.headline ?? "My year at a glance";
+      drawn = drawGrid(canvas, this._title, copies, this.footer);
     } else {
-      drawn = drawCard(
-        canvas,
-        shareCopy(card, this._names, this.language, this.cards),
-        this.footer,
-        this.language,
-      );
+      const copy = shareCopy(card, this._names, this.language, this.cards);
+      this._title = copy.headline;
+      drawn = drawCard(canvas, copy, this.footer, this.language);
     }
     let blob: Blob;
     try {
@@ -160,6 +160,22 @@ export class WrappedShare extends LitElement {
       ? "summary"
       : (this.card?.insight_id ?? this.card?.id ?? "card");
     return `ha-wrapped-${base.replace(/[^a-z0-9_-]/gi, "-")}.png`;
+  }
+
+  private async _saveToMedia(): Promise<void> {
+    const blob = this._blob;
+    if (!blob || !this.save) return;
+    const attempt = this._drawing;
+    this._saved = "saving";
+    this._error = "";
+    try {
+      await this.save(blob, { title: this._title, names: this._names });
+      if (attempt === this._drawing) this._saved = "saved";
+    } catch (err) {
+      if (attempt !== this._drawing) return;
+      this._saved = "";
+      this._error = err instanceof Error ? err.message : String(err);
+    }
   }
 
   private _download(): void {
@@ -204,7 +220,13 @@ export class WrappedShare extends LitElement {
           : html`<p class="note">Drawing the image…</p>`
       }
       <fieldset>
-        <legend class="note">Made on this device. Nothing is uploaded.</legend>
+        <legend class="note">
+          ${
+            this.save
+              ? "Made on this device. Nothing is uploaded unless you save it to Media."
+              : "Made on this device. Nothing is uploaded."
+          }
+        </legend>
         <label
           ><input
             type="checkbox"
@@ -231,6 +253,13 @@ export class WrappedShare extends LitElement {
         }
       </fieldset>
       ${this._error ? html`<p role="alert">${this._error}</p>` : nothing}
+      ${
+        this._saved === "saved"
+          ? html`<p role="status" class="note">
+              Saved to Media. Find it under Media → HA Wrapped.
+            </p>`
+          : nothing
+      }
       <div class="actions">
         <button
           @click=${() => {
@@ -247,6 +276,18 @@ export class WrappedShare extends LitElement {
                 }}
               >
                 Share
+              </button>`
+            : nothing
+        }
+        ${
+          this.save
+            ? html`<button
+                ?disabled=${!this._url || this._saved !== ""}
+                @click=${async () => {
+                  await this._saveToMedia();
+                }}
+              >
+                ${this._saved === "saving" ? "Saving…" : "Save to Media"}
               </button>`
             : nothing
         }

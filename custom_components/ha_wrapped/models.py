@@ -280,6 +280,9 @@ class JobManager:
         self.work_lock = asyncio.Lock()
         self.rollup_storage = RollupStorage(hass, entry.entry_id)
         self.observation_storage = ObservationStorage(hass, entry.entry_id)
+        from .media_library import MediaLibrary  # noqa: PLC0415 -- it imports RecapKey from here
+
+        self.media = MediaLibrary(hass, entry.entry_id)
         self.checkpoint_storage = CheckpointStorage(hass, entry.entry_id)
         self.recovery_storage = RecoveryStorage(hass, entry.entry_id)
         self._pending: PendingGeneration | None = None
@@ -462,6 +465,7 @@ class JobManager:
                 await self._storage.purge_user(user_id)
                 await self.rollup_storage.purge_user(user_id)
                 await self.observation_storage.purge_user(user_id)
+                await self.media.async_purge(user_id=user_id)
                 await self.checkpoint_storage.remove()
                 await self.recovery_storage.clear()
                 self._pending = None

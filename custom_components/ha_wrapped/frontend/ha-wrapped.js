@@ -2169,6 +2169,30 @@ var vt = class extends j {
 			e === this._session && (this._pending = !1);
 		}
 	}
+	_saveMedia() {
+		let e = this.hass;
+		if (!e?.fetchWithAuth) return;
+		if (this._saver?.hass === e) return this._saver.save;
+		let t = e.fetchWithAuth.bind(e), n = async (e, { title: n, names: r }) => {
+			let i = new URLSearchParams({
+				scope: this.scope,
+				year: String(this.request.year),
+				title: n,
+				names: r ? "1" : "0"
+			});
+			this.request.month !== void 0 && i.set("month", String(this.request.month)), this.request.start && i.set("start", this.request.start), this.request.end && i.set("end", this.request.end);
+			let a = await t(`/api/ha_wrapped/media?${i.toString()}`, {
+				method: "POST",
+				body: e,
+				headers: { "Content-Type": e.type }
+			});
+			if (!a.ok) throw Error(a.status === 413 ? "That file is too large to save to Media." : "This image could not be saved to Media. Try again.");
+		};
+		return this._saver = {
+			hass: e,
+			save: n
+		}, n;
+	}
 	_openLink(e) {
 		return C`<a
       class="open"
@@ -2209,6 +2233,7 @@ var vt = class extends j {
                 .suspended=${this.suspended}
                 .controls=${this.controls}
                 .autoplay=${this.autoplay}
+                .saveMedia=${this._saveMedia()}
                 >${ut(e) ? C`<label slot="menu">
                         <input
                           type="checkbox"
@@ -2373,6 +2398,7 @@ var vt = class extends j {
 			suspended: { type: Boolean },
 			controls: { type: String },
 			autoplay: { type: Boolean },
+			saveMedia: { attribute: !1 },
 			_index: { state: !0 },
 			_playing: { state: !0 },
 			_systemReduced: { state: !0 },
@@ -3139,6 +3165,7 @@ var vt = class extends j {
       ${this.controls === "none" ? E : this._controls(e, t)}
       <ha-wrapped-share
         .cards=${this.cards}
+        .save=${this.saveMedia}
         language=${this.language}
       ></ha-wrapped-share>
     </div>`;
@@ -3516,13 +3543,15 @@ var Ut = (e) => new Promise((t, n) => {
 	}, "image/png");
 }), Wt = class extends j {
 	constructor(...e) {
-		super(...e), this.cards = [], this.language = "en", this.footer = "HA Wrapped", this._names = !1, this._grid = !1, this._url = "", this._alt = "", this._error = "", this._drawing = 0;
+		super(...e), this.cards = [], this.language = "en", this.footer = "HA Wrapped", this._saved = "", this._title = "", this._names = !1, this._grid = !1, this._url = "", this._alt = "", this._error = "", this._drawing = 0;
 	}
 	static {
 		this.properties = {
 			cards: { attribute: !1 },
 			language: { type: String },
 			footer: { type: String },
+			save: { attribute: !1 },
+			_saved: { state: !0 },
 			_names: { state: !0 },
 			_grid: { state: !0 },
 			_url: { state: !0 },
@@ -3601,12 +3630,15 @@ var Ut = (e) => new Promise((t, n) => {
 		let t = ++this._drawing;
 		this._error = "";
 		let n = document.createElement("canvas");
-		Lt(this);
+		Lt(this), this._saved = "";
 		let r;
 		if (this._grid) {
 			let e = this._summary, t = e?.card_ids ?? [], i = this.cards.filter((e) => t.includes(e.id)).map((e) => Nt(e, this._names, this.language, this.cards));
-			r = Ht(n, e?.headline ?? "My year at a glance", i, this.footer);
-		} else r = Vt(n, Nt(e, this._names, this.language, this.cards), this.footer, this.language);
+			this._title = e?.headline ?? "My year at a glance", r = Ht(n, this._title, i, this.footer);
+		} else {
+			let t = Nt(e, this._names, this.language, this.cards);
+			this._title = t.headline, r = Vt(n, t, this.footer, this.language);
+		}
 		let i;
 		try {
 			i = await Ut(n);
@@ -3618,6 +3650,21 @@ var Ut = (e) => new Promise((t, n) => {
 	}
 	get _filename() {
 		return `ha-wrapped-${(this._grid ? "summary" : this.card?.insight_id ?? this.card?.id ?? "card").replace(/[^a-z0-9_-]/gi, "-")}.png`;
+	}
+	async _saveToMedia() {
+		let e = this._blob;
+		if (!e || !this.save) return;
+		let t = this._drawing;
+		this._saved = "saving", this._error = "";
+		try {
+			await this.save(e, {
+				title: this._title,
+				names: this._names
+			}), t === this._drawing && (this._saved = "saved");
+		} catch (e) {
+			if (t !== this._drawing) return;
+			this._saved = "", this._error = e instanceof Error ? e.message : String(e);
+		}
 	}
 	_download() {
 		if (!this._url) return;
@@ -3644,7 +3691,9 @@ var Ut = (e) => new Promise((t, n) => {
       <h2 id="share-title">Share image</h2>
       ${this._url ? C`<img src=${this._url} alt=${this._alt} />` : C`<p class="note">Drawing the image…</p>`}
       <fieldset>
-        <legend class="note">Made on this device. Nothing is uploaded.</legend>
+        <legend class="note">
+          ${this.save ? "Made on this device. Nothing is uploaded unless you save it to Media." : "Made on this device. Nothing is uploaded."}
+        </legend>
         <label
           ><input
             type="checkbox"
@@ -3665,6 +3714,9 @@ var Ut = (e) => new Promise((t, n) => {
               >` : E}
       </fieldset>
       ${this._error ? C`<p role="alert">${this._error}</p>` : E}
+      ${this._saved === "saved" ? C`<p role="status" class="note">
+              Saved to Media. Find it under Media → HA Wrapped.
+            </p>` : E}
       <div class="actions">
         <button
           @click=${() => {
@@ -3679,6 +3731,14 @@ var Ut = (e) => new Promise((t, n) => {
 		}}
               >
                 Share
+              </button>` : E}
+        ${this.save ? C`<button
+                ?disabled=${!this._url || this._saved !== ""}
+                @click=${async () => {
+			await this._saveToMedia();
+		}}
+              >
+                ${this._saved === "saving" ? "Saving…" : "Save to Media"}
               </button>` : E}
         <button
           class="primary"

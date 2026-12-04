@@ -21,6 +21,8 @@ from .const import (
     ISSUE_UNSUPPORTED_SCHEMA,
     SUPPORTED_SCHEMA_VERSIONS,
 )
+from .media_http import async_register_views
+from .media_library import MediaLibrary
 from .models import JobManager, WrappedConfigEntry, WrappedData
 from .narration import async_check_entity as async_check_ai_entity
 from .notifications import NotificationCoordinator, NotificationPreferences
@@ -103,6 +105,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
     entry.async_on_unload(rollups.async_stop)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await async_register_frontend(hass, bundle_url)
+    async_register_views(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await observations.async_configure()
     rollups.async_configure()
@@ -181,3 +184,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     await RecoveryStorage(hass, entry.entry_id).remove()
     await ScheduleStorage(hass, entry.entry_id).remove()
     await NotificationPreferences(hass, entry.entry_id).remove()
+    await MediaLibrary(hass, entry.entry_id).async_remove()

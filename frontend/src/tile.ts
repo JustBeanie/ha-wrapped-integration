@@ -18,6 +18,7 @@ import type {
   Job,
   PeriodRequest,
   Recap,
+  SaveToMedia,
   Scope,
   StoryCard,
 } from "./types.js";
@@ -320,6 +321,38 @@ export class WrappedTile extends LitElement {
       if (session === this._session) this._pending = false;
     }
   }
+  /** Same array between renders; absent where the frontend can't make authenticated uploads. */
+  private _saver: { hass: HomeAssistant; save: SaveToMedia } | undefined;
+  private _saveMedia(): SaveToMedia | undefined {
+    const hass = this.hass;
+    if (!hass?.fetchWithAuth) return undefined;
+    if (this._saver?.hass === hass) return this._saver.save;
+    const fetchWithAuth = hass.fetchWithAuth.bind(hass);
+    const save: SaveToMedia = async (file, { title, names }) => {
+      const query = new URLSearchParams({
+        scope: this.scope,
+        year: String(this.request.year),
+        title,
+        names: names ? "1" : "0",
+      });
+      if (this.request.month !== undefined)
+        query.set("month", String(this.request.month));
+      if (this.request.start) query.set("start", this.request.start);
+      if (this.request.end) query.set("end", this.request.end);
+      const response = await fetchWithAuth(
+        `/api/ha_wrapped/media?${query.toString()}`,
+        { method: "POST", body: file, headers: { "Content-Type": file.type } },
+      );
+      if (!response.ok)
+        throw new Error(
+          response.status === 413
+            ? "That file is too large to save to Media."
+            : "This image could not be saved to Media. Try again.",
+        );
+    };
+    this._saver = { hass, save };
+    return save;
+  }
   private _openLink(slot?: string): TemplateResult {
     return html`<a
       class="open"
@@ -375,6 +408,7 @@ export class WrappedTile extends LitElement {
                 .suspended=${this.suspended}
                 .controls=${this.controls}
                 .autoplay=${this.autoplay}
+                .saveMedia=${this._saveMedia()}
                 >${
                   hasNarration(recap)
                     ? html`<label slot="menu">

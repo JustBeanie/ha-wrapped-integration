@@ -10,7 +10,7 @@ import {
 import { keyed } from "lit/directives/keyed.js";
 import { brand } from "./styles.js";
 import { visual } from "./visuals.js";
-import type { StoryCard } from "./types.js";
+import type { SaveToMedia, StoryCard } from "./types.js";
 import { archetypeKicker, introYear, worldName, worldOf } from "./worlds.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { WrappedShare } from "./share-dialog.js";
@@ -37,6 +37,7 @@ export class WrappedStory extends LitElement {
     suspended: { type: Boolean },
     controls: { type: String },
     autoplay: { type: Boolean },
+    saveMedia: { attribute: false },
     _index: { state: true },
     _playing: { state: true },
     _systemReduced: { state: true },
@@ -662,6 +663,8 @@ export class WrappedStory extends LitElement {
   suspended = false;
   controls: "playback" | "none" = "playback";
   autoplay = false;
+  /** Offered in the share dialog when the recap can be saved to the Media panel. */
+  saveMedia: SaveToMedia | undefined;
   private _index = 0;
   private _playing = false;
   private _systemReduced = false;
@@ -969,6 +972,7 @@ export class WrappedStory extends LitElement {
       ${this.controls === "none" ? nothing : this._controls(card, last)}
       <ha-wrapped-share
         .cards=${this.cards}
+        .save=${this.saveMedia}
         language=${this.language}
       ></ha-wrapped-share>
     </div>`;

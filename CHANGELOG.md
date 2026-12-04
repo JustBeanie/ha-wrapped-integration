@@ -11,6 +11,10 @@ Planned for 1.1: video export, recaps in the Media panel and fixes from 1.0 (mil
 
 ### Added
 
+- **Save to Media:** the share dialog can save the image to Home Assistant's Media panel, under
+  **Media → HA Wrapped**, in a folder per recap. Each saved image is shown only to people who
+  may open its recap, and opting out or removing the integration deletes them (#90).
+
 - Fun lines for the busiest and quietest day, days someone was home, temperature and humidity
   ranges, and personal cards (actions, days home and away, longest trip, steps, calendar). The
   busiest-hour line now says how many changes happened in that hour (#95).

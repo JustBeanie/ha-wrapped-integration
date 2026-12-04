@@ -20,7 +20,15 @@ export interface HomeAssistant {
   user: HassUser;
   connection: HassConnection;
   language: string;
+  /** Authenticated fetch against Home Assistant's REST API (the real frontend provides it). */
+  fetchWithAuth?: (path: string, init?: RequestInit) => Promise<Response>;
 }
+
+/** Save a drawn share image (or video) to the Media panel under the current recap. */
+export type SaveToMedia = (
+  file: Blob,
+  details: { title: string; names: boolean },
+) => Promise<void>;
 
 export type Scope = "home" | "user";
 
