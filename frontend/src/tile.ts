@@ -31,6 +31,8 @@ export class WrappedTile extends LitElement {
     mode: { type: String },
     canGenerate: { type: Boolean, attribute: "can-generate" },
     suspended: { type: Boolean },
+    controls: { type: String },
+    autoplay: { type: Boolean },
     _recap: { state: true },
     _job: { state: true },
     _error: { state: true },
@@ -124,6 +126,8 @@ export class WrappedTile extends LitElement {
   mode: "teaser" | "story" = "teaser";
   canGenerate = false;
   suspended = false;
+  controls: "playback" | "none" = "playback";
+  autoplay = false;
   private _recap: Recap | null = null;
   private _job: Job | null = null;
   private _error = "";
@@ -322,6 +326,8 @@ export class WrappedTile extends LitElement {
                 .cards=${this._storyCards(recap)}
                 .language=${this.hass?.language ?? "en"}
                 .suspended=${this.suspended}
+                .controls=${this.controls}
+                .autoplay=${this.autoplay}
                 >${
                   hasNarration(recap)
                     ? html`<label slot="menu">
@@ -359,7 +365,8 @@ export class WrappedTile extends LitElement {
       }
       <div class="actions">
         ${
-          this.canGenerate && !(recap && this.mode === "story" && !this._loading)
+          this.canGenerate &&
+          !(recap && this.mode === "story" && !this._loading)
             ? this._generateButton(busy)
             : nothing
         }

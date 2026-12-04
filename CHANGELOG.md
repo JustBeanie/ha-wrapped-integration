@@ -9,6 +9,16 @@ All notable changes to HA Wrapped. The format follows
 Planned for 1.0.0: fixes from testing 0.6.0 on real installs, the brands entry and the
 HACS default listing.
 
+### Added
+
+- Dashboard card options for inline stories: `controls: none` hides every button, and
+  `autoplay: true` plays on load and loops. Both are in the visual editor.
+
+### Changed
+
+- Share images now match the story: the card's own colour world, glows and ring, the outlined
+  year on the intro, fun lines, personality badges, and low and high values on comparisons.
+
 ## [0.6.0] - 2026-12-04
 
 A second pre-release for testing on real installs: the fun pass and fixes found on a real home.

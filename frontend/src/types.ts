@@ -184,6 +184,10 @@ export interface CardConfig {
   type: string;
   scope?: Scope | "me";
   mode?: "teaser" | "story";
+  /** Inline story only: playback buttons with a ⋯ menu (default), or no controls at all. */
+  controls?: "playback" | "none";
+  /** Inline story only: play on load and loop, for wall tablets. */
+  autoplay?: boolean;
   period?: PeriodRequest;
 }
 

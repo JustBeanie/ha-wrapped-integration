@@ -11,9 +11,7 @@ const open = async (page: Page, url = "/preview.html"): Promise<void> => {
   await page.clock.install({ time: new Date("2026-12-03T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-12-03T12:00:01Z"));
   await page.goto(url);
-  await expect(
-    await regenerate(page),
-  ).toBeVisible();
+  await expect(await regenerate(page)).toBeVisible();
   await page.evaluate(() => {
     window.fixture.generationDelay(180_000);
     window.fixture.stopDelay(1000);
@@ -54,9 +52,7 @@ for (const [surface, url, headline] of [
         "Stopping generation. Waiting for current work to finish.",
       ),
     ).toBeVisible();
-    await expect(
-      await regenerate(page),
-    ).toBeDisabled();
+    await expect(await regenerate(page)).toBeDisabled();
     await expect(
       page.getByRole("heading", { name: headline, exact: true }),
     ).toBeVisible();
@@ -64,9 +60,7 @@ for (const [surface, url, headline] of [
     await expect(
       page.getByText("Generation stopped.", { exact: true }),
     ).toBeVisible();
-    await expect(
-      await regenerate(page),
-    ).toBeEnabled();
+    await expect(await regenerate(page)).toBeEnabled();
     const calls = await page.evaluate(() =>
       window.fixture.calls.filter((call) => call.type === "ha_wrapped/cancel"),
     );
@@ -142,9 +136,7 @@ test("final publication disables stopping and successful publication refreshes t
     });
   });
   await expect(page.getByText("Recap ready.", { exact: true })).toBeVisible();
-  await expect(
-    await regenerate(page),
-  ).toBeEnabled();
+  await expect(await regenerate(page)).toBeEnabled();
   expect(
     await page.evaluate(() =>
       window.fixture.calls.filter((call) => call.type === "ha_wrapped/cancel"),
@@ -271,9 +263,7 @@ test("a delayed generation response cannot restore generating after a ready push
   await expect(
     page.getByRole("button", { name: "Stop generation", exact: true }),
   ).toHaveCount(0);
-  await expect(
-    await regenerate(page),
-  ).toBeEnabled();
+  await expect(await regenerate(page)).toBeEnabled();
 });
 
 test("a newly mounted story hydrates an existing resumed job", async ({

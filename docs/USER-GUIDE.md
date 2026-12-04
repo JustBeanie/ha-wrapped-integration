@@ -189,6 +189,8 @@ write is retried at the next startup or nightly run.
 type: custom:ha-wrapped-card
 scope: home   # home or me; user remains a supported alias for me
 mode: teaser # teaser or story
+controls: playback # story only: playback (default) or none
+autoplay: false    # story only: play on load and loop
 period:
   year: 2025
 ```
@@ -198,6 +200,12 @@ Leaving `period` out uses the integration's default year. Add `month: 3` for Mar
 `start` and `end` dates for a custom period. Custom `end` is exclusive, so February 2025 uses
 `start: '2025-02-01'` and `end: '2025-03-01'`. Custom periods are limited to 366 days.
 The card shows nothing to a user who isn't allowed to see that recap.
+
+In an inline story, `controls: playback` shows Previous, Play and Next with the ⋯ menu.
+`controls: none` hides every button, including the menu, so Share image and Regenerate recap are
+only on the HA Wrapped page; tap, swipe and the arrow keys still move between cards.
+`autoplay: true` starts playing when the card loads and loops back to the first card, which suits
+a wall tablet. Reduced motion still stops automatic playback.
 
 ## Reading a story
 

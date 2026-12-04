@@ -67,6 +67,11 @@ export class WrappedCard extends LitElement {
     if (config.mode !== undefined && !["teaser", "story"].includes(config.mode))
       throw new Error("Choose mode teaser or story.");
     if (
+      config.controls !== undefined &&
+      !["playback", "none"].includes(config.controls)
+    )
+      throw new Error("Choose controls playback or none.");
+    if (
       config.period &&
       (!Number.isInteger(config.period.year) || config.period.year < 2000)
     )
@@ -139,6 +144,8 @@ export class WrappedCard extends LitElement {
           scope=${scope}
           .request=${this._config.period ?? { year: info.default_year }}
           mode=${this._config.mode ?? "teaser"}
+          .controls=${this._config.controls ?? "playback"}
+          .autoplay=${this._config.autoplay ?? false}
           ?can-generate=${scope === "user" || info.can_generate_home}
         ></ha-wrapped-tile>
         <a
@@ -167,6 +174,15 @@ export class WrappedCardEditor extends LitElement {
       flex-direction: column;
       gap: 8px;
       margin: 16px 0;
+    }
+    label.check {
+      flex-direction: row;
+      align-items: center;
+    }
+    label.check input {
+      width: 20px;
+      height: 20px;
+      padding: 0;
     }
     select,
     input {
@@ -219,6 +235,35 @@ export class WrappedCardEditor extends LitElement {
           <option value="story">Inline story</option>
         </select></label
       >
+      ${
+        this._config.mode === "story"
+          ? html`<label
+                >Controls<select
+                  .value=${this._config.controls ?? "playback"}
+                  @change=${(e: Event) => {
+                    this._change({
+                      controls: (e.target as HTMLSelectElement).value as
+                        "playback" | "none",
+                    });
+                  }}
+                >
+                  <option value="playback">Playback buttons</option>
+                  <option value="none">None (tap and swipe only)</option>
+                </select></label
+              >
+              <label class="check"
+                ><input
+                  type="checkbox"
+                  .checked=${this._config.autoplay ?? false}
+                  @change=${(e: Event) => {
+                    this._change({
+                      autoplay: (e.target as HTMLInputElement).checked,
+                    });
+                  }}
+                />Autoplay and loop</label
+              >`
+          : nothing
+      }
       <label
         >Period<select
           .value=${this._config.period?.start ? "custom" : this._config.period?.month ? "month" : "year"}
