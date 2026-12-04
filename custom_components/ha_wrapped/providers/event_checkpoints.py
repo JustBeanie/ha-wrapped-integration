@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.checkpoints import CheckpointSession, digest
 from custom_components.ha_wrapped.engine.types import Inputs, Period, PeriodContext
-from custom_components.ha_wrapped.work import async_recorder, async_worker
+from custom_components.ha_wrapped.work import async_pace, async_recorder, async_worker
 
 from .access import SourcePolicy
 from .recorder_queries import EVENT_TYPES
@@ -139,7 +139,7 @@ async def collect(
                 )
                 stop = min(midnight.astimezone(cursor.tzinfo), right)
                 await async_recorder(hass, query, partial, cursor, stop)
-                await asyncio.sleep(0)
+                await async_pace()
                 cursor = stop
             restored = partial.inputs
             if cacheable:

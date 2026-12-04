@@ -22,7 +22,7 @@ from custom_components.ha_wrapped.engine.types import (
     PeriodContext,
 )
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
-from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
+from custom_components.ha_wrapped.work import async_pace, async_recorder, work_checkpoint
 
 from . import recorder_helpers as history
 from .access import SourcePolicy
@@ -230,7 +230,7 @@ class ActivityProvider:
             await async_recorder(
                 self.hass, self._sql_changes, ctx, ids[offset : offset + ENTITY_BATCH], start, end
             )
-            await asyncio.sleep(0)
+            await async_pace()
         if events and self.policy.scope == "home" and not self.manual_only:
             await async_recorder(self.hass, self._sql_events, ctx, start, end)
 
@@ -634,10 +634,10 @@ class ActivityProvider:
                         span.end,
                         span.session_start,
                     )
-                    await asyncio.sleep(0)
+                    await async_pace()
             if self.policy.scope == "home":
                 await async_recorder(self.hass, self._logbook, ctx, cursor, stop)
-            await asyncio.sleep(0)
+            await async_pace()
             cursor = stop
 
     def _history(

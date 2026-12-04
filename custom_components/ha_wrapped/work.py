@@ -75,3 +75,13 @@ async def async_worker[T](
 async def async_recorder[T](hass: HomeAssistant, target: Callable[..., T], *args: object) -> T:
     """Join a query on the recorder's own executor before propagating task cancellation."""
     return await async_worker(hass, target, *args, recorder=True)
+
+
+# SPEC §5.2: a short pause after each recorder chunk lets the recorder commit its own writes
+# between our reads. Tuned against the §9 budgets in #33; tests set it to 0.
+CHUNK_PAUSE = 0.01
+
+
+async def async_pace() -> None:
+    """Yield the event loop and leave the recorder executor idle between read chunks."""
+    await asyncio.sleep(CHUNK_PAUSE)

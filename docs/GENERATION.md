@@ -395,16 +395,39 @@ Browser regressions cover optional selection, keyboard focus during saving, roll
 empty/error recovery, account changes, privacy revocation and exact notification links. These are
 separate from physical Companion app delivery and native-webview checks.
 
+## Calendar checkpoints
+
+Selected calendars (S11) are read in local-month windows, each split into requests of at most
+seven days, and events are partitioned by their start, so an event is counted once. Every
+completed month saves two integers per calendar, the start count and the number of events
+with an unusable naive start, under source key `S11` in the same privacy/version checkpoint
+session. Titles, descriptions, locations, attendees and calendar names are never saved; the
+name is read again on each run. The fingerprint covers the calendar, the requested period
+and the exact month bounds. The live month is always read again. A calendar that fails
+mid-period is reported unavailable for that attempt, but the months it completed are kept,
+so a retry reads only the rest. A checkpoint storage failure adds `S11.checkpoints` and the
+calendar is read directly.
+
+## Recorder pacing and concurrency
+
+After every recorder chunk (a statistics week, a SQL activity or event day/entity batch, a
+household span or a presence helper window) the job waits `CHUNK_PAUSE` (10 ms) before the
+next read, so the recorder's own commits never queue behind a stream of our queries
+(SPEC §5.2). Pure CPU loops still only yield. The value is tuned against the §9 budgets in
+issue #33. Concurrency is bounded by construction: one job runs at a time, and inside it
+providers and insights run one after another, each read on the recorder executor and joined
+before the next starts. Nothing reads the recorder in parallel, so no semaphore is needed.
+
 ## Remaining M5 work
 
 The frontend Stop controls, native status sensor and fresh-process recovery verifier are implemented.
 Jobs are currently
 in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
 persist, allowing a new authorized attempt after restart.
-Issue #29 still tracks caching the other source reductions. Read execution limits are implemented;
-other source/entity/month checkpoint coverage remains incomplete. SQL activity and event counts
-now reuse completed requested monthly windows; mutable registries and selected API inventories
-continue to be probed fresh.
+Every source that reads history now checkpoints completed months (issue #29): statistics,
+SQL activity and event counts, owned presence, phone activity, household presence and selected
+calendars. Mutable registries, energy preferences, users, backups and to-do lists are in-memory
+or current-state reads and are probed fresh on every attempt.
 Neither cancellation nor checkpoint reuse establishes the large-instance performance budgets
 in issue #33.
 
