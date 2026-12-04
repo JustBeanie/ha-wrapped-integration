@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/MILESTONES.md"><img src="https://img.shields.io/badge/status-early%20preview-FFB627?style=flat-square" alt="Status: early preview"></a>
+  <a href="https://github.com/JustBeanie/ha-wrapped-integration/releases"><img src="https://img.shields.io/github/v/release/JustBeanie/ha-wrapped-integration?style=flat-square&color=FFB627" alt="Latest release"></a>
   <a href="https://developers.home-assistant.io/docs/core/integration-quality-scale/"><img src="https://img.shields.io/badge/quality-platinum-8E9AAF?style=flat-square&logo=homeassistant&logoColor=white" alt="Quality scale target: Platinum"></a>
   <img src="https://img.shields.io/badge/HACS-custom-41BDF5?style=flat-square" alt="HACS: custom">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-14213D?style=flat-square" alt="License: MIT"></a>
@@ -19,20 +19,23 @@
 recorded and turns it into a short story you swipe through: one for the whole home, and one for
 each person who lives there.
 
-> [!NOTE]
-> **Pre-release.** Home Wrapped, My Wrapped, share images and optional AI narration are built.
-> The 1.0 release on HACS is being prepared. See the [user guide](docs/USER-GUIDE.md), and follow
-> the [milestones](docs/MILESTONES.md) or the [issues](https://github.com/JustBeanie/ha-wrapped-integration/issues)
-> to see where it's at.
-
 <p align="center">
-  <img src="docs/images/panel-story.png" alt="The Wrapped sidebar panel showing a story card, &quot;Your biggest energy users&quot;, with three ranked rows and a coverage note" width="720">
+  <img src="docs/images/panel-story.png" alt="The Wrapped sidebar panel on a dark theme, showing the card &quot;Recorded script starts&quot; with five ranked scripts and the line &quot;That's about 2,374 script runs a day since Oct 20.&quot;" width="720">
 </p>
 <p align="center">
-  <img src="docs/images/phone-story.png" alt="The same story card on a phone" width="240">
-  <img src="docs/images/dashboard-card.png" alt="The Wrapped dashboard card showing 4,812 kWh from the grid in 2025" width="320">
+  <img src="docs/images/story-intro.png" alt="The intro card: &quot;Your Home Wrapped&quot; on coral with a large outlined 2026" width="360">
+  <img src="docs/images/story-energy.png" alt="Grid electricity imported: 2,153 kWh with a bar per month and &quot;About 22 kWh a day since Aug 29.&quot;" width="360">
 </p>
-<p align="center"><sub>Screenshots use the synthetic fixture home, not real household data.</sub></p>
+<p align="center">
+  <img src="docs/images/story-changes.png" alt="Recorded state changes: 14M, &quot;About 3.6 things changed every second since Oct 20.&quot;" width="360">
+  <img src="docs/images/story-personality.png" alt="The personality card: Gadget Collector, with badges for Tireless Automator and Spotless Floors" width="360">
+</p>
+<p align="center">
+  <img src="docs/images/phone-story.png" alt="The story on a phone" width="240">
+  <img src="docs/images/dashboard-card.png" alt="The Wrapped dashboard card playing the story inline" width="300">
+  <img src="docs/images/share-image.png" alt="A share image of the automation card with names hidden: Automation 1 to 5" width="240">
+</p>
+<p align="center"><sub>Screenshots are from the maintainer's own home's 2026 recap.</sub></p>
 
 ## What you'll get
 
@@ -53,7 +56,12 @@ each person who lives there.
 - **Seasonal recaps.** Automatic previews arrive on 1 December and final recaps on 1 January,
   using your home's timezone. Turn this off in the integration's options. Each person can opt in
   to a ready message on their own registered Companion app devices under **My Wrapped privacy**.
-- **Shareable.** Save any card as an image, with names hidden unless you choose to show them.
+- **Fun to watch.** Every topic has its own colour, slides move, numbers count up, and cards add
+  playful lines like "About 3.6 things changed every second". Your home even gets a personality:
+  Night Shift, Tireless Automator, Couch Command Center and more, only when the data backs it up.
+- **Shareable.** Save any card, or a grid of all of them, as an image that looks just like the
+  story, with names hidden unless you choose to show them.
+- **Wall-tablet ready.** The dashboard card can hide every button and autoplay on a loop.
 - **Built to a high bar.** It's written to Home Assistant's Platinum integration quality level:
   fully typed, fully tested, translated, with diagnostics and repairs.
 
@@ -90,6 +98,7 @@ your Companion app's existing delivery setup and contain a generic message and a
 | [M5 Polish](https://github.com/JustBeanie/ha-wrapped-integration/milestone/6) | Faster on big homes, share images, schedules |
 | [M6 AI narration](https://github.com/JustBeanie/ha-wrapped-integration/milestone/7) | Optional reworded cards through AI Task |
 | [M7 Release](https://github.com/JustBeanie/ha-wrapped-integration/milestone/8) | 1.0 on HACS for everyone |
+| [1.1 Video and media](https://github.com/JustBeanie/ha-wrapped-integration/milestone/9) | Export the story as a video, recaps in the Media panel, fixes from 1.0 |
 
 The full design is in the [spec](docs/SPEC.md).
 

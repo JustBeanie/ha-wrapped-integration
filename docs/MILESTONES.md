@@ -238,7 +238,7 @@ the story offers an AI/plain toggle. A repair covers a removed AI Task entity (#
 - [x] Name: HA Wrapped (SPEC §13)
 - [x] Licence: MIT, `LICENSE` added
 - [ ] `quality_scale.yaml` all done or exempt, CI green on minimum HA and latest beta
-- [ ] Docs pages for every Bronze–Gold docs rule; README screenshots from a fixture home, not real data
+- [ ] Docs pages for every Bronze–Gold docs rule; README screenshots from the maintainer's own home with his consent (2026-12-04), names reviewed; `tests/screenshots.spec.ts` regenerates them from a saved recap
 - [ ] Privacy review: no names, coordinates, tokens or entity IDs in exports, diagnostics or logs
 - [ ] Public links point at GitHub only; grep for `git.beanie.zip` before publishing
 - [ ] Brand images in the integration's `brand/` folder; `home-assistant/brands` PR opened
