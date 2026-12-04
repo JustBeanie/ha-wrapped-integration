@@ -161,7 +161,7 @@ async def generate(
             StatisticsProvider(hass, policy, checkpoints),
             phone,
             PersonalInventoryProvider(hass, policy, personal_sources or PersonalSources()),
-            ManualShareProvider(hass, policy, comparison_consent, rollup_storage),
+            ManualShareProvider(hass, policy, comparison_consent, rollup_storage, checkpoints),
         )
     )
     if scope == "user":

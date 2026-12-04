@@ -144,8 +144,12 @@ retain only recognized activity labels. Live partial months, corrupt records and
 proofs are reread. Household reductions now checkpoint per-member home days and exact-roster
 known/away totals, guarded by recording-session proofs and the incoming prefix. Raw gaps beside
 saved days receive the same checkpoint session. Household/personal caches honor exact completed
-month boundaries and the half-open period's final day. Activity/events and other source caches
-remain open in #29.
+month boundaries and the half-open period's final day. SQL event counts checkpoint monthly
+entity/day totals. SQL activity now checkpoints bounded entity batches per month, retaining
+attribution, personal action times, durations and bounded media summaries. Current policy,
+exact intervals, database/schema and recording-session proofs guard reuse. Names/classes are
+reprobed, corrupt batches are reread, and disjoint rollup gaps and manual comparisons use separate
+keys. Other source caches remain open in #29.
 Job recovery (#30) is verified across fresh Core processes. A verified single pending request
 now survives integration unload and HA stop, then resumes after HA startup using eligible S1
 checkpoints. Original caller permissions, target eligibility, current consent, exact period,

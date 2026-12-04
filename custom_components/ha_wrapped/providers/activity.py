@@ -26,6 +26,7 @@ from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
 
 from . import recorder_helpers as history
 from .access import SourcePolicy
+from .activity_checkpoints import collect as collect_activity
 from .attribution import UNKNOWN, Attribution, ContextResolver
 from .event_checkpoints import collect as collect_events
 from .query_budget import read_session
@@ -107,7 +108,7 @@ class ActivityProvider:
             ctx.inputs.unavailable["S3.media"] = (
                 "Attribute-free history fallback cannot reconstruct media source/app durations."
             )
-        ids = [entity_id for entity_id in ids if self.policy.allows(entity_id)]
+        ids = sorted(entity_id for entity_id in ids if self.policy.allows(entity_id))
         if oldest is None or newest is None:
             ctx.inputs.unavailable[self.id] = "No retained recorder history."
             return
@@ -159,14 +160,25 @@ class ActivityProvider:
             if use_sql and not self.capture and not self.manual_only and ctx.scope == "home"
             else None
         )
-        cursor = start
-        while cursor < end:
-            stop = min(day_end(cursor, ctx.period.timezone), end)
-            await self._collect_day(
-                ctx, ids, cursor, stop, use_sql=use_sql, events=event_cache is None
+        if use_sql and not self.capture and self.checkpoints:
+            await collect_activity(
+                self.hass,
+                ctx,
+                start=start,
+                end=end,
+                policy=self.policy,
+                checkpoints=self.checkpoints,
+                database=[recorder.db_url, recorder.schema_version, str(recorder.dialect_name)],
+                runs=self._runs,
+                ids=ids,
+                names=self.names,
+                classes=self.classes,
+                batch_size=ENTITY_BATCH,
+                manual_only=self.manual_only,
+                query=self._sql_changes,
             )
-            await asyncio.sleep(0)
-            cursor = stop
+        else:
+            await self._collect_range(ctx, ids, start, end, use_sql=use_sql)
         if event_cache:
             await collect_events(
                 self.hass,
@@ -184,6 +196,22 @@ class ActivityProvider:
             ctx.inputs.unavailable[self.id] = (
                 "No eligible changes, durations or events in this period."
             )
+
+    async def _collect_range(
+        self,
+        ctx: PeriodContext,
+        ids: list[str],
+        start: datetime,
+        end: datetime,
+        *,
+        use_sql: bool,
+    ) -> None:
+        cursor = start
+        while cursor < end:
+            stop = min(day_end(cursor, ctx.period.timezone), end)
+            await self._collect_day(ctx, ids, cursor, stop, use_sql=use_sql)
+            await asyncio.sleep(0)
+            cursor = stop
 
     async def _collect_day(
         self,

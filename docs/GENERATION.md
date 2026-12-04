@@ -310,14 +310,41 @@ The SQL reader still queries disjoint local days and subdivides dense context wi
 months survive interruption; the live requested window is reread. An explicit new recap version
 uses a new cache namespace. Raw gaps beside saved rollups have independent interval keys, so two
 gaps in the same month cannot overwrite or double-count one another. Nightly capture and the
-history/Logbook fallback retain their original paths. These event checkpoints do not yet skip
-activity state reads and do not establish the large-instance performance budgets.
+history/Logbook fallback retain their original paths. Separate S3 activity checkpoints skip
+eligible state reads. Neither cache establishes the large-instance performance budgets.
 
 Real SQLite regressions compare resumed and fresh event totals, local days and attribution. They
 cover interruption across months, exclusion changes with a deliberately reused attempt key,
 database/timezone changes, exact midnight, corrupt rehashed records, raw gaps, failed cache reads,
 revoked privacy and the capture/helper bypasses. The separate native three-process verifier
 continues to exercise S1.
+
+## Activity checkpoints
+
+SQL activity (S3) checkpoints completed requested local months in batches of at most 128 entities.
+Each batch retains per-entity changes, causes, local days/hours, openings, cleaning starts,
+held-state durations and the bounded media source/app breakdown. Aggregate actor counts and
+personal first/last action times are retained so resumed personal facts and consenting manual
+comparisons use the same evidence. Raw recorder contexts, attributes and display names are never
+copied into these files. Labels already used by duration/media facts remain local reductions;
+current names, device classes and rooms are reprobed.
+
+Reuse checks exact interval/batch/mode, database/schema/dialect, every current policy field and
+clipped recording sessions, including each true session start. The existing privacy/version
+namespace, publication lock, cancellation guards, verified storage bounds and opt-out cleanup
+also apply. Live requested months are reread. Raw gaps beside saved daily rollups have separate
+keys. Manual-only counts have separate keys and comparison consent is checked again normally.
+Nightly capture and unsupported-schema history/Logbook fallback keep their original readers.
+
+Restoration validates the whole batch before merging: bounded nonnegative counts, consistent
+cause/day/hour totals, exact local dates, permitted actors, personal timestamp bounds, finite
+duration sums and sanitized bounded media labels. Invalid or unreadable records are misses;
+failed cache writes leave recorder computation available. Media labels retain the global
+128-source limit across month boundaries. Encoding, validation, policy/session hashing and
+merging run on workers; recorder work still uses the original daily chunks and yields between
+queries. Real SQLite regressions compare interrupted/reloaded and fresh results, names,
+attribution, timing, session changes, policy changes, custom/local boundaries, storage failures
+and raw gaps. Large-instance performance remains an independent measurement.
 
 ## Seasonal scheduling and ready notifications
 
@@ -375,8 +402,9 @@ Jobs are currently
 in memory; the pending request, completed recaps, daily reductions and S1 computation checkpoints
 persist, allowing a new authorized attempt after restart.
 Issue #29 still tracks caching the other source reductions. Read execution limits are implemented;
-activity and other source/entity/month checkpoint coverage remains incomplete; SQL event counts
-now reuse completed requested monthly windows.
+other source/entity/month checkpoint coverage remains incomplete. SQL activity and event counts
+now reuse completed requested monthly windows; mutable registries and selected API inventories
+continue to be probed fresh.
 Neither cancellation nor checkpoint reuse establishes the large-instance performance budgets
 in issue #33.
 

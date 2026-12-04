@@ -441,10 +441,12 @@ class ManualShareProvider:
         policy: SourcePolicy,
         consent: frozenset[str],
         storage: RollupStorage | None = None,
+        checkpoints: CheckpointSession | None = None,
     ) -> None:
         """Keep other users' identities out of the final input snapshot."""
         self.hass, self.policy, self.consent = hass, policy, consent
         self.storage = storage
+        self.checkpoints = checkpoints
 
     async def collect(self, ctx: PeriodContext) -> None:
         """Probe actual participants, requiring every one to consent before publishing totals."""
@@ -467,11 +469,13 @@ class ManualShareProvider:
         if self.storage is not None:
             from .rollups import SavedActivityProvider  # noqa: PLC0415
 
-            await SavedActivityProvider(self.hass, policy, self.storage, manual_only=True).collect(
-                aggregate
-            )
+            await SavedActivityProvider(
+                self.hass, policy, self.storage, manual_only=True, checkpoints=self.checkpoints
+            ).collect(aggregate)
         else:
-            await ActivityProvider(self.hass, policy, manual_only=True).collect(aggregate)
+            await ActivityProvider(
+                self.hass, policy, manual_only=True, checkpoints=self.checkpoints
+            ).collect(aggregate)
         counts = aggregate.inputs.user_action_counts
         if (
             not counts
