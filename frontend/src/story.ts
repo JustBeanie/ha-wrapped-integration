@@ -313,7 +313,8 @@ export class WrappedStory extends LitElement {
         place-items: center;
         cursor: pointer;
         color: inherit;
-        background: var(--secondary-background-color, #eef0f3);
+        /* A tint of the theme's own text colour reads in light and dark themes alike. */
+        background: color-mix(in srgb, currentColor 12%, transparent);
         transition: transform 160ms var(--ease-out);
       }
       .controls button.play {

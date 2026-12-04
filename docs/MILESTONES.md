@@ -1,6 +1,10 @@
 # HA Wrapped: milestones
 
-Each milestone has an exit check and a matching [GitHub milestone](https://github.com/JustBeanie/ha-wrapped-integration/milestones) with its issues. Nothing goes public before M7. The spec is in [SPEC.md](SPEC.md).
+Each milestone has an exit check and a matching [GitHub milestone](https://github.com/JustBeanie/ha-wrapped-integration/milestones) with its issues. The spec is in [SPEC.md](SPEC.md).
+
+**Where it's at (2026-12-04):** 1.0.0 is released. M0–M6 are built; two checks stay open on real
+hardware: the Companion app pass (#20, M3) and the performance budgets on the 5 GB instance (#33, M5).
+The HACS default listing is in review (#40). Next is **1.1: Video and media** (#89–#96).
 
 **Standing rule from M1 on:** every merge keeps the integration at **Platinum** on Home Assistant's
 quality scale ([SPEC §11.1](SPEC.md#111-quality-scale-platinum)). `quality_scale.yaml` has no `todo`
@@ -16,6 +20,7 @@ rules, and CI (hassfest, HACS, `mypy --strict`, ruff, coverage ≥ 95 %) is gree
 | [M5](https://github.com/JustBeanie/ha-wrapped-integration/milestone/6) | Scale + polish | Chunking, cancellable jobs, share images, schedule, entities, events, repairs | SPEC §9 budgets met on the 5 GB instance |
 | [M6](https://github.com/JustBeanie/ha-wrapped-integration/milestone/7) | AI narration | `ai_task.generate_data` narration, redaction, preview, number validator | Invented-number fixtures rejected; removing the AI Task entity falls back cleanly |
 | [M7](https://github.com/JustBeanie/ha-wrapped-integration/milestone/8) | Public release | Docs, brands, HACS release, repo goes public | Release checklist below all ticked |
+| [1.1](https://github.com/JustBeanie/ha-wrapped-integration/milestone/9) | Video and media | Story video export, recaps in the Media panel, fixes found on real homes | Video exports with names hidden; the Media panel respects per-user permissions |
 
 ## M0: Data spike (decide before building)
 
@@ -237,11 +242,11 @@ the story offers an AI/plain toggle. A repair covers a removed AI Task entity (#
 
 - [x] Name: HA Wrapped (SPEC §13)
 - [x] Licence: MIT, `LICENSE` added
-- [ ] `quality_scale.yaml` all done or exempt, CI green on minimum HA and latest beta
-- [ ] Docs pages for every Bronze–Gold docs rule; README screenshots from a fixture home, not real data
+- [x] `quality_scale.yaml` all done or exempt, CI green on minimum HA and latest
+- [x] Docs pages for every Bronze–Gold docs rule; README screenshots from the maintainer's own home, with consent (2026-12-04), names reviewed; `tests/screenshots.spec.ts` regenerates them from a saved recap
 - [ ] Privacy review: no names, coordinates, tokens or entity IDs in exports, diagnostics or logs
-- [ ] Public links point at GitHub only; grep for `git.beanie.zip` before publishing
-- [ ] Brand images in the integration's `brand/` folder; `home-assistant/brands` PR opened
+- [x] Public links point at GitHub only; grep for `git.beanie.zip` before publishing
+- [x] Brand images in the integration's `brand/` folder. Since HA 2026.3 custom integrations ship their own brand images, so no `home-assistant/brands` PR is needed (its `custom_integrations` folder is legacy)
 - [ ] Git history checked for anything private before flipping visibility
-- [ ] Repo made public; Forgejo copy switched to a plain pull mirror (no credential needed once public)
-- [ ] GitHub release 1.0.0 with CHANGELOG; HACS custom repository tested; HACS default PR opened
+- [x] Repo made public; Forgejo copy is a pull mirror
+- [x] GitHub release 1.0.0 with CHANGELOG; HACS custom repository tested (0.5.0 and 0.6.0 on a real home); HACS default PR opened (#40)

@@ -6,8 +6,12 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
-Planned for 1.0.0: fixes from testing 0.6.0 on real installs, the brands entry and the
-HACS default listing.
+Planned for 1.1: video export, recaps in the Media panel and fixes from 1.0 (milestone
+"1.1: Video and media").
+
+## [1.0.0] - 2026-12-04
+
+The first stable release. Requires Home Assistant 2026.1 or newer.
 
 ### Added
 
@@ -23,6 +27,7 @@ HACS default listing.
 - The CO₂ card's headline is "Your highest CO₂ level" instead of the sensor's name.
 - Numbers on charts and rankings round like the headline number ("2,153 kWh", not "2,152.69").
 - Most story cards share one height, so the playback buttons stay put.
+- Previous and Next are visible on dark themes that don't set a secondary background.
 
 ### Changed
 
@@ -105,5 +110,6 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - the `ha_wrapped.generate` action.
 
 [Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v0.5.0...HEAD
+[1.0.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v1.0.0
 [0.6.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.6.0
 [0.5.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.5.0

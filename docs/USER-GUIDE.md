@@ -355,8 +355,8 @@ stop has not yet been confirmed. An already saved version is not generated again
   cannot prove its duration. Media source cards use recorded app/source labels, never titles.
   Automation cadence describes triggers, and does not establish successful completion.
 
-- **Pre-release:** everything described here is built; 1.0 is not on HACS yet. Some visual types
-  appear only when your home has the data that feeds them.
+- **Cards depend on your data.** Some visual types appear only when your home has the data that
+  feeds them, and a young install covers only the history it has recorded.
 - **AI narration rewrites wording only.** It can't add facts, and a card whose AI copy fails the
   checks keeps its plain wording. How good the wording is depends on the AI Task entity you pick;
   small local models fall back more often. Narration runs when a recap is generated, so changing
