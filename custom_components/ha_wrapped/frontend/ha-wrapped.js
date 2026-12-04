@@ -2858,7 +2858,7 @@ var _t = (e) => new Promise((t, n) => {
 	}, "image/png");
 }), vt = class extends L {
 	constructor(...e) {
-		super(...e), this.cards = [], this.language = "en", this.footer = "HA Wrapped", this._names = !1, this._grid = !1, this._url = "", this._alt = "", this._error = "", this._drawing = 0, this._canvas = document.createElement("canvas");
+		super(...e), this.cards = [], this.language = "en", this.footer = "HA Wrapped", this._names = !1, this._grid = !1, this._url = "", this._alt = "", this._error = "", this._drawing = 0;
 	}
 	static {
 		this.properties = {
@@ -2942,19 +2942,19 @@ var _t = (e) => new Promise((t, n) => {
 		if (!e) return;
 		let t = ++this._drawing;
 		this._error = "";
-		let n = pt, r;
+		let n = pt, r = document.createElement("canvas"), i;
 		if (this._grid) {
-			let e = this._summary, t = e?.card_ids ?? [], i = this.cards.filter((e) => t.includes(e.id)).map((e) => ft(e, this._names, this.language));
-			r = gt(this._canvas, e?.headline ?? "My year at a glance", i, n, this.footer);
-		} else r = ht(this._canvas, ft(e, this._names, this.language), n, this.footer, this.language);
-		let i;
+			let e = this._summary, t = e?.card_ids ?? [], a = this.cards.filter((e) => t.includes(e.id)).map((e) => ft(e, this._names, this.language));
+			i = gt(r, e?.headline ?? "My year at a glance", a, n, this.footer);
+		} else i = ht(r, ft(e, this._names, this.language), n, this.footer, this.language);
+		let a;
 		try {
-			i = await _t(this._canvas);
+			a = await _t(r);
 		} catch (e) {
 			t === this._drawing && (this._error = e instanceof Error ? e.message : String(e));
 			return;
 		}
-		t === this._drawing && (this._blob = i, this._url && URL.revokeObjectURL(this._url), this._url = URL.createObjectURL(this._blob), this._alt = r.join(" · "));
+		t === this._drawing && (this._blob = a, this._url && URL.revokeObjectURL(this._url), this._url = URL.createObjectURL(this._blob), this._alt = i.join(" · "));
 	}
 	get _filename() {
 		return `ha-wrapped-${(this._grid ? "summary" : this.card?.insight_id ?? this.card?.id ?? "card").replace(/[^a-z0-9_-]/gi, "-")}.png`;
