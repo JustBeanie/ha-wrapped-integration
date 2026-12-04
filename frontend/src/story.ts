@@ -14,6 +14,7 @@ import type { SaveToMedia, StoryCard } from "./types.js";
 import { archetypeKicker, introYear, worldName, worldOf } from "./worlds.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { WrappedShare } from "./share-dialog.js";
+import { WrappedVideo } from "./video-dialog.js";
 
 const ADVANCE_MS = 6000;
 const COUNT_MS = 900;
@@ -970,6 +971,12 @@ export class WrappedStory extends LitElement {
       </div>
       ${keyed(this._index, this._surface(card))}
       ${this.controls === "none" ? nothing : this._controls(card, last)}
+      <ha-wrapped-video
+        .cards=${this.cards}
+        .save=${this.saveMedia}
+        .reduced=${this._still}
+        language=${this.language}
+      ></ha-wrapped-video>
       <ha-wrapped-share
         .cards=${this.cards}
         .save=${this.saveMedia}
@@ -1044,6 +1051,24 @@ export class WrappedStory extends LitElement {
         >
           Share image
         </button>
+        ${
+          WrappedVideo.supported
+            ? html`<button
+                @click=${async () => {
+                  this._playing = false;
+                  this._menu = false;
+                  this.renderRoot
+                    .querySelector<HTMLButtonElement>("button.more")
+                    ?.focus();
+                  await this.renderRoot
+                    .querySelector<WrappedVideo>("ha-wrapped-video")
+                    ?.open();
+                }}
+              >
+                Export video
+              </button>`
+            : nothing
+        }
         <label
           ><input
             type="checkbox"

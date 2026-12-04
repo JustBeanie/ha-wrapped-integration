@@ -11,6 +11,9 @@ Planned for 1.1: video export, recaps in the Media panel and fixes from 1.0 (mil
 
 ### Added
 
+- **Story video:** Export video in the ⋯ menu records the whole story as a vertical
+  1080 × 1920 clip with the story's motion, names hidden unless shown. Download it, share it, or
+  save it to the Media panel (#89).
 - **Save to Media:** the share dialog can save the image to Home Assistant's Media panel, under
   **Media → HA Wrapped**, in a folder per recap. Each saved image is shown only to people who
   may open its recap, and opting out or removing the integration deletes them (#90).

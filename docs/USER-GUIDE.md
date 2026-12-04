@@ -242,9 +242,20 @@ appears where your browser or companion app can share files. The image is drawn 
 and nothing is uploaded. Recaps generated before share images existed hide every insight
 headline behind its category ("An energy insight") until you regenerate them.
 
+### Story videos
+
+**Export video** (in the ⋯ menu) records the whole story as a vertical 1080 × 1920 video,
+three seconds a card, with each card rising in, its number counting up and its bars growing.
+With Reduced motion on, cards cross-fade instead. Names are hidden unless you tick Show names;
+changing it after recording asks for a new recording. The video is recorded on your device in
+real time, so keep the tab open until it finishes (about a minute for a full story). Download
+video saves it (WebM in Chrome, Edge and Firefox, MP4 in Safari), Share appears where your
+browser can share files, and Save to Media keeps it under **Media → HA Wrapped** like an
+image. The option is missing where the browser can't record a canvas.
+
 ### Saving to the Media panel
 
-**Save to Media** in the share dialog keeps the image you see in the preview, names hidden or
+**Save to Media** in the share or video dialog keeps the image or video you see in the preview, names hidden or
 shown as you chose, in Home Assistant. Find it under **Media → HA Wrapped**, in a folder per
 recap ("Home Wrapped 2026", "My Wrapped 2026"), where you can view it or play it on a screen
 or speaker display that shows images. Nothing is drawn on the server; only the file you save
