@@ -169,12 +169,13 @@ export function visual(
   }
   if (fact)
     return html`<p class="metric">
-        ${displayValue(card, language)} <span>${unit}</span>
+        <span class="value">${displayValue(card, language)}</span>
+        <span class="unit">${unit}</span>
       </p>
       ${displayContext(card) ? html`<p class="detail">${displayContext(card)}</p>` : nothing}`;
   if (card.visual === "archetype")
     return html`<div class="archetype-mark" aria-hidden="true">
-      ${svg`<svg viewBox="0 0 80 80"><path d="M12 34 40 10 68 34v35H12Z M31 69V45h18v24" fill="none" stroke="currentColor" stroke-width="4"/></svg>`}
+      ${svg`<svg viewBox="0 0 80 80"><path d="M40 4 47 33 76 40 47 47 40 76 33 47 4 40 33 33Z" fill="currentColor"/></svg>`}
     </div>`;
   return nothing;
 }

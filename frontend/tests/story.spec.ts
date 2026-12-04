@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openMenu } from "./menu.js";
 
 test("tap, swipe and hold use the same story navigation", async ({ page }) => {
   await page.goto("/preview.html");
@@ -159,6 +160,7 @@ test("reduced motion prevents automatic playback", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/preview.html");
   await expect(page.getByRole("button", { name: "Play story" })).toBeDisabled();
+  await openMenu(page);
   await expect(
     page.getByRole("checkbox", { name: "Reduced motion" }),
   ).toBeChecked();

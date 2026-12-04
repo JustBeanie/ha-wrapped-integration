@@ -1,13 +1,18 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import { openMenu } from "./menu.js";
 import type { WrappedTile } from "../src/tile.js";
 import type { WrappedPanel } from "../src/panel.js";
 
+const regenerate = async (page: Page): Promise<Locator> => {
+  await openMenu(page);
+  return page.getByRole("button", { name: "Regenerate recap", exact: true });
+};
 const open = async (page: Page, url = "/preview.html"): Promise<void> => {
   await page.clock.install({ time: new Date("2026-12-03T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-12-03T12:00:01Z"));
   await page.goto(url);
   await expect(
-    page.getByRole("button", { name: "Regenerate recap", exact: true }),
+    await regenerate(page),
   ).toBeVisible();
   await page.evaluate(() => {
     window.fixture.generationDelay(180_000);
@@ -16,9 +21,7 @@ const open = async (page: Page, url = "/preview.html"): Promise<void> => {
   });
 };
 const generate = async (page: Page): Promise<void> => {
-  await page
-    .getByRole("button", { name: "Regenerate recap", exact: true })
-    .click();
+  await (await regenerate(page)).click();
   await expect(
     page.getByRole("button", { name: "Stop generation", exact: true }),
   ).toBeEnabled();
@@ -52,7 +55,7 @@ for (const [surface, url, headline] of [
       ),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Regenerate recap", exact: true }),
+      await regenerate(page),
     ).toBeDisabled();
     await expect(
       page.getByRole("heading", { name: headline, exact: true }),
@@ -62,7 +65,7 @@ for (const [surface, url, headline] of [
       page.getByText("Generation stopped.", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Regenerate recap", exact: true }),
+      await regenerate(page),
     ).toBeEnabled();
     const calls = await page.evaluate(() =>
       window.fixture.calls.filter((call) => call.type === "ha_wrapped/cancel"),
@@ -140,7 +143,7 @@ test("final publication disables stopping and successful publication refreshes t
   });
   await expect(page.getByText("Recap ready.", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Regenerate recap", exact: true }),
+    await regenerate(page),
   ).toBeEnabled();
   expect(
     await page.evaluate(() =>
@@ -269,7 +272,7 @@ test("a delayed generation response cannot restore generating after a ready push
     page.getByRole("button", { name: "Stop generation", exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Regenerate recap", exact: true }),
+    await regenerate(page),
   ).toBeEnabled();
 });
 

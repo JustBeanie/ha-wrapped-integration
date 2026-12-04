@@ -141,6 +141,11 @@ export interface StoryCard {
   category?: string;
   share?: ShareCopyData;
   subline?: string;
+  /** A playful, name-free line that restates the card's own number. */
+  fun?: string;
+  /** Runner-up personalities shown as badges on the archetype card. */
+  traits?: string[];
+  period?: { start: string; end: string; timezone: string };
   fact?: Fact;
   card_ids?: string[];
   insight_count?: number;
