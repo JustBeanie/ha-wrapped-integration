@@ -1870,7 +1870,7 @@ var dt = "important", ft = " !" + dt, pt = Qe(class extends $e {
 		return E;
 	}
 }), L = (e, t = "en") => new Intl.NumberFormat(t, {
-	maximumFractionDigits: 2,
+	maximumFractionDigits: Math.abs(e) >= 100 ? 0 : Math.abs(e) >= 10 ? 1 : 2,
 	notation: Math.abs(e) >= 1e4 ? "compact" : "standard"
 }).format(e), R = (e, t = "en") => e.display_value ?? (e.fact ? L(e.fact.value, t) : ""), z = (e) => e.display_unit ?? (e.fact?.unit === "count" ? "" : e.fact?.unit ?? ""), B = (e) => e.fact?.unit === "minutes after midnight" ? `Home time · ${e.fact.period.timezone}` : "", mt = (e) => Array.isArray(e) ? e.flatMap((e) => typeof e != "object" || !e || !("label" in e) || !("value" in e) || typeof e.label != "string" || typeof e.value != "number" || !Number.isFinite(e.value) ? [] : [{
 	label: e.label,
@@ -2390,7 +2390,8 @@ var _t = class extends M {
         color: var(--fg);
         border-radius: 28px;
         padding: clamp(24px, 5vw, 56px);
-        min-height: 500px;
+        /* One steady height for most cards, so the buttons below don't jump around. */
+        min-height: clamp(460px, 64vh, 640px);
         display: flex;
         flex-direction: column;
         justify-content: center;

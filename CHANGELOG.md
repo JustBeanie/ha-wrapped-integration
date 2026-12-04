@@ -14,6 +14,16 @@ HACS default listing.
 - Dashboard card options for inline stories: `controls: none` hides every button, and
   `autoplay: true` plays on load and loops. Both are in the visual editor.
 
+### Fixed
+
+- The quietest day ignores partly observed days, so today is never "your quietest day", and it
+  reads like a date ("Your quietest day: Saturday, January 4").
+- Statistics use the full friendly name ("Washing Machine Power", not "Power").
+- Removed entities read as words ("Shelly gen2 mqtt discovery") instead of raw IDs.
+- The CO₂ card's headline is "Your highest CO₂ level" instead of the sensor's name.
+- Numbers on charts and rankings round like the headline number ("2,153 kWh", not "2,152.69").
+- Most story cards share one height, so the playback buttons stay put.
+
 ### Changed
 
 - Share images now match the story: the card's own colour world, glows and ring, the outlined

@@ -2,9 +2,11 @@ import { html, svg, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { StoryCard } from "./types.js";
 
+/** Whole numbers from 100 up, one decimal from 10, two below: the same as the server. */
 export const number = (value: number, language = "en"): string =>
   new Intl.NumberFormat(language, {
-    maximumFractionDigits: 2,
+    maximumFractionDigits:
+      Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2,
     notation: Math.abs(value) >= 10000 ? "compact" : "standard",
   }).format(value);
 

@@ -249,7 +249,16 @@ class PeriodContext:
         """Prefer the resolved friendly name; a provider's own name beats a bare ID."""
         if named := self.inputs.entity_names.get(entity_id):
             return named
-        return fallback if fallback and fallback != entity_id else entity_id
+        if fallback and fallback != entity_id:
+            return fallback
+        return readable_id(entity_id)
+
+
+def readable_id(entity_id: str) -> str:
+    """Turn a removed entity's ID into words: automation.shelly_sync -> Shelly sync."""
+    _, _, object_id = entity_id.partition(".")
+    words = object_id.replace("_", " ").strip()
+    return words[:1].upper() + words[1:] if words else entity_id
 
 
 @dataclass(slots=True)

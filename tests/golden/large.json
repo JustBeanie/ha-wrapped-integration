@@ -61,14 +61,14 @@
       "insight_id": "co2_peak",
       "category": "comfort",
       "visual": "big_number",
-      "headline": "sensor.co2",
+      "headline": "Your highest CO₂ level",
       "subline": "901 ppm",
       "fact": {
         "insight_id": "co2_peak",
         "value": 900.963131,
         "unit": "ppm",
         "subject": "sensor.co2",
-        "label": "sensor.co2",
+        "label": "Your highest CO₂ level",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -96,7 +96,7 @@
         "rows": []
       },
       "fun": "Fresh air, mostly.",
-      "id": "9da3724e02928b0e"
+      "id": "1ab4c3e0cb2d23b3"
     },
     {
       "insight_id": "humidity_range",
@@ -139,17 +139,17 @@
       "id": "badbaa65abe590ee"
     },
     {
-      "insight_id": "biggest_energy_month",
+      "insight_id": "energy_totals",
       "category": "energy",
-      "visual": "big_number",
-      "headline": "sensor.grid: biggest observed month, 2025-01",
+      "visual": "monthly_bars",
+      "headline": "grid",
       "subline": "48 kWh",
       "fact": {
-        "insight_id": "biggest_energy_month",
+        "insight_id": "energy_totals",
         "value": 48.0,
         "unit": "kWh",
         "subject": "sensor.grid",
-        "label": "sensor.grid: biggest observed month, 2025-01",
+        "label": "grid",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -166,18 +166,23 @@
         },
         "comparison": null,
         "details": {
-          "month": "2025-01",
-          "method": "Observed monthly consumption; missing hours are not extrapolated.",
+          "group": "meter",
+          "monthly": [
+            {
+              "label": "2025-01",
+              "value": 48.0
+            }
+          ],
           "statistic_ids": [
             "sensor.grid"
           ]
         }
       },
       "share": {
-        "headline": "A meter's biggest observed month",
+        "headline": "A meter's recorded energy",
         "rows": []
       },
-      "id": "e4e17ee027f0a268"
+      "id": "3cbb964750a5d7ad"
     },
     {
       "insight_id": "temperature_extremes",
@@ -351,17 +356,17 @@
       "id": "de21ebe7639b3e20"
     },
     {
-      "insight_id": "energy_totals",
+      "insight_id": "biggest_energy_month",
       "category": "energy",
-      "visual": "monthly_bars",
-      "headline": "sensor.grid",
+      "visual": "big_number",
+      "headline": "grid: biggest observed month, 2025-01",
       "subline": "48 kWh",
       "fact": {
-        "insight_id": "energy_totals",
+        "insight_id": "biggest_energy_month",
         "value": 48.0,
         "unit": "kWh",
         "subject": "sensor.grid",
-        "label": "sensor.grid",
+        "label": "grid: biggest observed month, 2025-01",
         "period": {
           "start": "2025-01-01T00:00:00+00:00",
           "end": "2026-01-01T00:00:00+00:00",
@@ -378,23 +383,18 @@
         },
         "comparison": null,
         "details": {
-          "group": "meter",
-          "monthly": [
-            {
-              "label": "2025-01",
-              "value": 48.0
-            }
-          ],
+          "month": "2025-01",
+          "method": "Observed monthly consumption; missing hours are not extrapolated.",
           "statistic_ids": [
             "sensor.grid"
           ]
         }
       },
       "share": {
-        "headline": "A meter's recorded energy",
+        "headline": "A meter's biggest observed month",
         "rows": []
       },
-      "id": "068824898ee52bd4"
+      "id": "47585dee0111b8d4"
     },
     {
       "insight_id": "energy_totals",
@@ -627,14 +627,14 @@
       "headline": "Your home at a glance",
       "card_ids": [
         "88c47f6e9413be56",
-        "9da3724e02928b0e",
+        "1ab4c3e0cb2d23b3",
         "badbaa65abe590ee",
-        "e4e17ee027f0a268",
+        "3cbb964750a5d7ad",
         "918c5d6040d1776b",
         "fbbc370f0fdcef16",
         "83c1a26d5e2da137",
         "de21ebe7639b3e20",
-        "068824898ee52bd4",
+        "47585dee0111b8d4",
         "5ee2d526dc666d0f",
         "e8220e3c01b1afb6",
         "7b6bd09ba646bfc8",
