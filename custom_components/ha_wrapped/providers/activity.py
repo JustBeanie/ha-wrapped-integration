@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from custom_components.ha_wrapped.checkpoints import CheckpointSession
 from custom_components.ha_wrapped.const import SUPPORTED_SCHEMA_VERSIONS
 from custom_components.ha_wrapped.engine.types import (
     ActorActivity,
@@ -26,6 +27,7 @@ from custom_components.ha_wrapped.work import async_recorder, work_checkpoint
 from . import recorder_helpers as history
 from .access import SourcePolicy
 from .attribution import UNKNOWN, Attribution, ContextResolver
+from .event_checkpoints import collect as collect_events
 from .query_budget import read_session
 from .recorder_helpers import logbook_events
 from .recording import RecordingWindow, has_boundary, intersect, recording_windows
@@ -62,6 +64,7 @@ class ActivityProvider:
         prefer_sql: bool = True,
         manual_only: bool = False,
         capture: bool = False,
+        checkpoints: CheckpointSession | None = None,
     ) -> None:
         """Bind the generation policy; schema gating is checked again at collection."""
         self.hass = hass
@@ -69,6 +72,7 @@ class ActivityProvider:
         self.prefer_sql = prefer_sql
         self.manual_only = manual_only
         self.capture = capture
+        self.checkpoints = checkpoints
         self.names: dict[str, str] = {}
         self.classes: dict[str, str] = {}
         self._runs: list[RecordingWindow] | None = None
@@ -150,12 +154,30 @@ class ActivityProvider:
         )
         ctx.inputs.activity_sources = ("S3",) if use_sql else ("S3.history",)
         ctx.inputs.event_sources = ("S4",) if use_sql else ("S4.logbook",)
+        event_cache = (
+            self.checkpoints
+            if use_sql and not self.capture and not self.manual_only and ctx.scope == "home"
+            else None
+        )
         cursor = start
         while cursor < end:
             stop = min(day_end(cursor, ctx.period.timezone), end)
-            await self._collect_day(ctx, ids, cursor, stop, use_sql=use_sql)
+            await self._collect_day(
+                ctx, ids, cursor, stop, use_sql=use_sql, events=event_cache is None
+            )
             await asyncio.sleep(0)
             cursor = stop
+        if event_cache:
+            await collect_events(
+                self.hass,
+                ctx,
+                start=start,
+                end=end,
+                policy=self.policy,
+                checkpoints=event_cache,
+                database=[recorder.db_url, recorder.schema_version, str(recorder.dialect_name)],
+                query=self._sql_events,
+            )
         if ctx.inputs.activity or ctx.inputs.events:
             ctx.inputs.capabilities.add(Capability.ACTIVITY)
         else:
@@ -164,7 +186,14 @@ class ActivityProvider:
             )
 
     async def _collect_day(
-        self, ctx: PeriodContext, ids: list[str], start: datetime, end: datetime, *, use_sql: bool
+        self,
+        ctx: PeriodContext,
+        ids: list[str],
+        start: datetime,
+        end: datetime,
+        *,
+        use_sql: bool,
+        events: bool = True,
     ) -> None:
         if not use_sql:
             await self._collect_helpers(ctx, ids, start, end)
@@ -174,7 +203,7 @@ class ActivityProvider:
                 self.hass, self._sql_changes, ctx, ids[offset : offset + ENTITY_BATCH], start, end
             )
             await asyncio.sleep(0)
-        if self.policy.scope == "home" and not self.manual_only:
+        if events and self.policy.scope == "home" and not self.manual_only:
             await async_recorder(self.hass, self._sql_events, ctx, start, end)
 
     def _entity(self, ctx: PeriodContext, entity_id: str) -> EntityActivity:

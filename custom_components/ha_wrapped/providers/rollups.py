@@ -66,9 +66,10 @@ class SavedActivityProvider(ActivityProvider):
         storage: RollupStorage,
         *,
         manual_only: bool = False,
+        checkpoints: CheckpointSession | None = None,
     ) -> None:
         """Share the existing metadata preparation and source ownership policy."""
-        super().__init__(hass, policy, manual_only=manual_only)
+        super().__init__(hass, policy, manual_only=manual_only, checkpoints=checkpoints)
         self.storage = storage
 
     async def collect(self, ctx: PeriodContext) -> None:
@@ -104,9 +105,9 @@ class SavedActivityProvider(ActivityProvider):
         partial = PeriodContext(
             Period(start, end, ctx.period.timezone), Inputs(), ctx.scope, ctx.user_id
         )
-        await ActivityProvider(self.hass, self.policy, manual_only=self.manual_only).collect(
-            partial
-        )
+        await ActivityProvider(
+            self.hass, self.policy, manual_only=self.manual_only, checkpoints=self.checkpoints
+        ).collect(partial)
         await async_worker(self.hass, merge_activity, ctx.inputs, partial.inputs)
 
 

@@ -120,9 +120,9 @@ async def generate(
         excluded_areas=excluded_areas,
     )
     activity: Provider = (
-        SavedActivityProvider(hass, policy, rollup_storage)
+        SavedActivityProvider(hass, policy, rollup_storage, checkpoints=checkpoints)
         if rollup_storage is not None
-        else ActivityProvider(hass, policy)
+        else ActivityProvider(hass, policy, checkpoints=checkpoints)
     )
     presence: Provider = (
         SavedPersonalProvider(hass, policy, rollup_storage, "presence", checkpoints)
