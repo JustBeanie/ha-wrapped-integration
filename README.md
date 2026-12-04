@@ -89,17 +89,17 @@ your Companion app's existing delivery setup and contain a generic message and a
 
 ## Roadmap
 
-| Milestone | What it brings | Status |
-|---|---|---|
-| [M0 Data spike](https://github.com/JustBeanie/ha-wrapped-integration/milestone/1) | Check what data a real home actually has | Done |
-| [M1 Integration skeleton](https://github.com/JustBeanie/ha-wrapped-integration/milestone/2) | An installable integration, sidebar panel and card that know who you are | Done |
-| [M2 Home Wrapped](https://github.com/JustBeanie/ha-wrapped-integration/milestone/3) | The first recap, from long-term statistics | Done |
-| [M3 Story player](https://github.com/JustBeanie/ha-wrapped-integration/milestone/4) | The swipeable story in the sidebar, on dashboards and on your phone | Done; Companion app check open |
-| [M4 My Wrapped](https://github.com/JustBeanie/ha-wrapped-integration/milestone/5) | A recap for every person | Done |
-| [M5 Polish](https://github.com/JustBeanie/ha-wrapped-integration/milestone/6) | Faster on big homes, share images, schedules | Done; performance budgets open |
-| [M6 AI narration](https://github.com/JustBeanie/ha-wrapped-integration/milestone/7) | Optional reworded cards through AI Task | Done |
-| [M7 Release](https://github.com/JustBeanie/ha-wrapped-integration/milestone/8) | 1.0 on HACS for everyone | 1.0 released; HACS default listing in review |
-| [1.1 Video and media](https://github.com/JustBeanie/ha-wrapped-integration/milestone/9) | Export the story as a video, recaps in the Media panel, fixes from 1.0 | Next |
+1.0 is out. Here's what's next:
+
+| Milestone | What it brings |
+|---|---|
+| [1.1 Video and media](https://github.com/JustBeanie/ha-wrapped-integration/milestone/9) | Export the story as a video, recaps in the Media panel, and fixes found on real homes |
+
+Still open from earlier milestones: the HACS default listing
+([#40](https://github.com/JustBeanie/ha-wrapped-integration/issues/40)), a Companion app check
+([#20](https://github.com/JustBeanie/ha-wrapped-integration/issues/20)) and the performance budgets
+on a large home ([#33](https://github.com/JustBeanie/ha-wrapped-integration/issues/33)). Everything
+built so far is in the [changelog](CHANGELOG.md).
 
 The full design is in the [spec](docs/SPEC.md).
 
