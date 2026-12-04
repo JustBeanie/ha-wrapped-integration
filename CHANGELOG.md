@@ -6,8 +6,9 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
-Planned for 1.1: video export, recaps in the Media panel and fixes from 1.0 (milestone
-"1.1: Video and media").
+## [1.1.0] - 2026-12-04
+
+Story videos, recaps in the Media panel, and fixes found on real homes.
 
 ### Added
 
@@ -140,7 +141,8 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v1.0.0
 [0.6.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.6.0
 [0.5.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.5.0

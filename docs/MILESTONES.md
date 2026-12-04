@@ -2,9 +2,9 @@
 
 Each milestone has an exit check and a matching [GitHub milestone](https://github.com/JustBeanie/ha-wrapped-integration/milestones) with its issues. The spec is in [SPEC.md](SPEC.md).
 
-**Where it's at (2026-12-04):** 1.0.0 is released. M0–M6 are built; two checks stay open on real
-hardware: the Companion app pass (#20, M3) and the performance budgets on the 5 GB instance (#33, M5).
-The HACS default listing is in review (#40). Next is **1.1: Video and media** (#89–#96).
+**Where it's at (2026-12-04):** 1.1.0 is released, finishing **1.1: Video and media** (#89–#96).
+M0–M6 are built; two checks stay open on real hardware: the Companion app pass (#20, M3) and the
+performance budgets on the 5 GB instance (#33, M5). The HACS default listing is in review (#40).
 
 **Standing rule from M1 on:** every merge keeps the integration at **Platinum** on Home Assistant's
 quality scale ([SPEC §11.1](SPEC.md#111-quality-scale-platinum)). `quality_scale.yaml` has no `todo`
