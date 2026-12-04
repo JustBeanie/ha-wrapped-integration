@@ -9,6 +9,11 @@ All notable changes to HA Wrapped. The format follows
 Planned for 1.1: video export, recaps in the Media panel and fixes from 1.0 (milestone
 "1.1: Video and media").
 
+### Changed
+
+- An inline story on a dashboard card shows only its controls underneath. "Open Wrapped" is in
+  the ⋯ menu, and "Recap ready." no longer sits under the story.
+
 ## [1.0.0] - 2026-12-04
 
 The first stable release. Requires Home Assistant 2026.1 or newer.
@@ -109,7 +114,7 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v1.0.0
 [0.6.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.6.0
 [0.5.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.5.0

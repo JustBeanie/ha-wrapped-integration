@@ -679,16 +679,6 @@ var Xe = class extends M {
       .body {
         padding: 16px;
       }
-      a {
-        display: inline-block;
-        padding: 12px 0;
-        font-weight: 700;
-        color: var(--primary-color, #14213d);
-      }
-      a:focus-visible {
-        outline: 3px solid var(--wrapped-knot);
-        outline-offset: 3px;
-      }
       .error {
         color: var(--error-color, #b00020);
         padding: 16px;
@@ -756,16 +746,9 @@ var Xe = class extends M {
           .controls=${this._config.controls ?? "playback"}
           .autoplay=${this._config.autoplay ?? !1}
           ?can-generate=${t === "user" || e.can_generate_home}
-        ></ha-wrapped-tile>
-        <a
-          href="/wrapped"
-          @click=${(e) => {
-			e.preventDefault(), history.pushState(null, "", "/wrapped"), window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: !1 } }));
-		}}
-          >Open Wrapped</a
-        >
-      </div></ha-card
-    >` : w`${D}`;
+          in-card
+        ></ha-wrapped-tile></div
+    ></ha-card>` : w`${D}`;
 	}
 }, Ze = class extends M {
 	constructor(...e) {
@@ -1978,7 +1961,7 @@ function gt(e, t, n, r) {
 // src/tile.ts
 var _t = class extends M {
 	constructor(...e) {
-		super(...e), this.scope = "user", this.request = { year: (/* @__PURE__ */ new Date()).getFullYear() }, this.mode = "teaser", this.canGenerate = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this._recap = null, this._job = null, this._error = "", this._loading = !0, this._pending = !1, this._jobError = "", this._plain = !1, this._session = 0, this._jobRevision = 0, this._statusEpoch = 0, this._key = "", this._epoch = 0, this._owner = "";
+		super(...e), this.scope = "user", this.request = { year: (/* @__PURE__ */ new Date()).getFullYear() }, this.mode = "teaser", this.canGenerate = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this.inCard = !1, this._recap = null, this._job = null, this._error = "", this._loading = !0, this._pending = !1, this._jobError = "", this._plain = !1, this._session = 0, this._jobRevision = 0, this._statusEpoch = 0, this._key = "", this._epoch = 0, this._owner = "";
 	}
 	static {
 		this.properties = {
@@ -1993,6 +1976,10 @@ var _t = class extends M {
 			suspended: { type: Boolean },
 			controls: { type: String },
 			autoplay: { type: Boolean },
+			inCard: {
+				type: Boolean,
+				attribute: "in-card"
+			},
 			_recap: { state: !0 },
 			_job: { state: !0 },
 			_error: { state: !0 },
@@ -2061,7 +2048,23 @@ var _t = class extends M {
         min-height: 44px;
         font-size: 15px;
       }
-      button[slot="menu"]:hover {
+      a.open:not([slot]) {
+        display: inline-block;
+        padding: 12px 0;
+        font-weight: 700;
+        color: var(--primary-color, #14213d);
+      }
+      a.open:focus-visible {
+        outline: 3px solid var(--wrapped-knot);
+        outline-offset: 3px;
+      }
+      a[slot="menu"] {
+        color: inherit;
+        font-weight: inherit;
+        text-decoration: none;
+      }
+      button[slot="menu"]:hover,
+      a[slot="menu"]:hover {
         background: var(--secondary-background-color, #eef0f3);
       }
       .actions {
@@ -2157,6 +2160,17 @@ var _t = class extends M {
 			e === this._session && (this._pending = !1);
 		}
 	}
+	_openLink(e) {
+		return w`<a
+      class="open"
+      slot=${ct(e)}
+      href="/wrapped"
+      @click=${(e) => {
+			e.preventDefault(), history.pushState(null, "", "/wrapped"), window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: !1 } }));
+		}}
+      >Open Wrapped</a
+    >`;
+	}
 	_generateButton(e, t) {
 		return w`<button
       slot=${ct(t)}
@@ -2169,7 +2183,7 @@ var _t = class extends M {
     </button>`;
 	}
 	render() {
-		let e = this._recap, t = this._pending || this._job?.state === "generating", n = e?.cards.find((e) => e.fact);
+		let e = this._recap, t = this._pending || this._job?.state === "generating", n = e?.cards.find((e) => e.fact), r = !!e && this.mode === "story" && !this._loading;
 		return w`${this._error ? w`<p class="error" role="alert">
               ${this._error}
               <button
@@ -2195,7 +2209,7 @@ var _t = class extends M {
 		}}
                         />
                         AI narration
-                      </label>` : D}${this.canGenerate ? this._generateButton(t, "menu") : D}</ha-wrapped-story
+                      </label>` : D}${this.canGenerate ? this._generateButton(t, "menu") : D}${this.inCard ? this._openLink("menu") : D}</ha-wrapped-story
               >` : w`<section class="teaser">
                 <h2>
                   ${this.scope === "home" ? "Home Wrapped" : "My Wrapped"}
@@ -2211,17 +2225,18 @@ var _t = class extends M {
                       </p>`}
               </section>`}
       <div class="actions">
-        ${this.canGenerate && (!e || this.mode !== "story" || this._loading) ? this._generateButton(t) : D}
+        ${this.canGenerate && !r ? this._generateButton(t) : D}
+        ${this.inCard && !r ? this._openLink() : D}
         ${this._pending && !this._job ? w`<p role="status">Starting generation…</p>` : D}
       </div>
-      <ha-wrapped-job-controls
-        .hass=${this.hass}
-        .job=${this._job}
-        .canStop=${this.canGenerate}
-        @refresh-job=${() => {
+      ${this.inCard && r && this._job?.state === "ready" ? D : w`<ha-wrapped-job-controls
+              .hass=${this.hass}
+              .job=${this._job}
+              .canStop=${this.canGenerate}
+              @refresh-job=${() => {
 			this._refreshJob();
 		}}
-      ></ha-wrapped-job-controls>
+            ></ha-wrapped-job-controls>`}
       ${this._jobError ? w`<p class="error" role="alert">
               ${this._jobError}
               <button
