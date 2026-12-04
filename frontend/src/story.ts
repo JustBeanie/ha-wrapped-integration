@@ -11,37 +11,9 @@ import { keyed } from "lit/directives/keyed.js";
 import { brand } from "./styles.js";
 import { visual } from "./visuals.js";
 import type { StoryCard } from "./types.js";
+import { archetypeKicker, introYear, worldName, worldOf } from "./worlds.js";
+import { styleMap } from "lit/directives/style-map.js";
 import type { WrappedShare } from "./share-dialog.js";
-
-/** Each card category gets its own colour world: surface, text and two drifting glows. */
-const WORLDS: Record<string, string> = {
-  opening: "coral",
-  energy: "sun",
-  comfort: "lagoon",
-  activity: "grape",
-  automation: "grape",
-  media: "cherry",
-  presence: "sky",
-  social: "sky",
-  devices: "night",
-  system: "night",
-  chores: "lime",
-  health: "lime",
-  fun: "lime",
-  archetype: "sun",
-  summary: "night",
-};
-
-const world = (card: StoryCard): string =>
-  WORLDS[
-    card.visual === "intro" || card.visual === "outro"
-      ? "opening"
-      : card.visual === "archetype"
-        ? "archetype"
-        : card.visual === "summary_grid"
-          ? "summary"
-          : (card.category ?? "")
-  ] ?? "night";
 
 const ADVANCE_MS = 6000;
 const COUNT_MS = 900;
@@ -63,6 +35,8 @@ export class WrappedStory extends LitElement {
     language: { type: String },
     reducedMotion: { type: Boolean },
     suspended: { type: Boolean },
+    controls: { type: String },
+    autoplay: { type: Boolean },
     _index: { state: true },
     _playing: { state: true },
     _systemReduced: { state: true },
@@ -102,11 +76,6 @@ export class WrappedStory extends LitElement {
 
       /* Colour worlds. */
       .surface {
-        --bg: var(--wrapped-ink);
-        --fg: var(--wrapped-cream);
-        --glow-a: #2ec4b6;
-        --glow-b: var(--wrapped-ribbon);
-        --ring: rgb(255 246 233 / 0.16);
         background: var(--bg);
         color: var(--fg);
         border-radius: 28px;
@@ -120,47 +89,6 @@ export class WrappedStory extends LitElement {
         overflow: hidden;
         touch-action: pan-y;
         overflow-wrap: anywhere;
-      }
-      .surface.coral {
-        --bg: var(--wrapped-ribbon);
-        --fg: var(--wrapped-ink);
-        --glow-a: var(--wrapped-gold);
-        --glow-b: #7b2cbf;
-        --ring: rgb(20 33 61 / 0.16);
-      }
-      .surface.sun {
-        --bg: var(--wrapped-gold);
-        --fg: var(--wrapped-ink);
-        --glow-a: var(--wrapped-ribbon);
-        --glow-b: #fff1c7;
-        --ring: rgb(20 33 61 / 0.18);
-      }
-      .surface.lagoon {
-        --bg: #0b4f57;
-        --glow-a: #2ec4b6;
-        --glow-b: #7ae7c7;
-      }
-      .surface.grape {
-        --bg: #34195f;
-        --glow-a: #9d4edd;
-        --glow-b: var(--wrapped-ribbon);
-      }
-      .surface.cherry {
-        --bg: #a3262b;
-        --glow-a: var(--wrapped-gold);
-        --glow-b: #ff8fab;
-      }
-      .surface.sky {
-        --bg: #173f73;
-        --glow-a: #4cc9f0;
-        --glow-b: var(--wrapped-gold);
-      }
-      .surface.lime {
-        --bg: #c8f04a;
-        --fg: var(--wrapped-ink);
-        --glow-a: #2ec4b6;
-        --glow-b: #fffbe0;
-        --ring: rgb(20 33 61 / 0.18);
       }
       .glow {
         position: absolute;
@@ -499,7 +427,8 @@ export class WrappedStory extends LitElement {
         display: flex;
         gap: 14px;
         align-items: baseline;
-        border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+        border-bottom: 1px solid
+          color-mix(in srgb, currentColor 30%, transparent);
         line-height: 1.4;
         font-size: 17px;
       }
@@ -729,6 +658,8 @@ export class WrappedStory extends LitElement {
   language = "en";
   reducedMotion = false;
   suspended = false;
+  controls: "playback" | "none" = "playback";
+  autoplay = false;
   private _index = 0;
   private _playing = false;
   private _systemReduced = false;
@@ -775,9 +706,9 @@ export class WrappedStory extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("cards")) {
       this._index = 0;
-      this._playing = false;
+      this._playing = this.autoplay;
       this._shown = -1;
-    }
+    } else if (changed.has("autoplay")) this._playing = this.autoplay;
   }
   protected override updated(): void {
     clearTimeout(this._timer);
@@ -785,6 +716,12 @@ export class WrappedStory extends LitElement {
     if (this._playing && this._index < this.cards.length - 1)
       this._timer = setTimeout(() => {
         this._advance(1);
+      }, ADVANCE_MS);
+    else if (this._playing && this.autoplay && this.cards.length > 1)
+      // Autoplay loops: after the last card, start again from the top.
+      this._timer = setTimeout(() => {
+        this._direction = 1;
+        this._index = 0;
       }, ADVANCE_MS);
     if (this._shown !== this._index) {
       this._shown = this._index;
@@ -839,7 +776,8 @@ export class WrappedStory extends LitElement {
     if (next === this._index) return;
     this._direction = next > this._index ? 1 : -1;
     this._index = next;
-    if (this._index === this.cards.length - 1) this._playing = false;
+    if (this._index === this.cards.length - 1 && !this.autoplay)
+      this._playing = false;
   }
   private _advance(delta: number): void {
     this._go(this._index + delta);
@@ -931,23 +869,23 @@ export class WrappedStory extends LitElement {
       bounds && event.clientX - bounds.left < bounds.width / 3 ? -1 : 1,
     );
   }
-  private _kicker(card: StoryCard): string {
-    if (card.visual === "archetype")
-      return this.cards[0]?.headline === "My Wrapped"
-        ? "Your personality"
-        : "Your home's personality";
-    if (card.visual === "intro") {
-      return card.period?.start.slice(0, 4) ?? "";
-    }
-    return "";
-  }
+
   private _surface(card: StoryCard): TemplateResult {
     const fraction = card.fact?.coverage.fraction;
-    const kicker = this._kicker(card);
-    const giant = card.visual === "intro" ? kicker : "";
-    const tone = world(card);
+    const kicker =
+      card.visual === "archetype" ? archetypeKicker(this.cards) : "";
+    const giant = introYear(card);
+    const colors = worldOf(card);
     return html`<article
-      class="surface ${tone} ${this._shown === -1 && this._index === 0 ? "" : "enter"} ${this._direction < 0 ? "back" : ""} ${this._index % 2 ? "odd" : ""} ${card.visual === "archetype" ? "archetype" : ""} ${card.visual === "intro" || card.visual === "outro" ? "opening" : ""}"
+      style=${styleMap({
+        "--bg": colors.background,
+        "--fg": colors.text,
+        "--glow-a": colors.glowA,
+        "--glow-b": colors.glowB,
+        "--ring": colors.ring,
+      })}
+      data-world=${worldName(card)}
+      class="surface ${this._shown === -1 && this._index === 0 ? "" : "enter"} ${this._direction < 0 ? "back" : ""} ${this._index % 2 ? "odd" : ""} ${card.visual === "archetype" ? "archetype" : ""} ${card.visual === "intro" || card.visual === "outro" ? "opening" : ""}"
       @pointerdown=${(e: PointerEvent) => {
         this._pointerDown(e);
       }}
@@ -964,7 +902,7 @@ export class WrappedStory extends LitElement {
       <div class="glow b" aria-hidden="true"></div>
       <div class="ring" aria-hidden="true"></div>
       ${giant ? html`<div class="giant" aria-hidden="true">${giant}</div>` : nothing}
-      ${kicker && !giant ? html`<p class="kicker">${kicker}</p>` : nothing}
+      ${kicker ? html`<p class="kicker">${kicker}</p>` : nothing}
       <h2>${card.headline}</h2>
       ${visual(card, this.cards, this.language, (id) => {
         this._go(this.cards.findIndex((item) => item.id === id));
@@ -1008,13 +946,15 @@ export class WrappedStory extends LitElement {
             keyed(
               `${String(index)}-${String(index === this._index && this._playing)}`,
               html`<i
-                class=${index < this._index
-                  ? "done"
-                  : index === this._index
-                    ? this._playing
-                      ? "run"
-                      : "done"
-                    : ""}
+                class=${
+                  index < this._index
+                    ? "done"
+                    : index === this._index
+                      ? this._playing
+                        ? "run"
+                        : "done"
+                      : ""
+                }
               ></i>`,
             ),
           )}
@@ -1024,84 +964,92 @@ export class WrappedStory extends LitElement {
         >
       </div>
       ${keyed(this._index, this._surface(card))}
-      <nav class="controls" aria-label="Story navigation">
-        <button
-          aria-label="Previous"
-          title="Previous"
-          @click=${() => {
-            this._advance(-1);
-          }}
-          ?disabled=${this._index === 0}
-        >
-          ${icon(ICONS.previous)}
-        </button>
-        <button
-          class="play"
-          aria-label=${this._playing ? "Pause" : "Play story"}
-          title=${this._playing ? "Pause" : "Play story"}
-          @click=${() => {
-            this._toggle();
-          }}
-          ?disabled=${this._still}
-        >
-          ${icon(this._playing ? ICONS.pause : ICONS.play)}
-        </button>
-        <button
-          aria-label="Next"
-          title="Next"
-          @click=${() => {
-            this._advance(1);
-          }}
-          ?disabled=${this._index >= last}
-        >
-          ${icon(ICONS.next)}
-        </button>
-        <button
-          class="more"
-          aria-label="More options"
-          title="More options"
-          aria-haspopup="true"
-          aria-expanded=${this._menu ? "true" : "false"}
-          @click=${() => {
-            if (this._menu) this._closeMenu();
-            else this._menu = true;
-          }}
-        >
-          ${icon(ICONS.more)}
-        </button>
-        <div class="menu" role="group" aria-label="More options" ?hidden=${!this._menu}>
-          <button
-            @click=${async () => {
-              this._playing = false;
-              this._menu = false;
-              // The dialog hands focus back to "More options", which stays visible.
-              this.renderRoot
-                .querySelector<HTMLButtonElement>("button.more")
-                ?.focus();
-              const dialog =
-                this.renderRoot.querySelector<WrappedShare>("ha-wrapped-share");
-              await dialog?.open(card);
-            }}
-          >
-            Share image
-          </button>
-          <label
-            ><input
-              type="checkbox"
-              .checked=${this._still}
-              ?disabled=${this._systemReduced}
-              @change=${(e: Event) => {
-                this.reducedMotion = (e.target as HTMLInputElement).checked;
-              }}
-            />Reduced motion</label
-          >
-          <slot name="menu"></slot>
-        </div>
-      </nav>
+      ${this.controls === "none" ? nothing : this._controls(card, last)}
       <ha-wrapped-share
         .cards=${this.cards}
         language=${this.language}
       ></ha-wrapped-share>
     </div>`;
+  }
+  private _controls(card: StoryCard, last: number): TemplateResult {
+    return html`<nav class="controls" aria-label="Story navigation">
+      <button
+        aria-label="Previous"
+        title="Previous"
+        @click=${() => {
+          this._advance(-1);
+        }}
+        ?disabled=${this._index === 0}
+      >
+        ${icon(ICONS.previous)}
+      </button>
+      <button
+        class="play"
+        aria-label=${this._playing ? "Pause" : "Play story"}
+        title=${this._playing ? "Pause" : "Play story"}
+        @click=${() => {
+          this._toggle();
+        }}
+        ?disabled=${this._still}
+      >
+        ${icon(this._playing ? ICONS.pause : ICONS.play)}
+      </button>
+      <button
+        aria-label="Next"
+        title="Next"
+        @click=${() => {
+          this._advance(1);
+        }}
+        ?disabled=${this._index >= last}
+      >
+        ${icon(ICONS.next)}
+      </button>
+      <button
+        class="more"
+        aria-label="More options"
+        title="More options"
+        aria-haspopup="true"
+        aria-expanded=${this._menu ? "true" : "false"}
+        @click=${() => {
+          if (this._menu) this._closeMenu();
+          else this._menu = true;
+        }}
+      >
+        ${icon(ICONS.more)}
+      </button>
+      <div
+        class="menu"
+        role="group"
+        aria-label="More options"
+        ?hidden=${!this._menu}
+      >
+        <button
+          @click=${async () => {
+            this._playing = false;
+            this._menu = false;
+            // The dialog hands focus back to "More options", which stays visible.
+            this.renderRoot
+              .querySelector<HTMLButtonElement>("button.more")
+              ?.focus();
+            const dialog =
+              this.renderRoot.querySelector<WrappedShare>("ha-wrapped-share");
+            await dialog?.open(card);
+          }}
+        >
+          Share image
+        </button>
+        <label
+          ><input
+            type="checkbox"
+            .checked=${this._still}
+            ?disabled=${this._systemReduced}
+            @change=${(e: Event) => {
+              this.reducedMotion = (e.target as HTMLInputElement).checked;
+            }}
+          />Reduced motion</label
+        >
+        <slot name="menu"></slot>
+      </div>
+    </nav>`;
   }
 }

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import type { StoryCard } from "./types.js";
-import { BRAND, drawCard, drawGrid, shareCopy, toBlob } from "./share.js";
+import { drawCard, drawGrid, shareCopy, toBlob } from "./share.js";
 
 /** Preview and save a card or summary grid as a PNG; names are hidden until shown. */
 export class WrappedShare extends LitElement {
@@ -109,7 +109,6 @@ export class WrappedShare extends LitElement {
     if (!card) return;
     const attempt = ++this._drawing;
     this._error = "";
-    const colors = BRAND;
     // A fresh canvas per draw: an encode still running for an older choice
     // never shares pixels or encoder state with the newest one.
     const canvas = document.createElement("canvas");
@@ -119,19 +118,17 @@ export class WrappedShare extends LitElement {
       const ids = summary?.card_ids ?? [];
       const copies = this.cards
         .filter((item) => ids.includes(item.id))
-        .map((item) => shareCopy(item, this._names, this.language));
+        .map((item) => shareCopy(item, this._names, this.language, this.cards));
       drawn = drawGrid(
         canvas,
         summary?.headline ?? "My year at a glance",
         copies,
-        colors,
         this.footer,
       );
     } else {
       drawn = drawCard(
         canvas,
-        shareCopy(card, this._names, this.language),
-        colors,
+        shareCopy(card, this._names, this.language, this.cards),
         this.footer,
         this.language,
       );
@@ -152,7 +149,9 @@ export class WrappedShare extends LitElement {
   }
 
   private get _filename(): string {
-    const base = this._grid ? "summary" : (this.card?.insight_id ?? this.card?.id ?? "card");
+    const base = this._grid
+      ? "summary"
+      : (this.card?.insight_id ?? this.card?.id ?? "card");
     return `ha-wrapped-${base.replace(/[^a-z0-9_-]/gi, "-")}.png`;
   }
 
@@ -192,13 +191,13 @@ export class WrappedShare extends LitElement {
       }}
     >
       <h2 id="share-title">Share image</h2>
-      ${this._url
-        ? html`<img src=${this._url} alt=${this._alt} />`
-        : html`<p class="note">Drawing the image…</p>`}
+      ${
+        this._url
+          ? html`<img src=${this._url} alt=${this._alt} />`
+          : html`<p class="note">Drawing the image…</p>`
+      }
       <fieldset>
-        <legend class="note">
-          Made on this device. Nothing is uploaded.
-        </legend>
+        <legend class="note">Made on this device. Nothing is uploaded.</legend>
         <label
           ><input
             type="checkbox"
@@ -209,22 +208,22 @@ export class WrappedShare extends LitElement {
             }}
           />Show names</label
         >
-        ${this._summary
-          ? html`<label
-              ><input
-                type="checkbox"
-                .checked=${this._grid}
-                @change=${async (e: Event) => {
-                  this._grid = (e.target as HTMLInputElement).checked;
-                  await this._draw();
-                }}
-              />Summary grid</label
-            >`
-          : nothing}
+        ${
+          this._summary
+            ? html`<label
+                ><input
+                  type="checkbox"
+                  .checked=${this._grid}
+                  @change=${async (e: Event) => {
+                    this._grid = (e.target as HTMLInputElement).checked;
+                    await this._draw();
+                  }}
+                />Summary grid</label
+              >`
+            : nothing
+        }
       </fieldset>
-      ${this._error
-        ? html`<p role="alert">${this._error}</p>`
-        : nothing}
+      ${this._error ? html`<p role="alert">${this._error}</p>` : nothing}
       <div class="actions">
         <button
           @click=${() => {
@@ -233,15 +232,17 @@ export class WrappedShare extends LitElement {
         >
           Close
         </button>
-        ${this._canShare
-          ? html`<button
-              @click=${async () => {
-                await this._share();
-              }}
-            >
-              Share
-            </button>`
-          : nothing}
+        ${
+          this._canShare
+            ? html`<button
+                @click=${async () => {
+                  await this._share();
+                }}
+              >
+                Share
+              </button>`
+            : nothing
+        }
         <button
           class="primary"
           ?disabled=${!this._url}

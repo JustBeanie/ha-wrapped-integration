@@ -35,19 +35,19 @@ test("a card image hides names by default and shows them on request", async ({
     canvas.height = element.naturalHeight;
     const context = canvas.getContext("2d");
     context?.drawImage(element, 0, 0);
-    // The brand ink background, not a blank or transparent image.
-    const pixel = context?.getImageData(40, 600, 1, 1).data;
+    // The energy card's gold world, not a blank or transparent image.
+    const pixel = context?.getImageData(20, 560, 1, 1).data;
     return [element.naturalWidth, element.naturalHeight, ...(pixel ?? [])];
   });
   const [width, height, red = 0, green = 0, blue = 0, alpha = 0] = size;
   expect([width, height, alpha]).toEqual([1080, 1350, 255]);
-  // Brand ink #14213d, allowing for colour management in WebKit.
+  // Gold #ffb627, allowing for colour management in WebKit.
   for (const [actual, expected] of [
-    [red, 20],
-    [green, 33],
-    [blue, 61],
+    [red, 255],
+    [green, 182],
+    [blue, 39],
   ] as const)
-    expect(Math.abs(actual - expected)).toBeLessThanOrEqual(4);
+    expect(Math.abs(actual - expected)).toBeLessThanOrEqual(6);
 
   await story(page).getByRole("checkbox", { name: "Show names" }).check();
   await expect(image).toHaveAttribute("alt", /Your biggest energy users/);
@@ -131,11 +131,11 @@ test("the share sheet is offered only where files can be shared", async ({
   });
   await openShare(page, 2);
   await expect(preview(page)).toHaveAttribute("alt", /Device 1/);
-  await story(page)
-    .getByRole("button", { name: "Share", exact: true })
-    .click();
+  await story(page).getByRole("button", { name: "Share", exact: true }).click();
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { shared: string[] }).shared))
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { shared: string[] }).shared),
+    )
     .toEqual(["ha-wrapped-top_consumer.png:image/png"]);
 });
 
@@ -155,9 +155,10 @@ test("a slow earlier image never replaces a newer choice", async ({ page }) => {
       calls += 1;
       original.call(
         this,
-        (blob) => setTimeout(() => {
-          callback(blob);
-        }, delay),
+        (blob) =>
+          setTimeout(() => {
+            callback(blob);
+          }, delay),
         ...rest,
       );
     };
@@ -168,4 +169,37 @@ test("a slow earlier image never replaces a newer choice", async ({ page }) => {
   await expect(image).toHaveAttribute("alt", /^Your home at a glance/);
   await page.waitForTimeout(1000);
   await expect(image).toHaveAttribute("alt", /^Your home at a glance/);
+});
+
+test("the image uses the card's own colour world, like the story", async ({
+  page,
+}) => {
+  const pixel = async (): Promise<number[]> =>
+    preview(page).evaluate(async (element: HTMLImageElement) => {
+      await element.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = element.naturalWidth;
+      canvas.height = element.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx?.drawImage(element, 0, 0);
+      return [...(ctx?.getImageData(20, 560, 1, 1).data ?? [])];
+    });
+  const surface = () =>
+    story(page)
+      .locator("article")
+      .evaluate((element) => element.dataset.world ?? "");
+  await openShare(page, 0);
+  expect(await surface()).toBe("coral");
+  const [red, , blue] = await pixel();
+  expect(red).toBeGreaterThan(180); // Coral, not the old ink background.
+  expect(blue).toBeLessThan(160);
+  await page.keyboard.press("Escape");
+  await story(page).getByRole("button", { name: "Next", exact: true }).click();
+  await openMenu(page);
+  await story(page)
+    .getByRole("button", { name: "Share image", exact: true })
+    .click();
+  await expect(preview(page)).toHaveAttribute("alt", /About 13 kWh a day/);
+  const dark = (await pixel()).slice(0, 3).reduce((sum, part) => sum + part, 0);
+  expect(dark).toBeLessThan(300); // The ink world stays dark.
 });

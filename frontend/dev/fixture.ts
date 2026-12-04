@@ -557,6 +557,8 @@ if (params.has("editor")) {
     type: "custom:ha-wrapped-card",
     scope: params.has("user") ? "me" : "home",
     mode: params.has("story") ? "story" : "teaser",
+    ...(params.has("bare") ? { controls: "none" as const } : {}),
+    ...(params.has("autoplay") ? { autoplay: true } : {}),
   });
   card.hass = hass;
   element = card;

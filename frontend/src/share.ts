@@ -1,16 +1,21 @@
 import type { StoryCard } from "./types.js";
-import { displayContext, displayUnit, displayValue, number } from "./visuals.js";
+import {
+  displayContext,
+  displayUnit,
+  displayValue,
+  number,
+} from "./visuals.js";
+import {
+  archetypeKicker,
+  introYear,
+  worldOf,
+  WORLDS,
+  type World,
+} from "./worlds.js";
 
 /** Share images are drawn on a canvas in the browser; nothing is uploaded anywhere. */
 export const WIDTH = 1080;
 export const HEIGHT = 1350;
-
-export interface Palette {
-  background: string;
-  text: string;
-  muted: string;
-  accent: string;
-}
 
 export interface Row {
   label: string;
@@ -25,6 +30,16 @@ export interface ShareCopy {
   rows: Row[];
   /** Ranking rows are named things; month, weekday and hour rows are not. */
   ranked: boolean;
+  /** The card's colour world, so the image matches the story. */
+  world: World;
+  kicker: string;
+  /** Outlined year behind the intro. */
+  giant: string;
+  /** The name-free fun line. */
+  fun: string;
+  /** A fixed card's subline (intro, archetype, outro); insight sublines may carry names. */
+  subline: string;
+  traits: string[];
 }
 
 const CATEGORY_TITLES: Record<string, string> = {
@@ -66,6 +81,7 @@ export function shareCopy(
   card: StoryCard,
   names: boolean,
   language: string,
+  cards: StoryCard[] = [],
 ): ShareCopy {
   const ranking = rowsOf(card.fact?.details.ranking);
   const ranked = !card.data && ranking.length > 0;
@@ -77,8 +93,19 @@ export function shareCopy(
   const base = {
     value: card.fact ? displayValue(card, language) : "",
     unit: card.fact ? displayUnit(card) : "",
-    context: displayContext(card),
+    context:
+      card.visual === "comparison" &&
+      typeof card.fact?.details.minimum === "number"
+        ? `Low ${number(card.fact.details.minimum, language)} ${displayUnit(card)} · High ${displayValue(card, language)} ${displayUnit(card)}`
+        : displayContext(card),
     ranked,
+    world: worldOf(card),
+    kicker: card.visual === "archetype" ? archetypeKicker(cards) : "",
+    giant: introYear(card),
+    // Fun lines and fixed-card sublines never carry a name; insight sublines may.
+    fun: card.fun && !card.narrated ? card.fun : "",
+    subline: card.subline && !card.fact ? card.subline : "",
+    traits: card.traits ?? [],
   };
   if (names || !card.fact) return { ...base, headline: card.headline, rows };
   const share = card.share;
@@ -97,50 +124,89 @@ export function shareCopy(
   };
 }
 
-/** Story surfaces use the brand colours (styles.ts), so the image matches the player. */
-export const BRAND: Palette = {
-  background: "#14213d",
-  text: "#fff6e9",
-  muted: "rgba(255, 246, 233, 0.75)",
-  accent: "#ffb627",
-};
-
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const PAD = 88;
+const INNER = WIDTH - PAD * 2;
 
-/** Word-wrap within a width; returns the lines it drew. */
-function wrap(
+/** "#rrggbb" or "rgba(...)" with a new alpha. */
+function alpha(color: string, value: number): string {
+  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(color);
+  if (hex) {
+    const [r, g, b] = hex.slice(1).map((part) => parseInt(part, 16));
+    return `rgba(${String(r)}, ${String(g)}, ${String(b)}, ${String(value)})`;
+  }
+  return color.replace(/[\d.]+\)$/, `${String(value)})`);
+}
+
+/** Word-wrap within a width without drawing. */
+function lines(
   ctx: CanvasRenderingContext2D,
   text: string,
-  x: number,
-  y: number,
   width: number,
-  lineHeight: number,
   maxLines: number,
-): number {
+): string[] {
   const words = text.split(/\s+/).filter(Boolean);
+  const result: string[] = [];
   let line = "";
-  let lines = 0;
   for (const word of words) {
     const next = line ? `${line} ${word}` : word;
     if (ctx.measureText(next).width > width && line) {
-      if (lines === maxLines - 1) break;
-      ctx.fillText(line, x, y + lines * lineHeight);
-      lines += 1;
+      result.push(line);
       line = word;
+      if (result.length === maxLines) return result;
     } else line = next;
   }
-  if (line) {
-    ctx.fillText(line, x, y + lines * lineHeight);
-    lines += 1;
+  if (line && result.length < maxLines) result.push(line);
+  return result;
+}
+
+/** Surface, two soft glows and the open ring: the same backdrop as the story card. */
+function backdrop(
+  ctx: CanvasRenderingContext2D,
+  world: World,
+  odd: boolean,
+): void {
+  ctx.fillStyle = world.background;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  for (const [color, x, y] of [
+    [world.glowA, WIDTH * 0.95, HEIGHT * 0.02],
+    [world.glowB, WIDTH * 0.02, HEIGHT * 1.02],
+  ] as const) {
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, 760);
+    glow.addColorStop(0, alpha(color, 0.6));
+    glow.addColorStop(1, alpha(color, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
-  return lines;
+  ctx.strokeStyle = world.ring;
+  ctx.lineWidth = 72;
+  ctx.beginPath();
+  if (odd) ctx.arc(60, 120, 330, -0.25 * Math.PI, 1.25 * Math.PI, true);
+  else ctx.arc(WIDTH - 40, HEIGHT - 150, 330, 0.75 * Math.PI, 2.25 * Math.PI);
+  ctx.stroke();
+}
+
+function footerText(
+  ctx: CanvasRenderingContext2D,
+  world: World,
+  footer: string,
+  text: (value: string) => string,
+): void {
+  ctx.fillStyle = world.text;
+  ctx.globalAlpha = 0.85;
+  ctx.font = `800 32px ${FONT}`;
+  ctx.textAlign = "left";
+  ctx.beginPath();
+  ctx.arc(PAD + 11, HEIGHT - 78, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillText(text(footer), PAD + 36, HEIGHT - 96);
+  ctx.globalAlpha = 1;
 }
 
 /** Draw one card; returns every string drawn, used as the preview's alt text. */
 export function drawCard(
   canvas: HTMLCanvasElement,
   copy: ShareCopy,
-  colors: Palette,
   footer: string,
   language: string,
 ): string[] {
@@ -153,81 +219,156 @@ export function drawCard(
     if (value) drawn.push(value);
     return value;
   };
-  ctx.fillStyle = colors.background;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  ctx.fillStyle = colors.accent;
-  ctx.fillRect(0, 0, WIDTH, 16);
+  const world = copy.world;
+  backdrop(ctx, world, copy.ranked);
   ctx.textBaseline = "top";
-  ctx.fillStyle = colors.text;
-  ctx.font = `700 64px ${FONT}`;
-  const headlineLines = wrap(ctx, text(copy.headline), 80, 110, 920, 78, 3);
-  let y = 110 + headlineLines * 78 + 60;
+  if (copy.giant) {
+    ctx.font = `900 400px ${FONT}`;
+    ctx.textAlign = "right";
+    ctx.strokeStyle = world.ring;
+    ctx.lineWidth = 4;
+    ctx.strokeText(copy.giant, WIDTH + 20, HEIGHT - 470);
+    ctx.textAlign = "left";
+  }
+
+  // Lay everything out first, then centre the block like the story card does.
+  const big = !copy.value && !copy.rows.length;
+  const headlineFont = `900 ${big ? "112px" : "80px"} ${FONT}`;
+  const headlineLeading = big ? 118 : 88;
+  ctx.font = headlineFont;
+  const headline = lines(ctx, copy.headline, INNER, 4);
+  const extra = (
+    [
+      [copy.fun, `700 46px ${FONT}`],
+      [copy.subline, `500 40px ${FONT}`],
+    ] as const
+  ).flatMap(([line, font]) => {
+    ctx.font = font;
+    return lines(ctx, line, INNER - 60, 3).map((part) => ({ part, font }));
+  });
+  const rows = copy.ranked ? copy.rows.slice(0, 5) : copy.rows.slice(0, 24);
+  const blocks =
+    (copy.kicker ? 64 : 0) +
+    headline.length * headlineLeading +
+    36 +
+    (copy.value ? 220 : 0) +
+    (copy.context ? 64 : 0) +
+    (rows.length ? (copy.ranked ? rows.length * 92 + 20 : 380) : 0) +
+    extra.length * 58 +
+    (extra.length ? 20 : 0) +
+    (copy.traits.length ? 100 : 0);
+  let y = Math.max(PAD + 40, (HEIGHT - 160 - blocks) / 2);
+
+  ctx.fillStyle = world.text;
+  if (copy.kicker) {
+    ctx.font = `800 30px ${FONT}`;
+    ctx.globalAlpha = 0.85;
+    ctx.fillText(text(copy.kicker.toUpperCase()), PAD, y);
+    ctx.globalAlpha = 1;
+    y += 64;
+  }
+  ctx.font = headlineFont;
+  for (const line of headline) {
+    ctx.fillText(line, PAD, y);
+    y += headlineLeading;
+  }
+  text(copy.headline);
+  y += 36;
   if (copy.value) {
-    ctx.fillStyle = colors.accent;
-    ctx.font = `800 150px ${FONT}`;
-    ctx.fillText(text(copy.value), 80, y);
+    ctx.font = `900 200px ${FONT}`;
+    ctx.fillText(text(copy.value), PAD - 6, y);
     const width = ctx.measureText(copy.value).width;
-    ctx.fillStyle = colors.muted;
-    ctx.font = `500 52px ${FONT}`;
-    ctx.fillText(text(copy.unit), 80 + width + 24, y + 80);
-    y += 190;
+    ctx.font = `700 60px ${FONT}`;
+    ctx.fillText(text(copy.unit), PAD + width + 18, y + 118);
+    y += 220;
   }
   if (copy.context) {
-    ctx.fillStyle = colors.muted;
-    ctx.font = `400 38px ${FONT}`;
-    ctx.fillText(text(copy.context), 80, y);
-    y += 70;
+    ctx.font = `500 36px ${FONT}`;
+    ctx.fillText(text(copy.context), PAD, y);
+    y += 64;
   }
-  const rows = copy.ranked ? copy.rows.slice(0, 5) : copy.rows.slice(0, 24);
   if (rows.length) {
     const max = Math.max(...rows.map((row) => Math.abs(row.value)), 1);
     if (copy.ranked) {
-      for (const row of rows) {
-        ctx.fillStyle = colors.text;
-        ctx.font = `500 40px ${FONT}`;
-        ctx.fillText(text(row.label), 80, y);
-        const value = text(number(row.value, language));
-        ctx.textAlign = "right";
-        ctx.fillText(value, 1000, y);
-        ctx.textAlign = "left";
-        ctx.fillStyle = colors.accent;
-        ctx.fillRect(80, y + 54, (Math.abs(row.value) / max) * 920, 12);
-        y += 110;
-      }
-    } else {
-      const area = HEIGHT - 170 - y;
-      const gap = 8;
-      const width = (920 - gap * (rows.length - 1)) / rows.length;
       rows.forEach((row, index) => {
-        const height = Math.max(4, (Math.abs(row.value) / max) * (area - 50));
-        const x = 80 + index * (width + gap);
-        ctx.fillStyle = colors.accent;
-        ctx.fillRect(x, y + area - 50 - height, width, height);
+        const size = index === 0 ? 48 : 40;
+        ctx.font = `900 ${String(size)}px ${FONT}`;
+        ctx.fillText(String(index + 1), PAD, y);
+        ctx.font = `${index === 0 ? "800" : "500"} ${String(size)}px ${FONT}`;
+        const label = lines(ctx, text(row.label), INNER - 330, 1)[0] ?? "";
+        ctx.fillText(label, PAD + 64, y);
+        ctx.textAlign = "right";
+        ctx.font = `800 ${String(size)}px ${FONT}`;
+        ctx.fillText(text(number(row.value, language)), WIDTH - PAD, y);
+        ctx.textAlign = "left";
+        ctx.globalAlpha = 0.3;
+        ctx.fillRect(PAD, y + 70, INNER, 2);
+        ctx.globalAlpha = 1;
+        y += 92;
+      });
+      y += 20;
+    } else {
+      const area = 380;
+      const gap = rows.length > 12 ? 6 : 12;
+      const width = (INNER - gap * (rows.length - 1)) / rows.length;
+      rows.forEach((row, index) => {
+        const height = Math.max(4, (Math.abs(row.value) / max) * (area - 60));
+        const x = PAD + index * (width + gap);
+        ctx.beginPath();
+        ctx.roundRect(x, y + area - 60 - height, width, height, [
+          Math.min(12, width / 3),
+          Math.min(12, width / 3),
+          3,
+          3,
+        ]);
+        ctx.fill();
         if (rows.length <= 12) {
-          ctx.fillStyle = colors.muted;
-          ctx.font = `400 28px ${FONT}`;
+          ctx.font = `500 26px ${FONT}`;
           ctx.textAlign = "center";
           const label = /^\d{4}-\d{2}$/.test(row.label)
             ? row.label.slice(-2)
             : row.label;
-          ctx.fillText(text(label), x + width / 2, y + area - 36);
+          ctx.fillText(text(label), x + width / 2, y + area - 44);
           ctx.textAlign = "left";
         }
       });
+      y += area;
     }
   }
-  ctx.fillStyle = colors.muted;
-  ctx.font = `500 34px ${FONT}`;
-  ctx.fillText(text(footer), 80, HEIGHT - 90);
+  if (extra.length) y += 20;
+  for (const { part, font } of extra) {
+    ctx.font = font;
+    ctx.fillText(part, PAD, y);
+    y += 58;
+  }
+  text(copy.fun);
+  text(copy.subline);
+  if (copy.traits.length) {
+    y += 24;
+    let x = PAD;
+    ctx.font = `800 34px ${FONT}`;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = world.text;
+    for (const trait of copy.traits) {
+      const label = text(`Also: ${trait}`);
+      const width = ctx.measureText(label).width + 52;
+      if (x + width > WIDTH - PAD) break;
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, 64, 32);
+      ctx.stroke();
+      ctx.fillText(label, x + 26, y + 14);
+      x += width + 16;
+    }
+  }
+  footerText(ctx, world, footer, text);
   return drawn;
 }
 
-/** A grid of every story card's headline and value. */
+/** A grid of every story card's headline and value, in the summary card's world. */
 export function drawGrid(
   canvas: HTMLCanvasElement,
   title: string,
   copies: ShareCopy[],
-  colors: Palette,
   footer: string,
 ): string[] {
   canvas.width = WIDTH;
@@ -239,31 +380,42 @@ export function drawGrid(
     if (value) drawn.push(value);
     return value;
   };
-  ctx.fillStyle = colors.background;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  ctx.fillStyle = colors.accent;
-  ctx.fillRect(0, 0, WIDTH, 16);
+  const world = WORLDS.night as World;
+  backdrop(ctx, world, false);
   ctx.textBaseline = "top";
-  ctx.fillStyle = colors.text;
-  ctx.font = `700 60px ${FONT}`;
-  ctx.fillText(text(title), 80, 90);
+  ctx.fillStyle = world.text;
+  ctx.font = `900 72px ${FONT}`;
+  ctx.fillText(text(title), PAD, 96);
   const items = copies.slice(0, 14);
   const rows = Math.max(1, Math.ceil(items.length / 2));
-  const top = 200;
-  const height = Math.min(210, (HEIGHT - top - 150) / rows);
+  const top = 220;
+  const gap = 16;
+  const height = Math.min(220, (HEIGHT - top - 170 - gap * (rows - 1)) / rows);
+  const width = (INNER - gap) / 2;
   items.forEach((copy, index) => {
-    const x = 80 + (index % 2) * 470;
-    const y = top + Math.floor(index / 2) * height;
-    ctx.fillStyle = colors.accent;
-    ctx.font = `800 ${String(Math.min(56, height * 0.42))}px ${FONT}`;
-    ctx.fillText(text(`${copy.value} ${copy.unit}`.trim()), x, y);
-    ctx.fillStyle = colors.text;
-    ctx.font = `500 ${String(Math.min(30, height * 0.22))}px ${FONT}`;
-    wrap(ctx, text(copy.headline), x, y + Math.min(66, height * 0.5), 430, Math.min(36, height * 0.26), 2);
+    const x = PAD + (index % 2) * (width + gap);
+    const y = top + Math.floor(index / 2) * (height + gap);
+    ctx.fillStyle = alpha(copy.world.background, 0.92);
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, 24);
+    ctx.fill();
+    ctx.fillStyle = copy.world.text;
+    const pad = Math.min(24, height * 0.14);
+    ctx.font = `500 ${String(Math.min(28, height * 0.2))}px ${FONT}`;
+    const head = lines(ctx, text(copy.headline), width - pad * 2, 2);
+    head.forEach((line, row) => {
+      ctx.fillText(line, x + pad, y + pad + row * Math.min(34, height * 0.24));
+    });
+    ctx.font = `900 ${String(Math.min(52, height * 0.34))}px ${FONT}`;
+    ctx.textBaseline = "bottom";
+    ctx.fillText(
+      text(`${copy.value} ${copy.unit}`.trim()),
+      x + pad,
+      y + height - pad,
+    );
+    ctx.textBaseline = "top";
   });
-  ctx.fillStyle = colors.muted;
-  ctx.font = `500 34px ${FONT}`;
-  ctx.fillText(text(footer), 80, HEIGHT - 90);
+  footerText(ctx, world, footer, text);
   return drawn;
 }
 
