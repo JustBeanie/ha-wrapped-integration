@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext
 
@@ -47,7 +46,7 @@ def core_version_changes(ctx: PeriodContext) -> list[Fact]:
                 "ranking": [
                     {
                         "label": f"{item['from']} → {item['to']} "
-                        f"({datetime.fromisoformat(item['when']).astimezone(ZoneInfo(ctx.period.timezone)):%Y-%m-%d})",
+                        f"({datetime.fromisoformat(item['when']).astimezone(ctx.period.zone):%Y-%m-%d})",
                         "value": 1,
                     }
                     for item in reversed(changes[-5:])

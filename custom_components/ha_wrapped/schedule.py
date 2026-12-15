@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import date, datetime, time
+from datetime import date, datetime, time, tzinfo
 import logging
 import re
 from typing import TYPE_CHECKING, Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
 from homeassistant.core import Event, HomeAssistant, callback
@@ -34,9 +33,8 @@ MAX_PHASES = 4
 MAX_TARGETS = 4096
 
 
-def due_phase(now: datetime, timezone: str) -> tuple[date, int, datetime] | None:
+def due_phase(now: datetime, zone: tzinfo) -> tuple[date, int, datetime] | None:
     """Catch up the latest preview/final season, starting at 00:10 local on its first day."""
-    zone = ZoneInfo(timezone)
     local = now.astimezone(zone)
     month = DECEMBER if local.month == DECEMBER else 1
     day = date(local.year, month, 1)
@@ -151,7 +149,7 @@ class ScheduleCoordinator:
 
     @callback
     def _scheduled(self, now: datetime) -> None:
-        local = now.astimezone(ZoneInfo(self.hass.config.time_zone))
+        local = now.astimezone(dt_util.get_default_time_zone())
         if local.day == 1 and local.month in (1, DECEMBER):
             self.async_request()
 
@@ -183,7 +181,7 @@ class ScheduleCoordinator:
             self.async_request()
 
     async def _run(self) -> None:
-        phase = due_phase(dt_util.utcnow(), self.hass.config.time_zone)
+        phase = due_phase(dt_util.utcnow(), dt_util.get_default_time_zone())
         if phase is None:
             return
         day, year, boundary = phase

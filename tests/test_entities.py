@@ -82,7 +82,8 @@ async def test_button_generates_default_home_period_with_admin_context(
     assert _state(hass, STATUS).attributes["progress"] == 1
     assert _state(hass, STATUS).attributes["last_generated"] == job.finished.isoformat()
     assert (
-        _state(hass, EVENT).attributes["period"] == job.key.period(hass.config.time_zone).as_dict()
+        _state(hass, EVENT).attributes["period"]
+        == job.key.period(dt_util.get_default_time_zone()).as_dict()
     )
     ready_event = _state(hass, EVENT).state
     last_generated = _state(hass, STATUS).attributes["last_generated"]
@@ -170,7 +171,7 @@ async def test_ready_event_waits_for_commit_and_deduplicates_progress(
     event = _state(hass, EVENT)
     assert event.attributes["event_type"] == "recap_ready"
     assert event.attributes["scope"] == "home"
-    assert event.attributes["period"] == job.key.period(hass.config.time_zone).as_dict()
+    assert event.attributes["period"] == job.key.period(dt_util.get_default_time_zone()).as_dict()
     jobs._async_notify(job)
     assert _state(hass, EVENT) is event
 
@@ -185,7 +186,7 @@ async def test_private_scope_event_and_status_never_publish_owner_or_story(
     assert job.state is JobState.READY
     event = _state(hass, EVENT)
     assert event.attributes["scope"] == "user"
-    assert event.attributes["period"] == key.period(hass.config.time_zone).as_dict()
+    assert event.attributes["period"] == key.period(dt_util.get_default_time_zone()).as_dict()
     payload = json.dumps([_state(hass, entity_id).as_dict() for entity_id in (STATUS, EVENT)])
     assert hass_read_only_user.id not in payload
     assert "cards" not in payload

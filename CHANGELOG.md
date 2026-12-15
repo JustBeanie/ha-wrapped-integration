@@ -6,6 +6,15 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-14
+
+### Fixed
+
+- Time zones no longer load from disk on the event loop. Each recap now resolves its zone from
+  Home Assistant's already-loaded default zone and passes the `tzinfo` object down, so building a
+  recap, the nightly rollups and the season schedule never construct `ZoneInfo` from a name
+  ([hacs/default#15625](https://github.com/hacs/default/pull/15625)).
+
 ## [1.1.0] - 2026-12-04
 
 Story videos, recaps in the Media panel, and fixes found on real homes.
@@ -141,7 +150,8 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v1.0.0
 [0.6.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.6.0

@@ -8,6 +8,7 @@ import json
 import os
 import re
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import Recorder
 from homeassistant.components.recorder.db_schema import Base
@@ -71,7 +72,7 @@ async def test_live_database_queries(
             local = replace(
                 ctx,
                 inputs=type(ctx.inputs)(),
-                period=replace(ctx.period, timezone="Asia/Kathmandu"),
+                period=replace(ctx.period, zone=ZoneInfo("Asia/Kathmandu")),
             )
             await ActivityProvider(hass).collect(local)
             await assert_household_fixture(hass)

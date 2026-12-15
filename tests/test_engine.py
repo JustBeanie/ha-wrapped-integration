@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import Recorder
 from homeassistant.core import HomeAssistant
@@ -189,7 +190,7 @@ async def test_self_sufficiency_accounts_for_battery_storage() -> None:
 
 def test_calendar_year_and_temperature_units() -> None:
     """Year boundaries follow the home's timezone and preserve leap-year duration."""
-    period = year_period(2024, "America/Denver")
+    period = year_period(2024, ZoneInfo("America/Denver"))
     assert period.start == datetime(2024, 1, 1, 7, tzinfo=UTC)
     assert (period.end - period.start).days == 366
     ctx = context()
@@ -203,7 +204,7 @@ def test_calendar_year_and_temperature_units() -> None:
 def test_composite_coverage_handles_disjoint_sensor_history() -> None:
     """Extrema from different parts of the year must never produce inverted date bounds."""
     ctx = context()
-    ctx = replace(ctx, period=year_period(2025, "UTC"))
+    ctx = replace(ctx, period=year_period(2025, ZoneInfo("UTC")))
     early = replace(
         ctx.inputs.statistics["temperature"],
         first=START,
