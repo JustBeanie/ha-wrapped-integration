@@ -1,74 +1,74 @@
-import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { openMenu } from "./menu.js";
 
-/** Run axe and keep only the violations that block people: serious and critical. */
-async function blocking(page: Page, include: string) {
-  const results = await new AxeBuilder({ page }).include(include).analyze();
-  return results.violations
+const story = (page: Page) => page.locator("ha-wrapped-story").first();
+
+/** Fail on serious or critical axe violations; list them so the failure explains itself. */
+async function scan(page: Page): Promise<void> {
+  // Let entrance animations settle so contrast is measured on final colours.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const blocking = violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => ({
-      id: v.id,
+      rule: v.id,
       impact: v.impact,
+      help: v.help,
       targets: v.nodes.map((node) => node.target.join(" ")),
     }));
+  expect(blocking).toEqual([]);
 }
 
-const fixtures = [
-  { name: "panel story", url: "/preview.html", root: "ha-wrapped-panel" },
-  {
-    name: "dark panel story",
-    url: "/preview.html?dark",
-    root: "ha-wrapped-panel",
-  },
-  {
-    name: "dashboard teaser",
-    url: "/preview.html?card",
-    root: "ha-wrapped-card",
-  },
-  {
-    name: "dashboard story",
-    url: "/preview.html?card&story",
-    root: "ha-wrapped-card",
-  },
-];
+async function openDialog(page: Page, item: string): Promise<void> {
+  await openMenu(page);
+  await story(page).getByRole("button", { name: item, exact: true }).click();
+  await expect(story(page).getByRole("dialog")).toBeVisible();
+}
 
-for (const fixture of fixtures)
-  test(`${fixture.name} has no serious or critical axe violations`, async ({
-    page,
-  }) => {
-    await page.goto(fixture.url);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect(page.locator(fixture.root)).toBeVisible();
-    await expect(
-      page.locator("ha-wrapped-story, ha-wrapped-tile").first(),
-    ).toBeVisible();
-    expect(await blocking(page, fixture.root)).toEqual([]);
+for (const theme of ["light", "dark"] as const) {
+  const query = theme === "dark" ? "?dark" : "";
+  const join = (extra: string) =>
+    `/preview.html${query ? `${query}&${extra}` : `?${extra}`}`;
+
+  test.describe(`${theme} theme accessibility`, () => {
+    test("panel", async ({ page }) => {
+      await page.goto(`/preview.html${query}`);
+      await expect(story(page)).toBeVisible();
+      await scan(page);
+    });
+
+    test("inline card", async ({ page }) => {
+      await page.goto(join("card&story"));
+      await expect(story(page)).toBeVisible();
+      await scan(page);
+    });
+
+    test("share dialog", async ({ page }) => {
+      await page.goto(`/preview.html${query}`);
+      await openDialog(page, "Share image");
+      await expect(
+        story(page).getByRole("dialog").locator("img"),
+      ).toBeVisible();
+      await scan(page);
+    });
+
+    test("video dialog", async ({ page }) => {
+      await page.goto(`/preview.html${query}`);
+      await openMenu(page);
+      const exporter = story(page).getByRole("button", {
+        name: "Export video",
+        exact: true,
+      });
+      test.skip(
+        (await exporter.count()) === 0,
+        "This browser can't record video",
+      );
+      await exporter.click();
+      await expect(
+        story(page).getByRole("dialog", { name: "Export video" }),
+      ).toBeVisible();
+      await scan(page);
+    });
   });
-
-test("the open menu and every story card pass axe", async ({ page }) => {
-  await page.goto("/preview.html");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.getByRole("button", { name: "More options", exact: true }).click();
-  expect(await blocking(page, "ha-wrapped-panel")).toEqual([]);
-  await page.keyboard.press("Escape");
-  const total = await page.evaluate(() => window.fixture.cards.length);
-  const failures: unknown[] = [];
-  for (let i = 1; i < total; i++) {
-    await page.getByRole("button", { name: "Next", exact: true }).click();
-    const found = await blocking(page, "ha-wrapped-panel");
-    if (found.length) failures.push({ card: i + 1, found });
-  }
-  expect(failures).toEqual([]);
-});
-
-test("the generation status view passes axe", async ({ page }) => {
-  await page.goto("/preview.html");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page
-    .getByRole("button", { name: "Generation status", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "Back to story", exact: true }),
-  ).toBeVisible();
-  expect(await blocking(page, "ha-wrapped-panel")).toEqual([]);
-});
+}

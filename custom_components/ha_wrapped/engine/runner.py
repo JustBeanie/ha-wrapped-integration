@@ -45,6 +45,7 @@ from custom_components.ha_wrapped.providers.rollups import (
     SavedPersonalProvider,
 )
 from custom_components.ha_wrapped.providers.statistics import StatisticsProvider
+from custom_components.ha_wrapped.providers.updates import UpdateProvider
 from custom_components.ha_wrapped.work import async_worker
 
 from .story import Candidate, assemble
@@ -156,6 +157,7 @@ async def generate(
             if rollup_storage is not None
             else HouseholdPresenceProvider(hass, policy, checkpoints),
             ObservationProvider(hass, policy, observation_storage),
+            UpdateProvider(hass, policy),
         )
         if scope == "home"
         else (
