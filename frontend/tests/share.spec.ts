@@ -94,7 +94,7 @@ test("the summary grid uses each card's hidden-name copy", async ({ page }) => {
 
 test("keys stay in the dialog and Escape closes it", async ({ page }) => {
   await openShare(page, 2);
-  const position = story(page).locator(".position span");
+  const position = story(page).locator(".position > span");
   const before = await position.textContent();
   await page.keyboard.press("ArrowRight");
   await expect(position).toHaveText(before ?? "");
