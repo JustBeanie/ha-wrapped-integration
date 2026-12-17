@@ -13,6 +13,9 @@ All notable changes to HA Wrapped. The format follows
 
 ### Changed
 
+- **Skip reasons:** the status view now says why some insights were skipped, such as a configured
+  grid import meter with no energy statistics, or no automation triggering on 7 days, instead of
+  the generic "Insufficient matching data" (#121).
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate
   diagnostic sensors: **Last generated** (a timestamp, kept across restarts) and **Progress**
   (percent, disabled by default). Automations reading the old attributes need updating.
