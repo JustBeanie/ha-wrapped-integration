@@ -8,7 +8,7 @@ import json
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -314,3 +314,81 @@ async def test_failed_observation_initialization_is_optional_and_recoverable(
     await coordinator.async_configure()
     assert coordinator.status["enabled"]
     assert coordinator.status["error"] is None
+
+
+async def test_area_and_person_owner_references_are_captured_at_removal(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    user = await hass.auth.async_create_user("Fixture person owner")
+    areas = ar.async_get(hass)
+    room, desk = areas.async_create("Fixture room"), areas.async_create("Fixture desk")
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=setup_integration.entry_id, identifiers={("wrapped_fixture", "tracker")}
+    )
+    devices.async_update_device(device.id, area_id=room.id)
+    registry = er.async_get(hass)
+    person = registry.async_get_or_create(
+        "person", "person", "fixture", config_entry=setup_integration
+    )
+    # The owner is known before the entity joins the device; otherwise capture fails closed.
+    hass.states.async_set(person.entity_id, "home", {"user_id": user.id})
+    registry.async_update_entity(person.entity_id, device_id=device.id)
+    lamp = registry.async_get_or_create(
+        "light", "wrapped_fixture", "tracker", config_entry=setup_integration, device_id=device.id
+    )
+    registry.async_update_entity(lamp.entity_id, name="Fixture lamp", area_id=desk.id)
+    await hass.async_block_till_done()
+    devices.async_remove_device(device.id)
+    await hass.async_block_till_done()
+    await setup_integration.runtime_data.observations.async_flush()
+    now = dt_util.utcnow()
+    store = setup_integration.runtime_data.jobs.observation_storage
+    _, years = await store.read(now - timedelta(days=1), now + timedelta(days=1))
+    source = years[0]["removals"][0]["source"]
+    assert source["areas"] == sorted([room.id, desk.id])
+    assert source["owners"] == [user.id]
+    assert not source["unresolved"]
+
+
+async def test_unknown_device_events_are_ignored_and_pending_removals_are_bounded(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    coordinator = setup_integration.runtime_data.observations
+    for action in ("update", "remove"):
+        hass.bus.async_fire(
+            dr.EVENT_DEVICE_REGISTRY_UPDATED, {"action": action, "device_id": "unknown-device"}
+        )
+    await hass.async_block_till_done()
+    assert coordinator.status == {"enabled": True, "pending": 0, "error": None}
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=setup_integration.entry_id, identifiers={("wrapped_fixture", "bound")}
+    )
+    await hass.async_block_till_done()
+    with patch("custom_components.ha_wrapped.observations.MAX_PENDING", 0):
+        dr.async_get(hass).async_remove_device(device.id)
+        await hass.async_block_till_done()
+    assert coordinator.status["pending"] == 0
+    assert "pending bound" in coordinator.status["error"]
+
+
+async def test_disabling_during_a_removal_write_discards_the_rest_of_the_queue(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    coordinator = setup_integration.runtime_data.observations
+    store = setup_integration.runtime_data.jobs.observation_storage
+    original = store.record_removal
+
+    async def stop_while_writing(when, source) -> None:
+        coordinator.async_stop()
+        await original(when, source)
+
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=setup_integration.entry_id, identifiers={("wrapped_fixture", "racing")}
+    )
+    await hass.async_block_till_done()
+    with patch.object(store, "record_removal", side_effect=stop_while_writing):
+        dr.async_get(hass).async_remove_device(device.id)
+        await hass.async_block_till_done()
+        await coordinator.async_flush()
+    assert coordinator.status == {"enabled": False, "pending": 0, "error": None}
