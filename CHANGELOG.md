@@ -23,6 +23,11 @@ All notable changes to HA Wrapped. The format follows
 - The single-instance abort message now uses Home Assistant's current wording. A test now
   fails CI when `translations/en.json` drifts from `strings.json`.
 
+### Fixed
+
+- The Wrapped sidebar panel keeps getting live updates when Home Assistant detaches and
+  reattaches it, instead of going quiet until a reload (#137).
+
 ## [1.2.0] - 2026-12-17
 
 Ready for the HACS default review: no blocking time-zone loads, status details as their own
