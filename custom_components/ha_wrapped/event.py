@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.components.event import EventEntity, EventEntityDescription
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .entity import WrappedEntity
 from .models import Job, JobState, WrappedConfigEntry
@@ -41,7 +42,7 @@ class WrappedReadyEvent(WrappedEntity, EventEntity):
         if job.state is not JobState.READY or job.finished is None or job.id == self._last_job_id:
             return
         self._last_job_id = job.id
-        period = job.key.period(self.hass.config.time_zone)
+        period = job.key.period(dt_util.get_default_time_zone())
         self._trigger_event(
             "recap_ready",
             {

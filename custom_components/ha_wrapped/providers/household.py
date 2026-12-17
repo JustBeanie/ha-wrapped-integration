@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import get_instance
 from homeassistant.core import HomeAssistant
@@ -128,7 +127,7 @@ class HouseholdPresenceProvider:
         now = dt_util.utcnow()
         complete = {month for month, _start, stop in months(ctx.period) if stop <= now}
         end = min(ctx.period.end, now)
-        for month, left, right in months(Period(ctx.period.start, end, ctx.period.timezone)):
+        for month, left, right in months(Period(ctx.period.start, end, ctx.period.zone)):
             cacheable = self.checkpoints if month in complete else None
             saved = await cacheable.get("S3", month) if cacheable else {}
             fingerprint = (
@@ -166,7 +165,7 @@ class HouseholdPresenceProvider:
                         restore,
                         data,
                         item.get("data"),
-                        Period(ctx.period.start, right, ctx.period.timezone),
+                        Period(ctx.period.start, right, ctx.period.zone),
                     )
                 )
                 is not None
@@ -176,12 +175,12 @@ class HouseholdPresenceProvider:
                 continue
             cursor = left
             while cursor < right:
-                stop = min(day_end(cursor, ctx.period.timezone), right)
+                stop = min(day_end(cursor, ctx.period.zone), right)
                 for span in intersect(runs, cursor, stop):
                     home_ids, away, known = await async_recorder(
                         self.hass, household_intervals, self.hass, sorted(data.members), span
                     )
-                    day = span.start.astimezone(ZoneInfo(ctx.period.timezone)).date().isoformat()
+                    day = span.start.astimezone(ctx.period.zone).date().isoformat()
                     for entity_id in home_ids:
                         data.home_days.setdefault(entity_id, set()).add(day)
                     data.known_seconds += known

@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 import math
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
@@ -68,7 +67,7 @@ def restore(
         or sum(seconds.values()) > duration + 0.000001
     ):
         return None
-    zone = ZoneInfo(period.timezone)
+    zone = period.zone
     first = period.start.astimezone(zone).date()
     last = (period.end - timedelta(microseconds=1)).astimezone(zone).date()
     try:
