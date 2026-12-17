@@ -39,12 +39,21 @@ class ObservationCoordinator:
         self._sources: dict[str, dict[str, Any]] = {}
         self._pending: list[tuple[datetime, dict[str, Any]]] = []
         self._task: asyncio.Task[None] | None = None
+        self._start_task: asyncio.Task[None] | None = None
+        self._generation = 0
         self.error: str | None = None
 
     @property
     def status(self) -> dict[str, Any]:
         """Expose health only; never source identifiers, owners or queued payloads."""
         return {"enabled": bool(self._remove), "pending": len(self._pending), "error": self.error}
+
+    @callback
+    def async_start(self) -> None:
+        """Start collection in an entry-owned task so setup doesn't wait for storage or devices."""
+        self._start_task = self.entry.async_create_background_task(
+            self.hass, self.async_configure(), "ha_wrapped live observation start"
+        )
 
     async def async_configure(self) -> None:
         """Start after successful setup, or detach immediately when collection is disabled."""
@@ -54,11 +63,17 @@ class ObservationCoordinator:
         if self._remove:
             self._request_flush()
             return
+        generation = self._generation
         try:
             await self.storage.start(__version__, dt_util.utcnow())
-        except OSError:
-            self.error = INIT_ERROR
+        except (OSError, ValueError):
+            # A failed write or a corrupt index/year file pauses collection; the entry still loads.
+            if generation == self._generation:
+                self.error = INIT_ERROR
+            _LOGGER.warning("Live observation storage could not be initialized")
             return
+        if generation != self._generation or self._remove:
+            return  # Stopped meanwhile, or a concurrent configure already attached.
         if self.error == INIT_ERROR:
             self.error = None
         self._sources.clear()
@@ -74,6 +89,7 @@ class ObservationCoordinator:
     @callback
     def async_stop(self) -> None:
         """Detach listeners and discard uncommitted private snapshots when disabled or unloaded."""
+        self._generation += 1
         for remove in self._remove:
             remove()
         self._remove.clear()
@@ -81,9 +97,10 @@ class ObservationCoordinator:
         self._pending.clear()
 
     async def async_flush(self) -> None:
-        """Wait for an already-started publication before entry task cancellation."""
-        if self._task is not None:
-            await async_join(asyncio.gather(self._task, return_exceptions=True))
+        """Wait for an already-started start or publication before entry task cancellation."""
+        tasks = [task for task in (self._start_task, self._task) if task is not None]
+        if tasks:
+            await async_join(asyncio.gather(*tasks, return_exceptions=True))
 
     def _capture(self, device_id: str) -> None:
         device = dr.async_get(self.hass).async_get(device_id)
@@ -177,9 +194,7 @@ class ObservationCoordinator:
                         self.hass,
                         "home",
                         None,
-                        excluded_users=settings.excluded_users,
-                        excluded_entities=settings.excluded_entities,
-                        excluded_areas=settings.excluded_areas,
+                        **settings.source_exclusions,
                     )
                     if (
                         self._remove
@@ -192,7 +207,7 @@ class ObservationCoordinator:
                 if self._pending and self._pending[0] is item:
                     self._pending.pop(0)
                 await asyncio.sleep(0)
-        except OSError:
+        except (OSError, ValueError):
             self.error = WRITE_ERROR
             _LOGGER.error(  # noqa: TRY400 -- storage errors can contain source identifiers
                 "Live observations could not be saved; collection will retry"
