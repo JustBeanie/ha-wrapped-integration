@@ -211,7 +211,8 @@ def _register(hass: HomeAssistant, answer: Any, calls: list[dict[str, Any]]) -> 
         if isinstance(answer, Exception):
             raise answer
         if answer == "slow":
-            await asyncio.sleep(1)
+            # Never answers: only the patched NARRATION_TIMEOUT ends the wait.
+            await asyncio.Event().wait()
         return {"conversation_id": "x", "data": answer}
 
     hass.services.async_register(
@@ -302,14 +303,11 @@ async def _call(client: Any, **msg: Any) -> dict[str, Any]:
 
 
 async def test_recap_stores_both_versions_and_previews_the_payload(
-    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, config_entry: MockConfigEntry
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, setup_integration: MockConfigEntry
 ) -> None:
     calls: list[dict[str, Any]] = []
     _register(hass, GOOD, calls)
     story = Story(cards(), {}, (), {})
-    config_entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
     client = await hass_ws_client(hass)
 
     before = await _call(client, type="ha_wrapped/narration/preview", scope="home", year=2025)
@@ -332,7 +330,7 @@ async def test_recap_stores_both_versions_and_previews_the_payload(
     assert preview["result"]["preview"]["structure"] == calls[0]["structure"]
 
     # Stored recaps reload with their narration.
-    jobs = config_entry.runtime_data.jobs
+    jobs = setup_integration.runtime_data.jobs
     jobs.recaps.clear()
     reloaded = (await _call(client, type="ha_wrapped/recap/get", scope="home", year=2025))[
         "result"
