@@ -52,6 +52,8 @@ SAFE_HEADLINES = frozenset(
         "core_version_changes",
         "indoor_temperature_extremes",
         "outdoor_temperature_extremes",
+        "hottest_day",
+        "heating_cooling_hours",
         "my_actions",
         "my_favourite_entity",
         "my_room",
@@ -101,6 +103,7 @@ SAFE_ROWS = frozenset(
         "my_weekday",
         "my_phone_activity",
         "core_version_changes",
+        "heating_cooling_hours",
         "home_firsts",
     }
 )

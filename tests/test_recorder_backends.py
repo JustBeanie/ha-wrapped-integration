@@ -31,7 +31,7 @@ from custom_components.ha_wrapped.work import async_recorder
 
 from .test_activity import START, USER, activity_context, seed_activity
 from .test_household import MEMBERS, seed_household
-from .test_recording import seed_media
+from .test_recording import seed_climate, seed_media
 
 
 @pytest.mark.parametrize("backend", ["MARIADB", "POSTGRESQL"])
@@ -50,7 +50,7 @@ async def test_live_database_queries(
     assert not inspect(engine).get_table_names(), "Fixture database must be empty"
     Base.metadata.create_all(engine)
     try:
-        for seed in (seed_activity, seed_media, seed_household):
+        for seed in (seed_activity, seed_media, seed_climate, seed_household):
             seed(engine)
         statements: list[str] = []
 
@@ -89,6 +89,7 @@ async def test_live_database_queries(
             "Music": 7200,
             "HDMI 1": 10800,
         }
+        assert ctx.inputs.activity["climate.hall"].seconds == {"heating": 10800, "cooling": 3600}
         assert ctx.inputs.activity["sensor.counter"].hours == {0: 1}
         assert personal.inputs.action_days == {
             "2025-01-01": (START.timestamp(), START.timestamp() + 7 * 3600)

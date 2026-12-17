@@ -30,6 +30,8 @@ CONTEXT_BATCH = 400
 ROW_BATCH = 512
 INVALID = ("unknown", "unavailable", "")
 EVENT_TYPES = ("automation_triggered", "script_started", "homeassistant_start")
+# Only active equipment counts: idle, off, fan, drying and unknown actions are never selected.
+HVAC_ACTIONS = ("heating", "cooling")
 
 
 def attribution_condition() -> ColumnElement[bool]:
@@ -160,10 +162,15 @@ def state_intervals(
     entity_ids: list[str],
     *,
     media: bool = False,
+    hvac: bool = False,
     dialect: str = "",
     baseline_start: datetime | None = None,
 ) -> Subquery:
-    """Build bounded intervals; media mode selects only source/app scalars, never titles."""
+    """Build bounded intervals; attribute modes select one allowlisted scalar, never titles.
+
+    Media mode selects the source/app name; HVAC mode selects a climate entity's
+    `hvac_action`, so a thermostat's mode (its state) never counts as running time.
+    """
     attrs = (
         cast(StateAttributes.shared_attrs, JSON)
         if dialect == "postgresql"
@@ -172,6 +179,8 @@ def state_intervals(
     detail = (
         func.coalesce(attrs["app_name"].as_string(), attrs["source"].as_string())
         if media
+        else attrs["hvac_action"].as_string()
+        if hvac
         else States.state
     )
     previous_id = (
@@ -210,7 +219,7 @@ def state_intervals(
             States.last_updated_ts < end.timestamp(),
         )
     )
-    if media:
+    if media or hvac:
         prior = prior.outerjoin(
             StateAttributes, States.attributes_id == StateAttributes.attributes_id
         )
@@ -244,12 +253,19 @@ def duration_statement(
     entity_ids: list[str],
     *,
     media: bool = False,
+    hvac: bool = False,
     dialect: str = "",
     baseline_start: datetime | None = None,
 ) -> Select[Any]:
-    """Integrate recorded state or playing-source intervals, including one boundary state."""
+    """Integrate recorded state, playing-source or HVAC-action intervals with one boundary."""
     intervals = state_intervals(
-        start, end, entity_ids, media=media, dialect=dialect, baseline_start=baseline_start
+        start,
+        end,
+        entity_ids,
+        media=media,
+        hvac=hvac,
+        dialect=dialect,
+        baseline_start=baseline_start,
     )
     statement = (
         select(
@@ -265,6 +281,11 @@ def duration_statement(
             intervals.c.state == "playing",
             intervals.c.detail.is_not(None),
             intervals.c.detail != "",
+        )
+    if hvac:
+        # A thermostat switched off can keep a stale action attribute; it is not running.
+        statement = statement.where(
+            intervals.c.state != "off", intervals.c.detail.in_(HVAC_ACTIONS)
         )
     return statement
 

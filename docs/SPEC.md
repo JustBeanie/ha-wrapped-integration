@@ -281,6 +281,7 @@ attributed actions after 22:00), *Automator* (share of changes caused by automat
 | energy | Grid import, export, solar produced, self-sufficiency %, biggest month | S1+S6 |
 | energy | Top consuming device; peak power moment; gas / water totals | S1+S6 |
 | comfort | Hottest/coldest indoor day and room; outdoor extremes; humidity range; CO₂ peaks | S1 |
+| comfort | Hottest outdoor day (selected outdoor sensors) with that day's changes; heating and cooling hours from thermostat `hvac_action` | S1/S5; S3/S12 |
 | devices | Devices and integrations added this year (devices + config entries, never entity `created_at`); devices removed; areas created | S5 |
 | devices | The home's firsts: first device, integration and area added this year, with dates | S5 |
 | devices | Batteries replaced (battery % jumps up ≥ 40) | S1/S3 |

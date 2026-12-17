@@ -312,6 +312,14 @@ async def test_unverified_index_write_never_publishes_an_unindexed_payload(
         ("months", {"2025-01": -1}),
         ("months", {"bad-month": 1}),
         ("months", []),
+        ("days", []),
+        ("days", {"2025-13-01": [1.0, 1]}),
+        ("days", {"2025-01-01": [1.0]}),
+        ("days", {"2025-01-01": [float("inf"), 1]}),
+        ("days", {"2025-01-01": [1.0, 0]}),
+        ("days", {"2025-01-01": [1.0, 26]}),
+        ("days", {"2025-01-01": [1.0, 1.5]}),
+        ("days", {"2025-01-01": "20"}),
     ],
 )
 def test_corrupt_statistic_is_rejected_atomically(field: str, value) -> None:
