@@ -25,6 +25,9 @@ All notable changes to HA Wrapped. The format follows
 - **Story:** achievements: deterministic milestone badges (such as 1,000 automation runs, a
   30-day automation streak or half self-sufficient on energy) shown as a badge row on the summary
   card. Each rule is listed in `docs/INSIGHTS.md` (#139).
+- **Guess the number:** before the first headline number in the story, guess it with a slider,
+  then reveal it to see how close you were, or skip. Keyboard-friendly, follows reduced motion,
+  pauses playback while you guess, and never appears on wall-tablet or autoplay cards (#138).
 
 ### Changed
 
