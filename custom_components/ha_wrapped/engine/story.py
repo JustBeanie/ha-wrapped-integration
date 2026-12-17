@@ -7,6 +7,7 @@ import hashlib
 import json
 from typing import Any
 
+from .achievements import award
 from .archetypes import choose
 from .types import Fact, Insight, PeriodContext
 
@@ -84,16 +85,17 @@ def assemble(ctx: PeriodContext, candidates: list[Candidate]) -> tuple[dict[str,
                 **archetype,
             }
         )
+    summary: dict[str, Any] = {
+        "id": "summary",
+        "visual": "summary_grid",
+        "headline": "Your home at a glance" if ctx.scope == "home" else "Your recap at a glance",
+        "card_ids": [card["id"] for card in selected],
+    }
+    if achievements := award(ctx, [item.fact for item in candidates]):
+        summary["achievements"] = achievements
     cards.extend(
         [
-            {
-                "id": "summary",
-                "visual": "summary_grid",
-                "headline": "Your home at a glance"
-                if ctx.scope == "home"
-                else "Your recap at a glance",
-                "card_ids": [card["id"] for card in selected],
-            },
+            summary,
             {
                 "id": "outro",
                 "visual": "outro",
