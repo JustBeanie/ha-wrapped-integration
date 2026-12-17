@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import re
 from unittest.mock import patch
 
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, DATA_PANELS
@@ -13,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components import ha_wrapped as integration
 from custom_components.ha_wrapped import panel
@@ -44,6 +46,26 @@ async def test_setup_and_unload(hass: HomeAssistant, setup_integration: MockConf
     # A second setup in the same run reuses the static path.
     assert await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_bundle_chunks_are_served(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_client: ClientSessionGenerator
+) -> None:
+    """Every chunk the bundle imports, eagerly or on first use, is served next to it."""
+    client = await hass_client()
+    base = "/ha_wrapped_static/"
+    pending = [setup_integration.runtime_data.bundle_url.removeprefix(base)]
+    seen: set[str] = set()
+    while pending:
+        name = pending.pop()
+        response = await client.get(base + name)
+        assert response.status == 200, name
+        seen.add(name.partition("?")[0])
+        body = await response.text()
+        pending += set(re.findall(r'(?:from|import)\s*\(?"\./([\w.-]+\.js)"', body)) - seen
+    assert any(n.startswith("share-dialog-") for n in seen)
+    assert any(n.startswith("video-dialog-") for n in seen)
+    assert any(n.startswith("card-editor-") for n in seen)
 
 
 async def test_failed_setup_removes_panel_and_card_loader(

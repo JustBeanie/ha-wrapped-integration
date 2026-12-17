@@ -4,6 +4,9 @@
  * entrance, count-up and bar growth. Nothing is uploaded unless the person saves it to Media.
  */
 import { HEIGHT, WIDTH, drawCard, type ShareCopy } from "./share.js";
+import { videoType } from "./video-support.js";
+
+export { videoType };
 
 export const VIDEO_WIDTH = WIDTH;
 export const VIDEO_HEIGHT = 1920;
@@ -14,28 +17,6 @@ const ENTER = 0.45;
 const COUNT = 0.9;
 const EXIT = 0.3;
 const RISE = 80;
-
-/**
- * WebM first: Chrome, Edge and Firefox record it natively, while some Chromium builds claim
- * MP4 but write nothing. Safari only records MP4, so it gets MP4.
- */
-const TYPES = [
-  "video/webm;codecs=vp9",
-  "video/webm;codecs=vp8",
-  "video/webm",
-  "video/mp4;codecs=avc1",
-  "video/mp4",
-];
-
-/** The recording type this browser supports, or undefined when it can't record a canvas. */
-export function videoType(): string | undefined {
-  if (
-    typeof MediaRecorder === "undefined" ||
-    typeof HTMLCanvasElement.prototype.captureStream !== "function"
-  )
-    return undefined;
-  return TYPES.find((type) => MediaRecorder.isTypeSupported(type));
-}
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 const ease = (value: number): number => 1 - (1 - value) ** 3;
