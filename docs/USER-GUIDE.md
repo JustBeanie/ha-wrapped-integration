@@ -50,6 +50,8 @@ immediately, with no reload.
 | Leave these entities out | none | Exclude selected entities from statistics, history and related inventories |
 | Leave these areas out | none | Exclude entities in these areas; an entity's own area overrides its device's area |
 | Entity ID patterns to leave out | none | Match IDs with `*` and `?`, for example `sensor.phone_*` |
+| Generate seasonal recaps automatically | On | Previews on 1 December and final recaps on 1 January, at 00:10 in your home's timezone |
+| Generate a monthly Home Wrapped automatically | Off | On the 1st of each month at 00:10, make Home Wrapped for the month that just ended. See [Monthly recaps](#monthly-recaps) |
 | Keep nightly rollups | On | Save completed days of activity and owned presence/phone activity beyond recorder retention. Off stops collection; existing saved history remains available |
 | Indoor temperature sensors | none | Select sensors measuring indoor air; current Home Assistant area assignments provide room names |
 | Outdoor temperature sensors | none | Select sensors measuring outdoor air; a sensor can belong to only one placement list |
@@ -83,6 +85,21 @@ The lists do not infer placement from names, and sensor moves during a past peri
 tracked. Eligible selections replace the mixed, unclassified temperature card. A placement
 change invalidates cached recaps; regenerate the period to apply the new choices. Exclusions
 still take priority, and selected entity IDs are redacted from diagnostics.
+
+### Monthly recaps
+
+Any month can be generated and played at any time: pick **Month** in the period menu, or call
+`ha_wrapped.generate` with `month`. To get one without asking, turn on **Generate a monthly Home
+Wrapped automatically**. On the 1st of each month at 00:10 in your home's timezone, HA Wrapped
+makes Home Wrapped for the month that just ended. If Home Assistant was off at that moment, or
+you turn the option on mid-month, it catches up on last month once; it doesn't go back further.
+My Wrapped is not made monthly. Ready notifications, when turned on, cover these recaps too.
+
+A month has less to go on than a year. Cards whose data is too thin for the month, such as
+automation rankings that need at least a week of activity or sources that weren't recorded, are
+left out of the story rather than shown with made-up numbers. Activity older than the recorder's
+retention (10 days by default) comes from nightly rollups, so keep **Keep nightly rollups** on
+for full monthly recaps.
 
 ## Your privacy preference
 
@@ -342,8 +359,8 @@ them, so they can generate any recap except for excluded users.
 
 ## How data is updated
 
-Nothing polls. A recap is built only when someone presses the button, calls the action, or (in a
-later release) when the schedule fires. A finished recap never changes. Generating again makes a
+Nothing polls. A recap is built only when someone presses the button, calls the action, or when
+the seasonal or monthly schedule fires. A finished recap never changes. Generating again makes a
 new version.
 
 After an interrupted generation, requesting the same period can reuse completed historical

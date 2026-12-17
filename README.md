@@ -55,6 +55,8 @@ each person who lives there.
 - **Seasonal recaps.** Automatic previews arrive on 1 December and final recaps on 1 January,
   using your home's timezone. Turn this off in the integration's options. Each person can opt in
   to a ready message on their own registered Companion app devices under **My Wrapped privacy**.
+- **Monthly recaps.** Generate any month on demand, or turn on the monthly option to get last
+  month's Home Wrapped on the 1st of each month.
 - **Fun to watch.** Every topic has its own colour, slides move, numbers count up, and cards add
   playful lines like "About 3.6 things changed every second". Your home even gets a personality:
   Night Shift, Tireless Automator, Couch Command Center and more, only when the data backs it up.

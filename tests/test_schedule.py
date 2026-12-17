@@ -14,10 +14,10 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.ha_wrapped.const import CONF_AUTO_GENERATE
+from custom_components.ha_wrapped.const import CONF_AUTO_GENERATE, CONF_AUTO_GENERATE_MONTHLY
 from custom_components.ha_wrapped.models import JobManager, JobState, Recap, RecapKey
 from custom_components.ha_wrapped.permissions import eligible_user
-from custom_components.ha_wrapped.schedule import ScheduleStorage, due_phase
+from custom_components.ha_wrapped.schedule import ScheduleStorage, due_month, due_phase
 
 
 @pytest.mark.parametrize(
@@ -36,6 +36,28 @@ from custom_components.ha_wrapped.schedule import ScheduleStorage, due_phase
 def test_due_phase_uses_home_timezone_and_exact_boundary(instant, timezone, expected) -> None:
     phase = due_phase(datetime.fromisoformat(instant), ZoneInfo(timezone))
     assert (phase[:2] if phase else None) == expected
+
+
+@pytest.mark.parametrize(
+    ("instant", "timezone", "expected"),
+    [
+        ("2026-03-01T00:09:59+00:00", "UTC", None),
+        ("2026-03-01T00:10:00+00:00", "UTC", (date(2026, 3, 1), 2026, 2)),
+        ("2026-03-17T12:00:00+00:00", "UTC", (date(2026, 3, 1), 2026, 2)),
+        ("2026-01-01T00:10:00+00:00", "UTC", (date(2026, 1, 1), 2025, 12)),
+        ("2026-03-01T06:59:00+00:00", "America/Denver", (date(2026, 2, 1), 2026, 1)),
+        ("2026-02-28T10:10:00+00:00", "Pacific/Kiritimati", (date(2026, 3, 1), 2026, 2)),
+    ],
+)
+def test_due_month_targets_the_previous_local_month(instant, timezone, expected) -> None:
+    phase = due_month(datetime.fromisoformat(instant), ZoneInfo(timezone))
+    if expected is None:
+        assert phase is None
+        return
+    day, key, boundary = phase
+    assert (day, key.year, key.month) == expected
+    assert key == RecapKey("home", expected[1], month=expected[2])
+    assert boundary.date() == day
 
 
 def build(calls):
@@ -264,11 +286,106 @@ async def test_schedule_storage_is_bounded_and_corrupt_receipts_fail_closed(
     storage = ScheduleStorage(hass, "receipt-bounds")
     for year in range(2020, 2026):
         await storage.mark(f"{year}-12-01", "a" * 64)
-    assert len(await storage._store.async_load()) == 4
-    assert not await storage.contains("2020-12-01", "a" * 64)
+    for month in range(1, 12):
+        await storage.mark(f"2026-{month:02d}-01", "a" * 64)
+    assert len(await storage._store.async_load()) == 12
+    assert not await storage.contains("2024-12-01", "a" * 64)
     assert await storage.contains("2025-12-01", "a" * 64)
+    assert await storage.contains("2026-11-01", "a" * 64)
+    await storage._store.async_save({"2026-03-02": ["a" * 64]})
+    with pytest.raises(ValueError, match="Invalid schedule receipt date"):
+        await storage.contains("2026-03-01", "a" * 64)
     await storage._store.async_save({"2025-12-01": ["not a receipt"]})
     with pytest.raises(ValueError, match="Invalid schedule"):
         await storage.contains("2025-12-01", "a" * 64)
     await storage.remove()
     assert await ScheduleStorage(hass, "receipt-bounds")._store.async_load() is None
+
+
+async def enable_monthly(hass, entry, seasonal: bool = False) -> None:
+    hass.config_entries.async_update_entry(
+        entry,
+        options={**entry.options, CONF_AUTO_GENERATE: seasonal, CONF_AUTO_GENERATE_MONTHLY: True},
+    )
+    await hass.async_block_till_done()
+    await entry.runtime_data.schedule.async_wait_stopped()
+
+
+async def test_monthly_generation_is_off_by_default(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-03-05T12:00:00Z")
+    calls = []
+    with patch.object(JobManager, "_async_build", build(calls)):
+        await enable(hass, setup_integration)
+    assert not setup_integration.runtime_data.settings.auto_generate_monthly
+    assert RecapKey("home", 2025) in calls
+    assert all(key.month is None for key in calls)
+
+
+async def test_monthly_home_wrapped_catches_up_once_and_follows_the_timer(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await hass.config.async_update(time_zone="UTC")
+    entry = setup_integration
+    freezer.move_to("2026-03-05T12:00:00Z")
+    calls = []
+    with patch.object(JobManager, "_async_build", build(calls)):
+        await enable_monthly(hass, entry)
+        schedule = entry.runtime_data.schedule
+        assert schedule.status["enabled"]
+        # Only last month's Home Wrapped: no seasonal or personal recaps while that is off.
+        assert calls == [RecapKey("home", 2026, month=2)]
+        calls.clear()
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        await entry.runtime_data.schedule.async_wait_stopped()
+        assert not calls
+        schedule = entry.runtime_data.schedule
+        freezer.move_to("2026-03-31T23:59:00Z")
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        await schedule.async_wait_stopped()
+        assert not calls
+        freezer.move_to("2026-04-01T00:10:00Z")
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+        await schedule.async_wait_stopped()
+        assert calls == [RecapKey("home", 2026, month=3)]
+    receipts = await schedule.storage._store.async_load()
+    assert set(receipts) == {"2026-03-01", "2026-04-01"}
+
+
+async def test_monthly_runs_after_the_season_on_new_year(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-01-02T12:00:00Z")
+    calls = []
+    with patch.object(JobManager, "_async_build", build(calls)):
+        await enable_monthly(hass, setup_integration, seasonal=True)
+    assert calls[0] == RecapKey("home", 2025)
+    assert calls[-1] == RecapKey("home", 2025, month=12)
+    assert all(key.month is None for key in calls[:-1])
+
+
+async def test_thin_monthly_recap_publishes_with_cards_skipped(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """An empty month still publishes; cards without data are skipped, never invented."""
+    freezer.move_to("2026-03-05T12:00:00Z")
+    await enable_monthly(hass, setup_integration)
+    jobs = setup_integration.runtime_data.jobs
+    key = RecapKey("home", 2026, month=2)
+    assert jobs.jobs[key].state is JobState.READY
+    recap = await jobs.async_get_recap(key)
+    assert recap is not None
+    assert recap.skipped
+    assert not setup_integration.runtime_data.schedule.error

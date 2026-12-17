@@ -6,6 +6,12 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Monthly recaps:** a new option, **Generate a monthly Home Wrapped automatically** (off by
+  default), makes Home Wrapped for the previous month on the 1st of each month at 00:10 and
+  catches up after a restart (#140).
+
 ### Changed
 
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate

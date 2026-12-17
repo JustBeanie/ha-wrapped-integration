@@ -164,6 +164,7 @@ users, excluded users); they apply immediately without a reload.
 |---|---|---|
 | `period_default` | `year` | `year`, `month` or `custom` |
 | `auto_generate` | on | Preview recap on 1 Dec, final on 1 Jan |
+| `auto_generate_monthly` | off | Previous month's Home Wrapped on the 1st of each month |
 | `home_wrapped_visibility` | `admins` | `admins` or `everyone` |
 | `admins_can_view_user_wrapped` | off | |
 | `excluded_users` | none | User picker |
