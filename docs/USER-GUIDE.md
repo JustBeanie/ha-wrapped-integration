@@ -51,6 +51,7 @@ immediately, with no reload.
 | Leave these areas out | none | Exclude entities in these areas; an entity's own area overrides its device's area |
 | Entity ID patterns to leave out | none | Match IDs with `*` and `?`, for example `sensor.phone_*` |
 | Keep nightly rollups | On | Save completed days of activity and owned presence/phone activity beyond recorder retention. Off stops collection; existing saved history remains available |
+| Generate seasonal recaps automatically | On | Create previews on 1 December and final recaps on 1 January at 00:10 in your home's timezone. Catches up after a restart or when turned on. Privacy exclusions still apply. Off stops queued automatic work |
 | Indoor temperature sensors | none | Select sensors measuring indoor air; current Home Assistant area assignments provide room names |
 | Outdoor temperature sensors | none | Select sensors measuring outdoor air; a sensor can belong to only one placement list |
 | AI Task entity for narration | none (off) | Optional. New recaps send a redacted fact sheet to this AI Task entity and keep an AI-written version beside the plain one. See [AI narration](#ai-narration) |
@@ -373,6 +374,16 @@ stop has not yet been confirmed. An already saved version is not generated again
       data:
         scope: home
   ```
+
+## Supported devices
+
+HA Wrapped does not talk to physical devices. It adds one service device, **HA Wrapped**, for
+each config entry. That device holds five entities: **Status**, **Last generated**, **Progress**
+(disabled by default), the **Generate** button and the **Recap** event. See
+[Native entities](#native-entities).
+
+Recaps read whatever the recorder holds for your existing entities, from any integration. Nothing
+needs to be paired or set up for HA Wrapped itself.
 
 ## Supported functions
 
