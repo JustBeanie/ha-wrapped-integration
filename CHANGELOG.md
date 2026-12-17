@@ -57,6 +57,9 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Fixed
 
+- **Faster rollup catch-up:** startup and nightly catch-up check the daily rollup index instead
+  of loading every saved day's file, so large histories no longer slow each run. The first run
+  after updating checks each existing day once (#109).
 - Setup is faster: the panel bundle is hashed once per Home Assistant run, independent startup
   reads run together, and the live observation journal starts in the background instead of
   holding up setup (#108).
