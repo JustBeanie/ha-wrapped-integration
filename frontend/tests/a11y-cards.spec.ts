@@ -16,6 +16,8 @@ async function blocking(page: Page, include: string) {
 }
 
 test("the open menu and every story card pass axe", async ({ page }) => {
+  // One axe scan per card: about 5 s in Chromium, several times that in WebKit.
+  test.slow();
   await page.goto("/preview.html");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "More options", exact: true }).click();

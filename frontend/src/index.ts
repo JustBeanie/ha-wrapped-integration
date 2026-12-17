@@ -6,6 +6,7 @@ import { WrappedCard } from "./card.js";
 import { WrappedPanel } from "./panel.js";
 import { WrappedTile } from "./tile.js";
 import { WrappedStory } from "./story.js";
+import { WrappedStoryControls } from "./story-controls.js";
 import { WrappedJobControls } from "./job-controls.js";
 
 const define = (name: string, element: CustomElementConstructor): void => {
@@ -16,6 +17,7 @@ define("ha-wrapped-tile", WrappedTile);
 define("ha-wrapped-panel", WrappedPanel);
 define("ha-wrapped-card", WrappedCard);
 define("ha-wrapped-story", WrappedStory);
+define("ha-wrapped-story-controls", WrappedStoryControls);
 define("ha-wrapped-job-controls", WrappedJobControls);
 
 window.customCards ??= [];
