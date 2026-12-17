@@ -62,6 +62,7 @@ async def test_own_opt_out_persists_and_revokes_recaps(
     info = (await call(client, type="ha_wrapped/info"))["result"]
     assert info["user_opted_out"]
     assert not info["has_user_wrapped"]
+    assert not info["user_excluded_by_admin"]  # A personal opt-out is not the admin's list.
     assert info["privacy_revision"] == 1
     for command in ("ha_wrapped/recap/get", "ha_wrapped/generate"):
         assert not (await call(client, type=command, scope="user", year=2025))["success"]

@@ -6,6 +6,17 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate
+  diagnostic sensors: **Last generated** (a timestamp, kept across restarts) and **Progress**
+  (percent, disabled by default). Automations reading the old attributes need updating.
+- **Entities:** the ready-event entity is now named **Recap**; new installs get
+  `event.ha_wrapped_recap`. Existing entity IDs are kept.
+- The generate button now starts the job directly instead of calling its own action; permission
+  checks and errors are unchanged.
+- A failed setup no longer leaves the sidebar panel and card loader registered.
+
 ## [1.1.1] - 2026-12-14
 
 ### Fixed
