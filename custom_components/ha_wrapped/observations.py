@@ -177,9 +177,7 @@ class ObservationCoordinator:
                         self.hass,
                         "home",
                         None,
-                        excluded_users=settings.excluded_users,
-                        excluded_entities=settings.excluded_entities,
-                        excluded_areas=settings.excluded_areas,
+                        **settings.source_exclusions,
                     )
                     if (
                         self._remove
