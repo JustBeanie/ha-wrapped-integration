@@ -1,7 +1,7 @@
 # Contributing
 
-Thanks for stopping by. HA Wrapped is an early preview: it installs and shows its panel and card,
-but the recaps are still empty. Ideas and feedback are the most useful help right now.
+Thanks for stopping by. HA Wrapped 1.1.0 is out and the recaps are live. Ideas for new cards,
+bug reports and small fixes are all welcome.
 
 ## Ways to help
 
@@ -10,7 +10,7 @@ but the recaps are still empty. Ideas and feedback are the most useful help righ
   Say which entities or data it would use if you know.
 - **Comment on the plan.** The [spec](docs/SPEC.md) and [milestones](docs/MILESTONES.md) are open
   for discussion. Open an issue or comment on the one for that milestone.
-- **Report a bug** once there's something to run, with the
+- **Report a bug** with the
   [bug report form](https://github.com/JustBeanie/ha-wrapped-integration/issues/new?template=bug_report.yml).
 
 Pick up anything in the [issue list](https://github.com/JustBeanie/ha-wrapped-integration/issues). Leave a

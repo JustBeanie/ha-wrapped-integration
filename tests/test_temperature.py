@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
@@ -28,7 +29,7 @@ from .test_activity import START, activity_context
 
 def test_classification_keeps_units_rooms_and_home_local_dates_separate() -> None:
     ctx = activity_context()
-    ctx = replace(ctx, period=replace(ctx.period, timezone="America/Denver"))
+    ctx = replace(ctx, period=replace(ctx.period, zone=ZoneInfo("America/Denver")))
     for sid, unit, low, high in (
         ("sensor.kitchen", "°F", 68, 86),
         ("sensor.bedroom", "K", 282.15, 295.15),

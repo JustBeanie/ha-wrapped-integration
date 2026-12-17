@@ -39,7 +39,9 @@ rules:
   docs-installation-parameters:
     status: exempt
     comment: Setup asks for nothing; everything is an option.
-  entity-unavailable: done
+  entity-unavailable:
+    status: exempt
+    comment: Entities are local and push-based from the integration's own job runner; they cannot become unavailable while loaded.
   integration-owner: done
   log-when-unavailable:
     status: exempt

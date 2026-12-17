@@ -81,6 +81,12 @@ export class WrappedVideo extends LitElement {
     this._saved = "";
   }
 
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    // Stops the recorder and its frame loop and revokes the finished video.
+    this._reset();
+  }
+
   private _close(): void {
     this.renderRoot.querySelector("dialog")?.close();
     this._reset();

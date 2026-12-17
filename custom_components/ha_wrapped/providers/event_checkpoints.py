@@ -7,7 +7,6 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -42,7 +41,7 @@ def restore(raw: Any, period: Period, policy: SourcePolicy) -> Inputs | None:
     ):
         return None
     result = Inputs()
-    zone = ZoneInfo(period.timezone)
+    zone = period.zone
     first = period.start.astimezone(zone).date().isoformat()
     last = (period.end - timedelta(microseconds=1)).astimezone(zone).date().isoformat()
     for event_type, entities in raw["days"].items():
@@ -115,10 +114,10 @@ async def collect(
     complete = {month for month, _, stop in months(ctx.period) if stop <= dt_util.utcnow()}
     # Include all current policy fields even when a caller accidentally reuses an attempt key.
     descriptor = await async_worker(hass, _policy_descriptor, policy)
-    for month, left, right in months(Period(start, end, ctx.period.timezone)):
+    for month, left, right in months(Period(start, end, ctx.period.zone)):
         cacheable = checkpoints if month in complete else None
         saved = await cacheable.get("S4", month) if cacheable else {}
-        period = Period(left, right, ctx.period.timezone)
+        period = Period(left, right, ctx.period.zone)
         key = f"events:{digest(period.as_dict())}"
         fingerprint = await async_worker(hass, digest, ["events-v1", database, descriptor, key])
         item = saved.get(key)
@@ -133,7 +132,7 @@ async def collect(
             partial = PeriodContext(period, Inputs(), ctx.scope, ctx.user_id)
             cursor = left
             while cursor < right:
-                local = cursor.astimezone(ZoneInfo(period.timezone))
+                local = cursor.astimezone(period.zone)
                 midnight = (local + timedelta(days=1)).replace(
                     hour=0, minute=0, second=0, microsecond=0
                 )

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, tzinfo
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
@@ -186,7 +185,7 @@ def reduce_activity(
     inputs = Inputs()
     day = (
         datetime.fromisoformat(data["period"]["start"])
-        .astimezone(ZoneInfo(data["timezone"]))
+        .astimezone(ctx.period.zone)
         .date()
         .isoformat()
     )
@@ -240,7 +239,7 @@ def reduce_activity(
         if item.changes or item.seconds:
             inputs.activity[entity_id] = item
     if ctx.scope == "home" and not manual_only:
-        _reduce_events(inputs, data, policy)
+        _reduce_events(inputs, data, policy, ctx.period.zone)
         _reduce_uptime(inputs, data)
     inputs.activity_coverage = coverage(data["coverage"])
     inputs.activity_sources = ("S12",)
@@ -267,7 +266,9 @@ def _check_saved_sessions(inputs: Inputs, data: dict[str, Any]) -> None:
         )
 
 
-def _reduce_events(inputs: Inputs, data: dict[str, Any], policy: SourcePolicy) -> None:
+def _reduce_events(
+    inputs: Inputs, data: dict[str, Any], policy: SourcePolicy, zone: tzinfo
+) -> None:
     for event_type, entity_id, direct_user, root_user, cause, count in data["events"]:
         if (
             (entity_id != "homeassistant" and not policy.allows(entity_id))
@@ -279,12 +280,7 @@ def _reduce_events(inputs: Inputs, data: dict[str, Any], policy: SourcePolicy) -
             continue
         counts = inputs.events.setdefault(event_type, {})
         counts[entity_id] = counts.get(entity_id, 0) + count
-        day = (
-            datetime.fromisoformat(data["period"]["start"])
-            .astimezone(ZoneInfo(data["timezone"]))
-            .date()
-            .isoformat()
-        )
+        day = datetime.fromisoformat(data["period"]["start"]).astimezone(zone).date().isoformat()
         days = inputs.event_days.setdefault(event_type, {}).setdefault(entity_id, {})
         days[day] = days.get(day, 0) + count
 

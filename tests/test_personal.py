@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 import json
 from types import SimpleNamespace
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from homeassistant.auth.models import User
 from homeassistant.components import calendar, todo
@@ -84,7 +85,7 @@ async def test_owned_presence_real_history(hass: HomeAssistant, recorder_mock: R
 def test_presence_unknown_and_dst(hass: HomeAssistant) -> None:
     start = datetime(2025, 11, 2, 4, tzinfo=UTC)  # Local midnight before fallback.
     end = start + timedelta(hours=25)
-    ctx = PeriodContext(Period(start, end, "America/New_York"), Inputs(), "user", USER)
+    ctx = PeriodContext(Period(start, end, ZoneInfo("America/New_York")), Inputs(), "user", USER)
     data = Presence("person.owner")
     records = [
         State(
@@ -112,9 +113,9 @@ def test_presence_unknown_and_dst(hass: HomeAssistant) -> None:
     ):
         provider._reduce(ctx, data, start, end)
     assert data.away_stretch == 0
-    assert event_start(date(2025, 11, 2), "America/New_York") == start
-    assert event_start(start.replace(tzinfo=None), "UTC") is None
-    assert event_start(start, "UTC") == start
+    assert event_start(date(2025, 11, 2), ZoneInfo("America/New_York")) == start
+    assert event_start(start.replace(tzinfo=None), ZoneInfo("UTC")) is None
+    assert event_start(start, ZoneInfo("UTC")) == start
 
 
 class Calendar(calendar.CalendarEntity):
@@ -575,7 +576,7 @@ async def test_local_hour_buckets_handle_quarter_hour_zones(
 ) -> None:
     await seed(recorder_mock, hass)
     ctx = activity_context()
-    ctx = replace(ctx, period=replace(ctx.period, timezone="Asia/Kathmandu"))
+    ctx = replace(ctx, period=replace(ctx.period, zone=ZoneInfo("Asia/Kathmandu")))
     await ActivityProvider(hass).collect(ctx)
     assert ctx.inputs.activity["sensor.counter"].hours == {6: 1}
 

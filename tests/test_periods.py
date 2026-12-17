@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 import pytest
@@ -38,17 +39,20 @@ async def test_period_boundaries(hass: HomeAssistant) -> None:
     """Month boundaries account for leap days, local DST and the December rollover."""
     march = await async_resolve_key(hass, "home", 2025, None, None, month=3)
     assert (
-        march.period("America/Denver").end - march.period("America/Denver").start
+        march.period(ZoneInfo("America/Denver")).end
+        - march.period(ZoneInfo("America/Denver")).start
     ).total_seconds() == 743 * 3600
-    february = RecapKey("home", 2024, month=2).period("UTC")
+    february = RecapKey("home", 2024, month=2).period(ZoneInfo("UTC"))
     assert (february.end - february.start).days == 29
-    assert RecapKey("home", 2025, month=12).period("UTC").end == datetime(2026, 1, 1, tzinfo=UTC)
+    assert RecapKey("home", 2025, month=12).period(ZoneInfo("UTC")).end == datetime(
+        2026, 1, 1, tzinfo=UTC
+    )
     custom = await async_resolve_key(
         hass, "home", None, None, None, start="20250101", end="20250201"
     )
     assert custom.year == 2025
     assert custom.start == "2025-01-01"
-    assert custom.period("UTC").end == datetime(2025, 2, 1, tzinfo=UTC)
+    assert custom.period(ZoneInfo("UTC")).end == datetime(2025, 2, 1, tzinfo=UTC)
     with pytest.raises(InvalidRequestError, match="invalid_period"):
         await async_resolve_key(
             hass, "home", 2024, None, None, start="2025-01-01", end="2025-02-01"
