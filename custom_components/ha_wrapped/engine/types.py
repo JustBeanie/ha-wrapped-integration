@@ -29,6 +29,7 @@ class Capability(StrEnum):
     SYSTEM_HISTORY = "system_history"
     HOUSEHOLD_PRESENCE = "household_presence"
     OBSERVATIONS = "observations"
+    UPDATES = "updates"
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +138,10 @@ class Inputs:
     capabilities: set[Capability] = field(default_factory=set)
     statistics: dict[str, Statistic] = field(default_factory=dict)
     energy: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # Configured grid/solar meters reduced over the same window one year earlier, for the
+    # year-over-year comparison on `energy_totals`. Empty when that window has no data.
+    prior_period: Period | None = None
+    prior_statistics: dict[str, Statistic] = field(default_factory=dict)
     incomplete_energy: set[str] = field(default_factory=set)
     # Device meters measured inside another device meter (Energy dashboard
     # `included_in_stat`): child statistic -> parent statistic.
@@ -178,6 +183,9 @@ class Inputs:
     household: HouseholdPresence | None = None
     removed_devices: int = 0
     version_changes: tuple[dict[str, str], ...] = ()
+    # Installed updates per `update.*` entity within retained history (S9), and that window.
+    updates_installed: dict[str, int] = field(default_factory=dict)
+    updates_coverage: Coverage | None = None
     observations_coverage: Coverage | None = None
     rollup_changes: dict[tuple[str, str, str | None], ActorActivity] = field(default_factory=dict)
     rollup_events: dict[tuple[str, str, str | None, str | None, str], int] = field(

@@ -11,6 +11,11 @@ All notable changes to HA Wrapped. The format follows
 - **Read aloud:** an optional, off-by-default ⋯ More options toggle that narrates each card with the
   browser's own speech engine (no TTS entities or HA services), following next, previous, pause and
   auto-advance (#141).
+- **Insights:** *Your home's firsts this year* dates the first device, integration and area added
+  in the period (#124).
+- **Insights:** *Updates installed* counts `update.*` entities turning off with a changed
+  installed version, so skipped updates don't count. It reads retained recorder history only and
+  skips with a reason outside the purge window (#126).
 
 ### Changed
 
@@ -33,6 +38,9 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Added
 
+- Grid import, export and solar totals are compared with the same window last year when both
+  years have at least 90% statistics coverage, so the **Energy Saver** personality can now be
+  awarded. Without a full prior year the comparison is skipped with a reason (#120).
 - **Home Wrapped:** three new cards. **Gatekeeper** ranks lock unlocks and garage-door
   openings, with the top lock and the top garage door shown separately. **Phantom load** shows
   the standby power floor: the quietest adjacent recorded hour of grid import, in watts.
@@ -58,6 +66,10 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Changed
 
+- Story playback pauses while the browser tab is hidden or the card is off screen, and resumes
+  on the same card when it's visible again (#114).
+- Frontend tests scan the panel, inline card, share dialog and video dialog with axe in light and
+  dark themes, and fail on serious or critical violations (#115).
 - **Skip reasons:** the status view now says why some insights were skipped, such as a configured
   grid import meter with no energy statistics, or no automation triggering on 7 days, instead of
   the generic "Insufficient matching data" (#121).
@@ -74,6 +86,9 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Fixed
 
+- **Faster rollup catch-up:** startup and nightly catch-up check the daily rollup index instead
+  of loading every saved day's file, so large histories no longer slow each run. The first run
+  after updating checks each existing day once (#109).
 - Setup is faster: the panel bundle is hashed once per Home Assistant run, independent startup
   reads run together, and the live observation journal starts in the background instead of
   holding up setup (#108).

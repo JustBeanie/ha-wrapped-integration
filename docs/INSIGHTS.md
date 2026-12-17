@@ -14,7 +14,7 @@ Personal insights and daily retained evidence are described below.
 
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
-| `energy_totals` | Differences in HA's normalised cumulative sum, in kWh; grid import/export and solar use configured meter groups | S1, S6 when configured | Without Energy preferences, each energy meter gets its own labelled fact; meters are never added together into a guessed household total |
+| `energy_totals` | Differences in HA's normalised cumulative sum, in kWh; grid import/export and solar use configured meter groups. Configured groups are also compared with the same local window one year earlier (see [Year-over-year energy](#year-over-year-energy)) | S1, S6 when configured | Without Energy preferences, each energy meter gets its own labelled fact; meters are never added together into a guessed household total, and per-meter facts are not compared |
 | `self_sufficiency` | `100 × (consumption − grid import) / consumption`, where consumption is import + solar + battery discharge − export − battery charge | S1, S6 | Requires complete configured flows, positive consumption and matching observed windows on every input; reports energy covered without grid imports during this period, without tracing the original source of stored charge |
 | `top_consumer` | Highest recorded kWh among configured individual-device meters; includes the top five. A meter measured inside another (Energy dashboard `included_in_stat`, such as a PC behind a UPS) is subtracted from its parent, and a parent with nothing left over is not ranked | S1, S6 | Wh/kWh/MWh are normalised; unconfigured devices are not guessed |
 | `temperature_extremes` | Highest maximum and lowest minimum, with sensor names and local dates | S1 | C/F/K converted to °C; unclassified fallback when no eligible placement selections exist; selected placements replace this mixed card |
@@ -46,6 +46,23 @@ available energy total. Ties use a stable hash seeded by period and scope. It se
 14 insight cards; fewer available facts produce a shorter story. No facts produces a clear empty
 state. The story has an intro, ranked insights, a supported archetype when available, a summary
 and an outro. The archetype rules are listed below.
+
+### Year-over-year energy
+
+For each configured grid import, export and solar group, S1 also reduces the same meters over
+the matching window one year earlier, shifted on the home's local calendar (29 February maps to
+28 February). It reads only those configured meters, with the same weekly chunks, per-read
+execution budget and month checkpoints as the current period, so the extra recorder work is
+bounded by the handful of configured meters rather than every statistic.
+
+`comparison` holds the prior window's kWh and `details.comparison_valid` is `true` only when every
+meter in the group has prior-year statistics and both windows reach at least 90% hourly coverage
+(the same threshold the archetypes use). The fact then also carries `comparison_period` and
+`comparison_coverage`. Otherwise `comparison` stays `null`, `comparison_valid` is `false` and
+`comparison_reason` says why: no statistics for every meter last year, or coverage below 90% in
+either window. Missing prior-year meters are also listed under `unavailable` as `S1.prior_year`.
+The current-year total is still shown; nothing is estimated or extrapolated. Energy Saver is
+awarded only from a valid grid-import comparison where this year's import is lower.
 
 ## Retained recorder detail (M4 foundation)
 
@@ -81,7 +98,9 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `utility_totals` | Configured gas/water meter deltas in a common unit | S1/S6 | Never guesses meter roles from names or combines incompatible units; a missing configured meter suppresses its group |
 | `room_temperature_extremes` | Min/max and local dates for each area's configured temperature sensor | S1/S5 | Uses current area configuration; does not infer indoor/outdoor placement |
 | `areas_created` | Retained area creation dates in the period | S5 | Placeholder dates and excluded areas are omitted; deleted areas may be missing |
+| `home_firsts` | Earliest retained creation date in the period of a device, an integration and an area, each with how many of that kind were added | S5 | Uses the same eligible devices, config entries and areas as `devices_added`, `integrations_added` and `areas_created`: placeholder 1970 dates and excluded items are ignored. Skips when none was added; deleted records may be missing |
 | `recording_time` | Sum of verified recorder sessions, in hours | S3.sessions/S12 | A lower bound on HA running time, not host uptime; crashed sessions and gaps are omitted |
+| `updates_installed` | `update.*` transitions straight from `on` to `off` whose `installed_version` changed, with the top five update entities | S9 via S3 | Skipped updates keep their installed version and never count. Reads only the two `installed_version` values of retained history, so it skips (S9 explains why) when the period is outside the recorder's purge window; not rolled up, and installs recorded through `unavailable` are missed |
 | `vacuum_runs` | Transitions from docked/idle/off/standby into cleaning | S3/S12 | Pause/resume is not another start; old saved buckets without the start counter cannot support this card |
 | `vacuum_area` | Cumulative cleaned-area meter deltas normalized to m² | S1 | Requires a meter sharing a device with an eligible vacuum; last-clean readings, non-vacuum area meters and blocked vacuum devices are omitted; repeated passes can cover the same floor |
 | `doorbell_rings` | State changes of doorbell-class event entities | S3/S12 | Buttons and motion events are excluded; unavailable/unknown and initial states are not rings |

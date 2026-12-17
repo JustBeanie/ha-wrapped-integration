@@ -80,6 +80,7 @@ export class WrappedStory extends LitElement {
     _playing: { state: true },
     _systemReduced: { state: true },
     _menu: { state: true },
+    _away: { state: true },
     _guess: { state: true },
     _guessed: { state: true },
     _reading: { state: true },
@@ -412,6 +413,9 @@ export class WrappedStory extends LitElement {
       }
       .segments i.run::after {
         animation: fill var(--advance) linear both;
+      }
+      .segments.away i.run::after {
+        animation-play-state: paused;
       }
 
       /* Playback controls: previous, play, next, and a menu for the rest. */
@@ -852,6 +856,18 @@ export class WrappedStory extends LitElement {
   private _held = false;
   private _resume = false;
   private _down: { x: number; y: number } | undefined;
+  /** Out of sight: the tab is hidden or the card is scrolled off screen. */
+  private _away = false;
+  private _offscreen = false;
+  /** Bumped on each return to sight, so the progress segment restarts with the timer. */
+  private _sighted = 0;
+  private _observer: IntersectionObserver | undefined;
+  private _sight = (): void => {
+    const away = document.hidden || this._offscreen;
+    if (away === this._away) return;
+    if (!away) this._sighted += 1;
+    this._away = away;
+  };
   private _media: MediaQueryList | undefined;
   private _motionChanged = (event: MediaQueryListEvent): void => {
     this._systemReduced = event.matches;
@@ -873,6 +889,17 @@ export class WrappedStory extends LitElement {
     this._systemReduced = this._media.matches;
     this._media.addEventListener("change", this._motionChanged);
     document.addEventListener("visibilitychange", this._visibility);
+    document.addEventListener("visibilitychange", this._sight);
+    if (typeof IntersectionObserver === "function") {
+      this._observer = new IntersectionObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        if (!entry) return;
+        this._offscreen = !entry.isIntersecting;
+        this._sight();
+      });
+      this._observer.observe(this);
+    }
+    this._sight();
   }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -882,6 +909,10 @@ export class WrappedStory extends LitElement {
     document.removeEventListener("visibilitychange", this._visibility);
     this._afterSpeech = undefined;
     this._silence();
+    document.removeEventListener("visibilitychange", this._sight);
+    this._observer?.disconnect();
+    this._observer = undefined;
+    this._offscreen = false;
     clearTimeout(this._timer);
     clearTimeout(this._hold);
     cancelAnimationFrame(this._count);
@@ -996,13 +1027,15 @@ export class WrappedStory extends LitElement {
       this._playing = false;
       this._guessResume = true;
     }
-    if (this._playing && this._index < this.cards.length - 1)
+    // Out of sight the story holds its place and carries on when seen again.
+    const running = this._playing && !this._away;
+    if (running && this._index < this.cards.length - 1)
       this._timer = setTimeout(() => {
         this._whenRead(() => {
           if (this._playing) this._advance(1);
         });
       }, ADVANCE_MS);
-    else if (this._playing && this.autoplay && this.cards.length > 1)
+    else if (running && this.autoplay && this.cards.length > 1)
       // Autoplay loops: after the last card, start again from the top.
       this._timer = setTimeout(() => {
         this._direction = 1;
@@ -1347,14 +1380,14 @@ export class WrappedStory extends LitElement {
     return html`<div class="stage ${this._still ? "still" : ""}">
       <div class="position">
         <div
-          class="segments"
+          class="segments ${this._away ? "away" : ""}"
           role="img"
           aria-label=${`Card ${String(this._index + 1)} of ${String(this.cards.length)}`}
           style=${`--advance: ${String(ADVANCE_MS)}ms`}
         >
           ${this.cards.map((_, index) =>
             keyed(
-              `${String(index)}-${String(index === this._index && this._playing)}`,
+              `${String(index)}-${String(index === this._index && this._playing)}-${String(this._sighted)}`,
               html`<i
                 class=${index < this._index
                   ? "done"
