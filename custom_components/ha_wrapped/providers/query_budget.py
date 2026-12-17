@@ -93,7 +93,6 @@ class _ReadConnection(Connection):
         except SQLAlchemyError as err:
             budget = cast(_Budget, self.get_execution_options()["ha_wrapped_read_budget"])
             raise _read_error(err, budget) from None
-        raise RecorderReadError("Recorder read could not be completed")
 
 
 @contextmanager
