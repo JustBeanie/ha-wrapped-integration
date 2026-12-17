@@ -135,6 +135,10 @@ export const setNotifications = (
     targets,
   });
 
+/** The card a `#card=<id>` link asks to open at, if any; the story checks the id exists. */
+export const linkedCard = (hash: string): string | undefined =>
+  new URLSearchParams(hash.replace(/^#/, "")).get("card") ?? undefined;
+
 /** A notification carries a period, never an owner or an authorization decision. */
 export const notificationRequest = (
   search: string,

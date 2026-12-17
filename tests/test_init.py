@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ast
+import inspect
 from unittest.mock import patch
 
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, DATA_PANELS
@@ -12,6 +14,8 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components import ha_wrapped as integration
+from custom_components.ha_wrapped import panel
 from custom_components.ha_wrapped.const import DOMAIN, ISSUE_UNSUPPORTED_SCHEMA, PANEL_URL_PATH
 
 
@@ -107,3 +111,71 @@ async def test_remove_entry_clears_repair(
     await hass.config_entries.async_remove(setup_integration.entry_id)
     await hass.async_block_till_done()
     assert issue_registry.async_get_issue(DOMAIN, ISSUE_UNSUPPORTED_SCHEMA) is None
+
+
+async def test_bundle_is_hashed_once_per_run(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Reloads reuse the bundle URL instead of reading the 138 KB bundle again (#108)."""
+    config_entry.add_to_hass(hass)
+    with patch(
+        "custom_components.ha_wrapped.panel._bundle_hash", wraps=panel._bundle_hash
+    ) as digest:
+        assert await async_setup_component(hass, DOMAIN, {})
+        await hass.async_block_till_done(wait_background_tasks=True)
+        url = config_entry.runtime_data.bundle_url
+        assert await hass.config_entries.async_reload(config_entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert digest.call_count == 1
+    assert config_entry.runtime_data.bundle_url == url
+
+
+async def test_failed_bundle_hash_retries_without_registering_twice(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """A bundle read error fails setup; the next attempt hashes again on the same static path."""
+    config_entry.add_to_hass(hass)
+    with patch("custom_components.ha_wrapped.panel._bundle_hash", side_effect=OSError("fixture")):
+        assert await async_setup_component(hass, DOMAIN, {})
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert config_entry.state is ConfigEntryState.LOADED
+
+
+async def test_setup_retries_when_recovery_metadata_cannot_load(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Recovery-load failures still raise ConfigEntryNotReady after the concurrent loads."""
+    config_entry.add_to_hass(hass)
+    with patch(
+        "custom_components.ha_wrapped.models.JobManager.async_load_recovery",
+        side_effect=OSError("fixture"),
+    ):
+        assert await async_setup_component(hass, DOMAIN, {})
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+def test_setup_awaits_are_pinned() -> None:
+    """Setup awaits one concurrent load, the panel and platforms; nothing else (#108).
+
+    Observation start runs in a background task and rollup backfill waits for HA start.
+    Adding an await here makes every boot slower: start it in the background instead.
+    """
+    setup = ast.parse(inspect.getsource(integration.async_setup_entry)).body[0]
+    assert isinstance(setup, ast.AsyncFunctionDef)
+    nested = {
+        id(node)
+        for inner in ast.walk(setup)
+        if inner is not setup and isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef))
+        for node in ast.walk(inner)
+    }
+    awaits = [n for n in ast.walk(setup) if isinstance(n, ast.Await) and id(n) not in nested]
+    awaited = [ast.unparse(n.value).split("(")[0] for n in sorted(awaits, key=lambda n: n.lineno)]
+    assert awaited == [
+        "asyncio.gather",
+        "async_register_frontend",
+        "hass.config_entries.async_forward_entry_setups",
+    ]
