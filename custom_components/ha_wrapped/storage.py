@@ -85,12 +85,8 @@ class RecapStorage:
         async with self._lock:
             for year in await self._index.async_load() or []:
                 items = await self._load_year(year)
-                updated = [
-                    item
-                    for item in items
-                    if not (item.get("scope") == "user" and item.get("user_id") == user_id)
-                ]
-                if updated != items:
+                updated = await self.hass.async_add_executor_job(_without_user, items, user_id)
+                if updated is not None:
                     await self._stores[year].async_save(updated)
                     self._years[year] = updated
 
@@ -104,3 +100,13 @@ class RecapStorage:
             await self._load_year(year)
             await self._stores[year].async_remove()
         await self._index.async_remove()
+
+
+def _without_user(items: list[dict[str, Any]], user_id: str) -> list[dict[str, Any]] | None:
+    """Return the year without this user's recaps, or None when nothing belonged to them."""
+    updated = [
+        item
+        for item in items
+        if not (item.get("scope") == "user" and item.get("user_id") == user_id)
+    ]
+    return updated if len(updated) != len(items) else None
