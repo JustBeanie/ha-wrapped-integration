@@ -301,7 +301,7 @@ export class WrappedPanel extends LitElement {
       .catch((err: unknown) => {
         if (this.hass?.user.id === owner) this._error = errorMessage(err);
       });
-    void this._unsubscribe?.then((unsub) => unsub());
+    void this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
     this._unsubscribe = subscribeJobs(
       hass,
       () => {
