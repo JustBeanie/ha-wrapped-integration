@@ -210,6 +210,8 @@ also holds Open Wrapped.
 only on the HA Wrapped page; tap, swipe and the arrow keys still move between cards.
 `autoplay: true` starts playing when the card loads and loops back to the first card, which suits
 a wall tablet. Reduced motion still stops automatic playback.
+Playback waits while the browser tab is hidden or the card is scrolled off screen, and carries on
+from the same card when it's back in view.
 
 ## Reading a story
 

@@ -267,3 +267,51 @@ test("stale response cannot replace a newly selected scope", async ({
     page.getByRole("heading", { name: "Your Home Wrapped", exact: true }),
   ).toHaveCount(0);
 });
+
+test("playback holds its place while the page or card is out of sight", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  await page.clock.install();
+  const showing = (name: string) =>
+    expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Play story", exact: true }).click();
+  await showing("Your Home Wrapped");
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => value,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await setHidden(true);
+  await page.clock.fastForward(20000);
+  await showing("Your Home Wrapped");
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  await setHidden(false);
+  await page.clock.fastForward(6100);
+  await showing("Electricity from the grid");
+
+  // A card scrolled off screen also waits for the reader.
+  await page.locator("ha-wrapped-story").evaluate((element: HTMLElement) => {
+    element.style.transform = "translateY(-100000px)";
+  });
+  await expect
+    .poll(() =>
+      page
+        .locator("ha-wrapped-story .segments")
+        .evaluate((element) => element.classList.contains("away")),
+    )
+    .toBe(true);
+  await page.clock.fastForward(20000);
+  await showing("Electricity from the grid");
+  await page.locator("ha-wrapped-story").evaluate((element: HTMLElement) => {
+    element.style.transform = "";
+  });
+  await expect(page.locator("ha-wrapped-story .segments.away")).toHaveCount(0);
+  await page.clock.fastForward(6100);
+  await showing("Your biggest energy users");
+});

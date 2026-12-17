@@ -6,6 +6,13 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Story playback pauses while the browser tab is hidden or the card is off screen, and resumes
+  on the same card when it's visible again (#114).
+- Frontend tests scan the panel, inline card, share dialog and video dialog with axe in light and
+  dark themes, and fail on serious or critical violations (#115).
+
 ## [1.1.0] - 2026-12-04
 
 Story videos, recaps in the Media panel, and fixes found on real homes.
