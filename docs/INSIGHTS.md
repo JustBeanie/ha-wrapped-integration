@@ -69,6 +69,8 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `automation_cadence` | Highest recorded automation trigger count on a local day | S4/S12 | Cadence does not prove successful completion or reliability |
 | `automation_steadiest` | Automation that triggered on the most days, with its total triggers | S4/S12 | Steady is not reliable: a trigger shows a run, not success. Needs ≥ 7 active days |
 | `automation_noisiest` | Highest mean triggers per active day | S4/S12 | Per *active* day, so one burst can't win. Needs ≥ 7 active days |
+| `automation_streak` | Each automation's longest run of consecutive local days with at least one trigger, with its start and end dates | S4/S12 | A day without a recorded trigger ends the streak, including a day lost to downtime; ties go to the earlier start. Needs a streak of ≥ 7 days |
+| `lights_on_hours` | Recorded `on` hours of `light` entities, summed per current area | S3/S12 | Only verified recording sessions count, so gaps add nothing; two lamps on for an hour count two hours; unassigned and excluded lights are left out; light groups in an area add to their members |
 | `biggest_energy_month` | Largest monthly grid-import delta, or separate labelled meters without Energy preferences | S1/S6 | Missing hours are not extrapolated; incomplete configured groups are omitted |
 | `peak_power` | Per-meter largest hourly power maximum, normalized to W | S1 | Reports the hour; the exact instant is not retained; separate meters' peaks are never summed |
 | `utility_totals` | Configured gas/water meter deltas in a common unit | S1/S6 | Never guesses meter roles from names or combines incompatible units; a missing configured meter suppresses its group |
@@ -148,7 +150,8 @@ placement invalidates persisted recap caches, and diagnostics redact selected en
 The catalogue's "most reliable vs most noisy" pair is defined from what the recorder can show.
 Neither traces nor failures are recorded, so no card claims an automation *worked*:
 `automation_steadiest` counts days with a trigger, and `automation_noisiest` the mean triggers per
-active day. Both ignore automations active on fewer than 7 days.
+active day. Both ignore automations active on fewer than 7 days. `automation_streak` is the
+longest unbroken run of trigger days, which also shows a run, not success.
 
 Queries use the recorder's connection and executor, and issue only SELECT statements. The
 integration does not ask for database credentials. SQL aggregation is enabled only for tested

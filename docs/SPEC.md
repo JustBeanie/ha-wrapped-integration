@@ -271,10 +271,10 @@ attributed actions after 22:00), *Automator* (share of changes caused by automat
 | Category | Insight | Source |
 |---|---|---|
 | activity | Total state changes; busiest day / hour; quietest day | S3/S12 |
-| activity | Most-toggled light / switch; door or window opened most; motion events per area | S3/S12 |
+| activity | Most-toggled light / switch; door or window opened most; motion events per area; lights-on hours per room | S3/S12 |
 | activity | Hours of media played per player; most-used source/app | S3 |
 | automation | Automation runs total; top 5 automations; share of changes made by automations vs people vs devices | S4 |
-| automation | Steadiest (most days triggered) vs noisiest (triggers per active day) automation, scripts run. Never "reliable": success isn't recorded | S4 |
+| automation | Steadiest (most days triggered) vs noisiest (triggers per active day) automation, longest daily trigger streak, scripts run. Never "reliable": success isn't recorded | S4 |
 | energy | Grid import, export, solar produced, self-sufficiency %, biggest month | S1+S6 |
 | energy | Top consuming device; peak power moment; gas / water totals | S1+S6 |
 | comfort | Hottest/coldest indoor day and room; outdoor extremes; humidity range; CO₂ peaks | S1 |

@@ -6,6 +6,13 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Lights-on hours by room:** a card ranking rooms by how long their lights were on, counting
+  only recorded time and leaving out unassigned and excluded lights (#122).
+- **Longest automation streak:** the most consecutive days an automation triggered at least once,
+  shown once a streak reaches a week (#123).
+
 ## [1.1.0] - 2026-12-04
 
 Story videos, recaps in the Media panel, and fixes found on real homes.
