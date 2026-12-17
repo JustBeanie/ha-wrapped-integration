@@ -188,9 +188,7 @@ class RollupCoordinator:
             self.hass,
             "user" if user_id else "home",
             user_id,
-            excluded_users=settings.excluded_users,
-            excluded_entities=settings.excluded_entities,
-            excluded_areas=settings.excluded_areas,
+            **settings.source_exclusions,
         )
 
     async def _run(self) -> None:

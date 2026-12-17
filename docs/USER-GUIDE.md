@@ -346,7 +346,8 @@ them, so they can generate any recap except for excluded users.
 
 Nothing polls. A recap is built only when someone presses the button, calls the action, or (in a
 later release) when the schedule fires. A finished recap never changes. Generating again makes a
-new version.
+new version. Only the newest 3 versions of each recap are kept; older ones are deleted when a new
+version is saved, so storage does not grow with every regeneration.
 
 After an interrupted generation, requesting the same period can reuse completed historical
 statistics reductions, including after a reload. A successful recap's next regeneration reads

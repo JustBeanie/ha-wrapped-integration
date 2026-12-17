@@ -11,7 +11,7 @@ import hashlib
 import json
 import logging
 from threading import Event
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypedDict
 from uuid import uuid4
 
 from homeassistant.config_entries import ConfigEntry
@@ -58,6 +58,14 @@ _LOGGER = logging.getLogger(__name__)
 type WrappedConfigEntry = ConfigEntry[WrappedData]
 
 
+class SourceExclusions(TypedDict):
+    """The privacy exclusions every source policy is built from."""
+
+    excluded_users: frozenset[str]
+    excluded_entities: tuple[str, ...]
+    excluded_areas: frozenset[str]
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     """Options that decide who may see and generate what."""
@@ -94,6 +102,15 @@ class Settings:
             ai_task_entity=merged.get(CONF_AI_TASK_ENTITY) or None,
             ai_tone=str(merged[CONF_AI_TONE]),
             ai_include_names=bool(merged[CONF_AI_INCLUDE_NAMES]),
+        )
+
+    @property
+    def source_exclusions(self) -> SourceExclusions:
+        """Return the exclusions to pass to `async_source_policy` or `generate`."""
+        return SourceExclusions(
+            excluded_users=self.excluded_users,
+            excluded_entities=self.excluded_entities,
+            excluded_areas=self.excluded_areas,
         )
 
     def privacy_token(self, revision: int) -> str:
@@ -415,12 +432,7 @@ class JobManager:
         settings, base = self.settings, self.privacy_token
         timezone = self._hass.config.time_zone
         policy = await async_source_policy(
-            self._hass,
-            key.scope,
-            key.user_id,
-            excluded_users=settings.excluded_users,
-            excluded_entities=settings.excluded_entities,
-            excluded_areas=settings.excluded_areas,
+            self._hass, key.scope, key.user_id, **settings.source_exclusions
         )
         if base != self.privacy_token or timezone != self._hass.config.time_zone:
             raise PermissionDeniedError("privacy_changed")
@@ -729,9 +741,7 @@ class JobManager:
             job.key.year,
             progress,
             period=job.key.period(dt_util.get_default_time_zone()),
-            excluded_users=self.settings.excluded_users,
-            excluded_entities=self.settings.excluded_entities,
-            excluded_areas=self.settings.excluded_areas,
+            **self.settings.source_exclusions,
             indoor_temperatures=self.settings.indoor_temperatures,
             outdoor_temperatures=self.settings.outdoor_temperatures,
             user_id=job.key.user_id,

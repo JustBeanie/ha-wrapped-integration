@@ -9,7 +9,7 @@ import {
 } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { brand } from "./styles.js";
-import { visual } from "./visuals.js";
+import { displayUnit, displayValue, visual } from "./visuals.js";
 import type { SaveToMedia, StoryCard } from "./types.js";
 import { archetypeKicker, introYear, worldName, worldOf } from "./worlds.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -29,6 +29,24 @@ const ICONS = {
   more: "M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z",
 };
 
+/** A slider from zero to roughly three times the real value, on a round scale. */
+export function guessRange(value: number): {
+  max: number;
+  step: number;
+  start: number;
+} {
+  const target = Math.max(value * 3, 1);
+  const power = 10 ** Math.floor(Math.log10(target));
+  const max =
+    ([1, 2, 2.5, 5, 10].find((f) => f * power >= target) ?? 10) * power;
+  const step = max >= 100 ? max / 100 : max / 50;
+  return { max, step, start: Math.round(max / 2 / step) * step };
+}
+const number = (value: number, language: string, step: number): string =>
+  new Intl.NumberFormat(language, {
+    maximumFractionDigits: step < 1 ? 1 : 0,
+  }).format(value);
+
 /** One focusable story shared by the panel and inline dashboard card. */
 export class WrappedStory extends LitElement {
   static override properties = {
@@ -45,6 +63,8 @@ export class WrappedStory extends LitElement {
     _systemReduced: { state: true },
     _menu: { state: true },
     _away: { state: true },
+    _guess: { state: true },
+    _guessed: { state: true },
   };
   static override styles = [
     brand,
@@ -241,12 +261,83 @@ export class WrappedStory extends LitElement {
         padding: 0;
         margin: 22px 0 0;
       }
+      .achievements {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        list-style: none;
+        padding: 0;
+        margin: 14px 0 0;
+      }
+      .achievements li {
+        border: 2px solid currentColor;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 13px;
+        font-weight: 800;
+      }
+      .achievements li::before {
+        content: "★ ";
+      }
       .traits li {
         border: 2px solid currentColor;
         border-radius: 999px;
         padding: 6px 14px;
         font-size: 15px;
         font-weight: 800;
+      }
+      /* Guess the number: a slider stands in for the headline until revealed. */
+      .guess {
+        margin: 4px 0 18px;
+        max-width: 30rem;
+      }
+      .guess label {
+        display: block;
+        font-size: 17px;
+        font-weight: 700;
+        margin-bottom: 10px;
+      }
+      .guess .guess-value {
+        margin: 0;
+        font-size: clamp(36px, 7vw, 64px);
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+      }
+      .guess input[type="range"] {
+        width: 100%;
+        height: 44px;
+        margin: 6px 0;
+        accent-color: currentColor;
+      }
+      .guess .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 8px;
+      }
+      .guess button {
+        font: inherit;
+        font-weight: 800;
+        min-height: 44px;
+        padding: 10px 22px;
+        border-radius: 999px;
+        cursor: pointer;
+        border: 2px solid currentColor;
+        background: transparent;
+        color: inherit;
+      }
+      .guess button.reveal {
+        background: var(--fg);
+        color: var(--bg);
+        border-color: var(--fg);
+      }
+      .guess-result {
+        font-size: 17px;
+        font-weight: 700;
+        line-height: 1.45;
+        margin: 0 0 6px;
       }
       .coverage {
         margin-top: 28px;
@@ -685,6 +776,10 @@ export class WrappedStory extends LitElement {
   private _playing = false;
   private _systemReduced = false;
   private _menu = false;
+  /** The one card per story that asks for a guess, and where that stands. */
+  private _guess: "pending" | "revealed" | "skipped" = "pending";
+  private _guessed = 0;
+  private _guessResume = false;
   private _direction = 1;
   private _shown = -1;
   private _timer: ReturnType<typeof setTimeout> | undefined;
@@ -756,6 +851,10 @@ export class WrappedStory extends LitElement {
       this._index = this._startIndex();
       this._playing = this.autoplay;
       this._shown = -1;
+      this._guess = "pending";
+      this._guessResume = false;
+      const card = this._guessCard();
+      if (card) this._guessed = guessRange(card.fact?.value ?? 0).start;
     } else {
       if (changed.has("autoplay")) this._playing = this.autoplay;
       if (changed.has("start") && this.start !== undefined)
@@ -771,6 +870,11 @@ export class WrappedStory extends LitElement {
   protected override updated(): void {
     clearTimeout(this._timer);
     if (this._still || this.suspended || this._menu) this._playing = false;
+    // Guessing takes as long as it takes: hold playback until it is answered.
+    if (this._playing && this._guessing(this.cards[this._index])) {
+      this._playing = false;
+      this._guessResume = true;
+    }
     // Out of sight the story holds its place and carries on when seen again.
     const running = this._playing && !this._away;
     if (running && this._index < this.cards.length - 1)
@@ -830,6 +934,100 @@ export class WrappedStory extends LitElement {
       this._count = requestAnimationFrame(step);
     };
     this._count = requestAnimationFrame(step);
+  }
+  /** The first card with a single plain headline number, in interactive story mode only. */
+  private _guessCard(): StoryCard | undefined {
+    if (this.autoplay || this.controls === "none") return undefined;
+    return this.cards.find(
+      (card) =>
+        card.visual === "big_number" &&
+        card.display_value === undefined &&
+        typeof card.fact?.value === "number" &&
+        Number.isFinite(card.fact.value) &&
+        card.fact.value >= 2,
+    );
+  }
+  private _guessing(card: StoryCard | undefined): boolean {
+    return (
+      card !== undefined &&
+      this._guess === "pending" &&
+      this._guessCard()?.id === card.id
+    );
+  }
+  private _answer(how: "revealed" | "skipped"): void {
+    this._guess = how;
+    if (this._guessResume && !this._still) this._playing = true;
+    this._guessResume = false;
+    void this.updateComplete.then(() => {
+      // The controls just went away; keep keyboard focus in the story.
+      this.focus();
+      this._countUp();
+    });
+  }
+  private _guessPanel(card: StoryCard): TemplateResult {
+    const range = guessRange(card.fact?.value ?? 0);
+    const unit = displayUnit(card);
+    const shown = `${number(this._guessed, this.language, range.step)} ${unit}`;
+    return html`<div class="guess">
+      <label for="guess">Guess the number first</label>
+      <p class="guess-value" aria-hidden="true">${shown}</p>
+      <input
+        id="guess"
+        type="range"
+        min="0"
+        max=${range.max}
+        step=${range.step}
+        .value=${String(this._guessed)}
+        aria-valuetext=${shown}
+        @input=${(e: Event) => {
+          this._guessed = Number((e.target as HTMLInputElement).value);
+        }}
+        @keydown=${(e: KeyboardEvent) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            this._answer("revealed");
+          }
+        }}
+      />
+      <div class="actions">
+        <button
+          class="reveal"
+          @click=${() => {
+            this._answer("revealed");
+          }}
+        >
+          Reveal
+        </button>
+        <button
+          class="skip"
+          @click=${() => {
+            this._answer("skipped");
+          }}
+        >
+          Skip
+        </button>
+      </div>
+    </div>`;
+  }
+  private _guessResult(card: StoryCard): TemplateResult | typeof nothing {
+    if (this._guess !== "revealed" || this._guessCard()?.id !== card.id)
+      return nothing;
+    const actual = card.fact?.value ?? 0;
+    const step = guessRange(actual).step;
+    const off = Math.abs(this._guessed - actual) / actual;
+    const verdict =
+      off <= 0.1
+        ? "Spot on!"
+        : off <= 0.3
+          ? "So close!"
+          : this._guessed > actual
+            ? "Too high!"
+            : "Too low!";
+    const unit = displayUnit(card);
+    return html`<p class="guess-result" role="status">
+      ${verdict} You guessed ${number(this._guessed, this.language, step)}
+      ${unit}. It was ${displayValue(card, this.language)} ${unit}.
+    </p>`;
   }
   private _go(index: number): void {
     const next = Math.max(0, Math.min(this.cards.length - 1, index));
@@ -902,7 +1100,7 @@ export class WrappedStory extends LitElement {
         .some(
           (item) =>
             item instanceof HTMLElement &&
-            ["BUTTON", "SUMMARY"].includes(item.tagName),
+            ["BUTTON", "SUMMARY", "INPUT"].includes(item.tagName),
         )
     )
       return;
@@ -972,9 +1170,14 @@ export class WrappedStory extends LitElement {
       ${giant ? html`<div class="giant" aria-hidden="true">${giant}</div>` : nothing}
       ${kicker ? html`<p class="kicker">${kicker}</p>` : nothing}
       <h2>${card.headline}</h2>
-      ${visual(card, this.cards, this.language, (id) => {
-        this._go(this.cards.findIndex((item) => item.id === id));
-      })}
+      ${
+        this._guessing(card)
+          ? this._guessPanel(card)
+          : visual(card, this.cards, this.language, (id) => {
+              this._go(this.cards.findIndex((item) => item.id === id));
+            })
+      }
+      ${this._guessResult(card)}
       ${card.fun && !card.narrated ? html`<p class="fun">${card.fun}</p>` : nothing}
       ${card.subline && (!card.fact || card.narrated) ? html`<p class="copy">${card.subline}</p>` : nothing}
       ${
