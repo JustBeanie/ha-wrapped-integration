@@ -245,6 +245,10 @@ A failed privacy save does not acknowledge consent or advance its revision. Priv
 drain their complete operation, including opt-out deletion, even if their caller is cancelled.
 If deletion fails after consent has been saved, reads stay revoked and cleanup can be retried.
 Daily index failures cannot publish unindexed payloads; indexed failed payloads remain retryable.
+A new day is indexed as unconfirmed before its file is written and marked committed only after
+the file verifies, so startup and nightly catch-up decide which days to capture from the index
+alone, without loading any day file. Entries from the 1.1 index, which did not record whether
+the file write finished, are confirmed by loading each matching day once; the result is saved.
 Observation write-ahead records are acknowledged only after verified yearly publication, so
 recovery retains the original transition identity and does not duplicate events.
 

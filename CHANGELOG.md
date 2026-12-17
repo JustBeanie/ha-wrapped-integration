@@ -8,6 +8,11 @@ All notable changes to HA Wrapped. The format follows
 
 ### Added
 
+- **Insights:** *Your home's firsts this year* dates the first device, integration and area added
+  in the period (#124).
+- **Insights:** *Updates installed* counts `update.*` entities turning off with a changed
+  installed version, so skipped updates don't count. It reads retained recorder history only and
+  skips with a reason outside the purge window (#126).
 - **Monthly recaps:** a new option, **Generate a monthly Home Wrapped automatically** (off by
   default), makes Home Wrapped for the previous month on the 1st of each month at 00:10 and
   catches up after a restart (#140).
@@ -47,6 +52,10 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Changed
 
+- Story playback pauses while the browser tab is hidden or the card is off screen, and resumes
+  on the same card when it's visible again (#114).
+- Frontend tests scan the panel, inline card, share dialog and video dialog with axe in light and
+  dark themes, and fail on serious or critical violations (#115).
 - **Skip reasons:** the status view now says why some insights were skipped, such as a configured
   grid import meter with no energy statistics, or no automation triggering on 7 days, instead of
   the generic "Insufficient matching data" (#121).
@@ -63,6 +72,9 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Fixed
 
+- **Faster rollup catch-up:** startup and nightly catch-up check the daily rollup index instead
+  of loading every saved day's file, so large histories no longer slow each run. The first run
+  after updating checks each existing day once (#109).
 - Setup is faster: the panel bundle is hashed once per Home Assistant run, independent startup
   reads run together, and the live observation journal starts in the background instead of
   holding up setup (#108).
