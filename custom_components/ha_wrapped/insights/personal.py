@@ -8,11 +8,22 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.ha_wrapped.engine.types import Capability, Coverage, Fact, PeriodContext
+from custom_components.ha_wrapped.engine.types import (
+    Capability,
+    Coverage,
+    Fact,
+    PeriodContext,
+    Skip,
+)
 
 from .home import HomeInsight, statistics_coverage
 
 SATURDAY = 5
+
+
+def _owned(ctx: PeriodContext, coverage: Coverage | None) -> bool:
+    """Whether `_fact` would show a value here, so an empty count is the real reason."""
+    return ctx.scope == "user" and bool(ctx.user_id) and coverage is not None
 
 
 def _fact(
@@ -30,9 +41,8 @@ def _fact(
 ) -> list[Fact]:
     coverage = coverage or ctx.inputs.activity_coverage
     if (
-        ctx.scope != "user"
-        or not ctx.user_id
-        or coverage is None
+        coverage is None
+        or not _owned(ctx, coverage)
         or value < 0
         or (value == 0 and not allow_zero)
     ):
@@ -175,8 +185,10 @@ def my_weekend(ctx: PeriodContext) -> list[Fact]:
             totals[weekend] += count
             if count:
                 days[weekend].add(day)
+    if not days[True] and not days[False]:
+        return []
     if not days[True] or not days[False]:
-        return []  # One side was never observed, so a share would claim a zero.
+        raise Skip("weekend_one_side_unobserved")  # A share would claim a zero.
     return _fact(
         ctx,
         "my_weekend",
@@ -196,8 +208,12 @@ def my_weekend(ctx: PeriodContext) -> list[Fact]:
 def my_door_dash(ctx: PeriodContext) -> list[Fact]:
     """Observed away->home arrivals of this user's own person; gaps never bridge a stay."""
     data = ctx.inputs.presence
-    if data is None or not data.arrivals_known:
+    if data is None:
         return []
+    if not data.arrivals_known:
+        raise Skip("arrivals_not_tracked")
+    if not data.arrivals and _owned(ctx, data.coverage or ctx.inputs.activity_coverage):
+        raise Skip("no_arrivals")
     hours = data.arrival_hours
     extra: dict[str, Any] = {}
     if hours:
@@ -233,6 +249,8 @@ def my_checklist_champion(ctx: PeriodContext) -> list[Fact]:
     lists = [ctx.inputs.todos[key] for key in sorted(ctx.inputs.todos)]
     if not lists:
         return []
+    if not any(item.count for item in lists) and _owned(ctx, lists[0].coverage):
+        raise Skip("no_tasks_completed")
     days = set().union(*(item.days for item in lists))
     return _fact(
         ctx,

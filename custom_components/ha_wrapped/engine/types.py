@@ -351,6 +351,26 @@ SKIP_REASONS: dict[str, str] = {
     "import_meters_missing": "A configured grid import meter has no energy statistics "
     "for this period.",
     "automation_too_few_days": "No automation triggered on at least 7 observed days.",
+    "unlocks_not_counted": "Saved days from before unlocks and openings were counted cannot "
+    "rank locks or garage doors.",
+    "grid_meter_not_configured": "Energy preferences list no grid import meter.",
+    "grid_meters_multiple": "Several grid import meters are configured; their quietest hours "
+    "differ, so their floors cannot be added together.",
+    "grid_floor_hours_missing": "The grid import meter has no two adjacent recorded hours in "
+    "this period.",
+    "grid_floor_zero": "The grid import meter recorded an hour with no import, so the standby "
+    "draw cannot be seen.",
+    "no_open_intervals": "No door or window sensor recorded an open interval in this period.",
+    "open_runs_not_recorded": "Saved days from before open intervals were recorded cannot "
+    "show how long a door or window stayed open.",
+    "weekend_too_few_days": "Weekends and weekdays each need at least 4 fully observed days "
+    "with recorded changes.",
+    "weekend_one_side_unobserved": "Actions were recorded only on weekends or only on weekdays, "
+    "so no share is claimed.",
+    "arrivals_not_tracked": "Some saved days predate arrival tracking, so arrivals cannot be "
+    "counted.",
+    "no_arrivals": "No away-to-home arrival was observed in this period.",
+    "no_tasks_completed": "No dated completions on the selected to-do lists in this period.",
 }
 """Diagnostic text for each skip reason key; unknown keys fall back to `insufficient_data`."""
 
