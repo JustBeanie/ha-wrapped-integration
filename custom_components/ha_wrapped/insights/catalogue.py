@@ -6,7 +6,7 @@ from datetime import date, time, timedelta
 import heapq
 from typing import Any
 
-from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext
+from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext, Skip
 
 from .activity import _fact as activity_fact, _ranked_entities, merge_by_device
 from .home import ENERGY_FACTORS, HomeInsight, _fact as statistic_fact, _inventory
@@ -137,12 +137,21 @@ MIN_ACTIVE_DAYS = 7
 
 
 def _automation_days(ctx: PeriodContext) -> dict[str, dict[str, int]]:
-    return {
+    """Automations active on a week of days; Skip says so when triggers exist but none qualify."""
+    triggered = ctx.inputs.event_days.get("automation_triggered", {})
+    days = {
         entity_id: active
-        for entity_id, counts in ctx.inputs.event_days.get("automation_triggered", {}).items()
+        for entity_id, counts in triggered.items()
         if len(active := {day: count for day, count in counts.items() if count > 0})
         >= MIN_ACTIVE_DAYS
     }
+    if (
+        not days
+        and ctx.inputs.activity_coverage is not None
+        and any(count > 0 for counts in triggered.values() for count in counts.values())
+    ):
+        raise Skip("automation_too_few_days")
+    return days
 
 
 def automation_steadiest(ctx: PeriodContext) -> list[Fact]:
@@ -270,7 +279,7 @@ def biggest_energy_month(ctx: PeriodContext) -> list[Fact]:
     stats = ctx.inputs.statistics
     ids = ctx.inputs.energy.get("import", ())
     if ids and any(sid not in stats or stats[sid].kind != "energy" for sid in ids):
-        return []
+        raise Skip("import_meters_missing")
     groups = (
         [("Grid import", [stats[sid] for sid in ids])]
         if ids

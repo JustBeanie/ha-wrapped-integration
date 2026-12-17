@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, ISSUE_STALE_ROLLUPS
@@ -112,7 +113,17 @@ class RollupCoordinator:
             self._remove_timer = async_track_time_change(
                 self.hass, self._scheduled, hour=0, minute=5, second=0
             )
-            self.async_request()
+            if self.hass.is_running:
+                self.async_request()
+                return
+
+            @callback
+            def _started(_hass: HomeAssistant) -> None:
+                # Backfill after HA has started, not while the recorder is busy booting (#107).
+                if not self._stopped:
+                    self.async_request()
+
+            self.entry.async_on_unload(async_at_started(self.hass, _started))
 
     @callback
     def _scheduled(self, _now: datetime) -> None:

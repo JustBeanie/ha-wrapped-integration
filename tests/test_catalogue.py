@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 import pytest
 
-from custom_components.ha_wrapped.engine.types import Coverage, EntityActivity, Statistic
+from custom_components.ha_wrapped.engine.types import Coverage, EntityActivity, Skip, Statistic
 from custom_components.ha_wrapped.insights.catalogue import (
     CATALOGUE_INSIGHTS,
     areas_created,
@@ -153,7 +153,10 @@ def test_statistics_cards_preserve_units_timestamps_and_configured_groups() -> N
     assert room_temperature_extremes(ctx)[0].details["minimum"] == -2
     ctx.inputs.energy["import"] = ("grid", "missing")
     ctx.inputs.energy["water"] = ("water", "gas")
-    assert not biggest_energy_month(ctx)
+    with pytest.raises(Skip) as skip:
+        biggest_energy_month(ctx)
+    assert skip.value.reason == "import_meters_missing"
+    assert "grid import meter" in skip.value.message
     assert len(utility_totals(ctx)) == 1  # Incompatible units cannot be added.
     ctx.inputs.uptime_coverage = Coverage(START, ctx.period.end, None, "Verified sessions")
     ctx.inputs.uptime_sources = ("S3.sessions",)
@@ -281,6 +284,13 @@ def test_automation_steadiness_and_noise_need_a_week_and_never_claim_success() -
         assert "reliab" not in fact.label.lower()
         assert "not ranked" in fact.details["method"]
     ctx.inputs.event_days["automation_triggered"] = {"automation.short": dict.fromkeys(week[:6], 2)}
+    for insight in (automation_steadiest, automation_noisiest):
+        with pytest.raises(Skip) as skip:
+            insight(ctx)
+        assert skip.value.reason == "automation_too_few_days"
+        assert "7 observed days" in skip.value.message
+    # No triggers at all is ordinary missing data, not a too-short history.
+    ctx.inputs.event_days["automation_triggered"] = {"automation.idle": {"2025-03-01": 0}}
     assert not automation_steadiest(ctx)
     assert not automation_noisiest(ctx)
 
