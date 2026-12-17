@@ -57,6 +57,8 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Fixed
 
+- High contrast (forced colors) mode keeps story progress segments, chart bars, summary
+  tiles, badges and focus rings visible, drawn with system colors and borders (#117).
 - Setup is faster: the panel bundle is hashed once per Home Assistant run, independent startup
   reads run together, and the live observation journal starts in the background instead of
   holding up setup (#108).

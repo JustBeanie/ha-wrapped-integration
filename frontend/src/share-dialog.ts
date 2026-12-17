@@ -62,6 +62,25 @@ export const dialogStyles = css`
     color: var(--secondary-text-color, #5f6368);
     font-size: 0.9em;
   }
+  button:focus-visible,
+  input:focus-visible {
+    outline: 3px solid var(--primary-color, #03a9f4);
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    dialog,
+    img {
+      border: 1px solid CanvasText;
+    }
+    button,
+    button.primary {
+      border: 1px solid ButtonText;
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline-color: Highlight;
+    }
+  }
 `;
 
 /** Preview and save a card or summary grid as a PNG; names are hidden until shown. */
