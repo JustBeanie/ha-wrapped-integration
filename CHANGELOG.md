@@ -49,6 +49,10 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Changed
 
+- Story playback pauses while the browser tab is hidden or the card is off screen, and resumes
+  on the same card when it's visible again (#114).
+- Frontend tests scan the panel, inline card, share dialog and video dialog with axe in light and
+  dark themes, and fail on serious or critical violations (#115).
 - **Skip reasons:** the status view now says why some insights were skipped, such as a configured
   grid import meter with no energy statistics, or no automation triggering on 7 days, instead of
   the generic "Insufficient matching data" (#121).
