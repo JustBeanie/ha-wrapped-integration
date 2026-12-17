@@ -1,33 +1,22 @@
 import {
   LitElement,
-  css,
   html,
   nothing,
-  svg,
   type PropertyValues,
   type TemplateResult,
 } from "lit";
 import { keyed } from "lit/directives/keyed.js";
-import { brand } from "./styles.js";
+import { storyStyles } from "./story-styles.js";
+import type { WrappedStoryControls } from "./story-controls.js";
 import { displayUnit, displayValue, visual } from "./visuals.js";
 import type { SaveToMedia, StoryCard } from "./types.js";
 import { archetypeKicker, introYear, worldName, worldOf } from "./worlds.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { WrappedShare } from "./share-dialog.js";
-import { WrappedVideo } from "./video-dialog.js";
+import type { WrappedVideo } from "./video-dialog.js";
 
 const ADVANCE_MS = 6000;
 const COUNT_MS = 900;
-
-const icon = (path: string): TemplateResult =>
-  html`${svg`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${path} fill="currentColor"/></svg>`}`;
-const ICONS = {
-  previous: "M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z",
-  next: "M8.6 18.6 10 20l8-8-8-8-1.4 1.4 6.6 6.6z",
-  play: "M8 5v14l11-7z",
-  pause: "M7 5h4v14H7zm6 0h4v14h-4z",
-  more: "M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z",
-};
 
 /** A slider from zero to roughly three times the real value, on a round scale. */
 export function guessRange(value: number): {
@@ -66,702 +55,7 @@ export class WrappedStory extends LitElement {
     _guess: { state: true },
     _guessed: { state: true },
   };
-  static override styles = [
-    brand,
-    css`
-      :host {
-        display: block;
-        color: var(--wrapped-cream);
-        font-family: var(
-          --paper-font-body1_-_font-family,
-          "Segoe UI",
-          sans-serif
-        );
-        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      * {
-        box-sizing: border-box;
-      }
-      .no-cards {
-        color: var(--primary-text-color, var(--wrapped-ink));
-        font-size: 16px;
-        line-height: 1.5;
-      }
-      ::selection {
-        background: var(--wrapped-gold);
-        color: var(--wrapped-ink);
-      }
-      .stage {
-        position: relative;
-        /* An entering slide starts offset and tilted; it must never widen the page. */
-        overflow-x: clip;
-        overflow-clip-margin: 6px;
-      }
-
-      /* Colour worlds. */
-      .surface {
-        background: var(--bg);
-        color: var(--fg);
-        border-radius: 28px;
-        padding: clamp(24px, 5vw, 56px);
-        /* One steady height for most cards, so the buttons below don't jump around. */
-        min-height: clamp(460px, 64vh, 640px);
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        position: relative;
-        isolation: isolate;
-        overflow: hidden;
-        touch-action: pan-y;
-        overflow-wrap: anywhere;
-      }
-      .glow {
-        position: absolute;
-        z-index: -1;
-        width: 70%;
-        aspect-ratio: 1;
-        border-radius: 50%;
-        filter: blur(56px);
-        opacity: 0.45;
-        pointer-events: none;
-      }
-      .glow.a {
-        background: var(--glow-a);
-        top: -30%;
-        right: -20%;
-        animation: drift-a 16s ease-in-out infinite alternate;
-      }
-      .glow.b {
-        background: var(--glow-b);
-        bottom: -35%;
-        left: -25%;
-        animation: drift-b 19s ease-in-out infinite alternate;
-      }
-      .ring {
-        position: absolute;
-        z-index: -1;
-        width: 58%;
-        aspect-ratio: 1;
-        border: clamp(18px, 4vw, 40px) solid var(--ring);
-        border-radius: 50%;
-        right: -18%;
-        bottom: -26%;
-        pointer-events: none;
-        animation: spin 40s linear infinite;
-        border-left-color: transparent;
-      }
-      .surface.odd .ring {
-        right: auto;
-        left: -22%;
-        top: -30%;
-        bottom: auto;
-      }
-      .giant {
-        position: absolute;
-        z-index: -1;
-        right: -0.06em;
-        bottom: -0.2em;
-        font-size: clamp(140px, 30vw, 300px);
-        font-weight: 900;
-        line-height: 1;
-        letter-spacing: -0.06em;
-        color: transparent;
-        -webkit-text-stroke: 2px var(--ring);
-        pointer-events: none;
-        user-select: none;
-      }
-
-      /* Entrances: the whole card slides in, then its parts rise in turn. */
-      .surface.enter {
-        animation: enter-next 560ms var(--ease-out) both;
-      }
-      .surface.enter.back {
-        animation-name: enter-back;
-      }
-      .surface.enter > :not(.glow, .ring, .giant) {
-        animation: rise 620ms var(--ease-out) both;
-      }
-      .surface.enter > h2 {
-        animation-delay: 90ms;
-      }
-      .surface.enter > :nth-child(n + 6) {
-        animation-delay: 180ms;
-      }
-      .surface.enter > .fun,
-      .surface.enter > .traits {
-        animation-delay: 300ms;
-      }
-      .surface.enter > .metric {
-        animation: pop 700ms var(--ease-out) 160ms both;
-      }
-
-      .kicker {
-        font-size: 13px;
-        font-weight: 800;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        margin: 0 0 14px;
-        opacity: 0.85;
-      }
-      h2 {
-        font-size: clamp(28px, 4.4vw, 54px);
-        line-height: 1.08;
-        font-weight: 900;
-        letter-spacing: -0.02em;
-        margin: 0 0 22px;
-        max-width: 17ch;
-        text-wrap: balance;
-      }
-      .surface.opening h2,
-      .surface.archetype h2 {
-        font-size: clamp(40px, 8vw, 88px);
-        max-width: 12ch;
-      }
-      .metric {
-        font-size: clamp(56px, 11vw, 120px);
-        line-height: 1;
-        font-weight: 900;
-        letter-spacing: -0.04em;
-        margin: 4px 0 18px;
-        font-variant-numeric: tabular-nums;
-      }
-      .metric .unit {
-        /* The unit inherits a 56px minimum metric size: .3em is at least 16.8px. */
-        --slop-allow: tiny-body-text;
-        font-size: 0.3em;
-        font-weight: 700;
-        letter-spacing: 0;
-      }
-      .chart-total {
-        font-size: 40px;
-        font-weight: 900;
-        margin: 0;
-        font-variant-numeric: tabular-nums;
-      }
-      .copy,
-      .detail {
-        font-size: 17px;
-        line-height: 1.5;
-        margin: 8px 0 0;
-        max-width: 52ch;
-      }
-      .fun {
-        font-size: clamp(18px, 2.4vw, 24px);
-        line-height: 1.35;
-        font-weight: 700;
-        margin: 6px 0 0;
-        max-width: 30ch;
-        text-wrap: pretty;
-      }
-      .traits {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        list-style: none;
-        padding: 0;
-        margin: 22px 0 0;
-      }
-      .achievements {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        list-style: none;
-        padding: 0;
-        margin: 14px 0 0;
-      }
-      .achievements li {
-        border: 2px solid currentColor;
-        border-radius: 999px;
-        padding: 4px 10px;
-        font-size: 13px;
-        font-weight: 800;
-      }
-      .achievements li::before {
-        content: "★ ";
-      }
-      .traits li {
-        border: 2px solid currentColor;
-        border-radius: 999px;
-        padding: 6px 14px;
-        font-size: 15px;
-        font-weight: 800;
-      }
-      /* Guess the number: a slider stands in for the headline until revealed. */
-      .guess {
-        margin: 4px 0 18px;
-        max-width: 30rem;
-      }
-      .guess label {
-        display: block;
-        font-size: 17px;
-        font-weight: 700;
-        margin-bottom: 10px;
-      }
-      .guess .guess-value {
-        margin: 0;
-        font-size: clamp(36px, 7vw, 64px);
-        font-weight: 900;
-        letter-spacing: -0.03em;
-        line-height: 1.1;
-        font-variant-numeric: tabular-nums;
-      }
-      .guess input[type="range"] {
-        width: 100%;
-        height: 44px;
-        margin: 6px 0;
-        accent-color: currentColor;
-      }
-      .guess .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-top: 8px;
-      }
-      .guess button {
-        font: inherit;
-        font-weight: 800;
-        min-height: 44px;
-        padding: 10px 22px;
-        border-radius: 999px;
-        cursor: pointer;
-        border: 2px solid currentColor;
-        background: transparent;
-        color: inherit;
-      }
-      .guess button.reveal {
-        background: var(--fg);
-        color: var(--bg);
-        border-color: var(--fg);
-      }
-      .guess-result {
-        font-size: 17px;
-        font-weight: 700;
-        line-height: 1.45;
-        margin: 0 0 6px;
-      }
-      .coverage {
-        margin-top: 28px;
-        font-size: 13px;
-        line-height: 1.5;
-        max-width: 65ch;
-        opacity: 0.8;
-      }
-
-      /* Story-style progress: one segment per card. */
-      .position {
-        display: flex;
-        gap: 12px;
-        align-items: center;
-        margin: 0 0 12px;
-        font-size: 13px;
-        font-weight: 700;
-        color: var(--primary-text-color, #14213d);
-      }
-      .position > span {
-        flex: 0 0 auto;
-        white-space: nowrap;
-        font-variant-numeric: tabular-nums;
-      }
-      .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      .segments {
-        flex: 1;
-        display: flex;
-        gap: 4px;
-      }
-      .segments i {
-        flex: 1;
-        height: 5px;
-        border-radius: 3px;
-        background: var(--divider-color, #c8cad0);
-        overflow: hidden;
-      }
-      .segments i::after {
-        content: "";
-        display: block;
-        height: 100%;
-        width: 0;
-        background: var(--wrapped-knot);
-      }
-      .segments i.done::after {
-        width: 100%;
-      }
-      .segments i.run::after {
-        animation: fill var(--advance) linear both;
-      }
-      .segments.away i.run::after {
-        animation-play-state: paused;
-      }
-
-      /* Playback controls: previous, play, next, and a menu for the rest. */
-      .controls {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        margin-top: 14px;
-        position: relative;
-        color: var(--primary-text-color, #14213d);
-      }
-      .controls button {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        border: 0;
-        padding: 0;
-        display: grid;
-        place-items: center;
-        cursor: pointer;
-        color: inherit;
-        /* A tint of the theme's own text colour reads in light and dark themes alike. */
-        background: color-mix(in srgb, currentColor 12%, transparent);
-        transition: transform 160ms var(--ease-out);
-      }
-      .controls button.play {
-        width: 56px;
-        height: 56px;
-        background: var(--wrapped-knot);
-        color: #fff;
-      }
-      .controls button:hover:not(:disabled) {
-        transform: scale(1.06);
-      }
-      .controls button:active:not(:disabled) {
-        transform: scale(0.94);
-      }
-      .controls svg {
-        width: 26px;
-        height: 26px;
-      }
-      .controls .more {
-        position: absolute;
-        right: 0;
-        background: transparent;
-      }
-      button:disabled {
-        opacity: 0.4;
-        cursor: default;
-      }
-      button:focus-visible,
-      summary:focus-visible,
-      input:focus-visible {
-        outline: 3px solid var(--wrapped-knot);
-        outline-offset: 3px;
-      }
-      .menu {
-        position: absolute;
-        right: 0;
-        bottom: calc(100% + 8px);
-        z-index: 2;
-        min-width: 240px;
-        white-space: nowrap;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 8px;
-        border-radius: 16px;
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color, #14213d);
-        box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
-        animation: rise 180ms var(--ease-out) both;
-      }
-      .menu[hidden] {
-        display: none;
-      }
-      .menu > button,
-      ::slotted(button) {
-        font: inherit;
-        text-align: left;
-        border: 0;
-        border-radius: 10px;
-        padding: 10px 12px;
-        min-height: 44px;
-        background: transparent;
-        color: inherit;
-        cursor: pointer;
-      }
-      .menu > button:hover {
-        background: var(--secondary-background-color, #eef0f3);
-      }
-      .menu label,
-      ::slotted(label) {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 10px 12px;
-        min-height: 44px;
-        font-size: 15px;
-      }
-      input {
-        accent-color: var(--wrapped-knot);
-        width: 18px;
-        height: 18px;
-      }
-
-      /* Visuals. */
-      .comparison {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 24px;
-      }
-      .comparison span {
-        display: block;
-        margin-bottom: 8px;
-        font-size: 15px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-      }
-      .comparison strong {
-        font-size: clamp(30px, 6vw, 60px);
-        font-weight: 900;
-        font-variant-numeric: tabular-nums;
-      }
-      .ranking {
-        padding: 0;
-        margin: 0;
-        list-style: none;
-        counter-reset: rank;
-      }
-      .ranking li {
-        counter-increment: rank;
-        padding: 12px 0;
-        display: flex;
-        gap: 14px;
-        align-items: baseline;
-        border-bottom: 1px solid
-          color-mix(in srgb, currentColor 30%, transparent);
-        line-height: 1.4;
-        font-size: 17px;
-      }
-      .ranking li::before {
-        content: counter(rank);
-        font-weight: 900;
-        font-size: 22px;
-        min-width: 1.4ch;
-      }
-      .ranking li:first-child {
-        font-size: 22px;
-        font-weight: 800;
-      }
-      .ranking li span {
-        flex: 1;
-      }
-      .ranking strong {
-        white-space: nowrap;
-        font-variant-numeric: tabular-nums;
-      }
-      .surface.enter .ranking li {
-        animation: rise 520ms var(--ease-out) both;
-      }
-      .surface.enter .ranking li:nth-child(2) {
-        animation-delay: 220ms;
-      }
-      .surface.enter .ranking li:nth-child(3) {
-        animation-delay: 290ms;
-      }
-      .surface.enter .ranking li:nth-child(4) {
-        animation-delay: 360ms;
-      }
-      .surface.enter .ranking li:nth-child(5) {
-        animation-delay: 430ms;
-      }
-      .summary {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-        gap: 10px;
-      }
-      .summary-item {
-        font: inherit;
-        background: color-mix(in srgb, currentColor 10%, transparent);
-        color: inherit;
-        border: 0;
-        border-radius: 16px;
-        padding: 14px 16px;
-        text-align: left;
-        cursor: pointer;
-      }
-      .summary-item:hover {
-        background: color-mix(in srgb, currentColor 18%, transparent);
-      }
-      .summary-item span {
-        display: block;
-        font-size: 14px;
-        line-height: 1.4;
-      }
-      .summary-item strong {
-        display: block;
-        font-size: 26px;
-        font-weight: 900;
-        margin-top: 6px;
-      }
-      .bars {
-        height: 180px;
-        display: flex;
-        align-items: stretch;
-        gap: 5px;
-        margin: 18px 0;
-      }
-      .bar-column {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        text-align: center;
-      }
-      .bar {
-        height: var(--height);
-        background: currentColor;
-        min-height: 1px;
-        border-radius: 6px 6px 2px 2px;
-        transform-origin: bottom;
-      }
-      .surface.enter .bar {
-        animation: grow 720ms var(--ease-out) 200ms both;
-      }
-      .bar-column span {
-        font-size: 11px;
-        line-height: 1.4;
-        padding-top: 7px;
-        overflow: hidden;
-      }
-      .heat {
-        height: 64px;
-      }
-      .heat .bar {
-        height: 32px;
-        opacity: var(--strength);
-        border-radius: 4px;
-      }
-      .clock {
-        max-width: 260px;
-        margin: 0 auto;
-      }
-      svg {
-        width: 100%;
-        display: block;
-      }
-      svg text {
-        fill: currentColor;
-        font: 12px sans-serif;
-      }
-      .surface.enter .clock line {
-        animation: rise 500ms var(--ease-out) both;
-      }
-      .archetype-mark {
-        width: 72px;
-        margin-bottom: 18px;
-      }
-      details {
-        margin-top: 16px;
-        font-size: 14px;
-      }
-      summary {
-        cursor: pointer;
-        padding: 8px 0;
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      th,
-      td {
-        text-align: left;
-        padding: 8px 0;
-        border-bottom: 1px solid currentColor;
-      }
-      td {
-        text-align: right;
-      }
-
-      @keyframes enter-next {
-        from {
-          opacity: 0;
-          transform: translateX(10%) scale(0.94) rotate(1.5deg);
-        }
-      }
-      @keyframes enter-back {
-        from {
-          opacity: 0;
-          transform: translateX(-10%) scale(0.94) rotate(-1.5deg);
-        }
-      }
-      @keyframes rise {
-        from {
-          opacity: 0;
-          transform: translateY(18px);
-        }
-      }
-      @keyframes pop {
-        0% {
-          opacity: 0;
-          transform: scale(0.6);
-        }
-        60% {
-          opacity: 1;
-          transform: scale(1.06);
-        }
-      }
-      @keyframes grow {
-        from {
-          transform: scaleY(0);
-        }
-      }
-      @keyframes fill {
-        to {
-          width: 100%;
-        }
-      }
-      @keyframes drift-a {
-        to {
-          transform: translate(-22%, 18%) scale(1.15);
-        }
-      }
-      @keyframes drift-b {
-        to {
-          transform: translate(20%, -14%) scale(0.9);
-        }
-      }
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
-      /* Still mode: no entrances, drifts, spins or count-ups. */
-      .still .surface,
-      .still .surface *,
-      .still .glow,
-      .still .ring,
-      .still .menu {
-        animation: none !important;
-        transition: none !important;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        * {
-          animation: none !important;
-          transition: none !important;
-          scroll-behavior: auto;
-        }
-      }
-      @media (max-width: 480px) {
-        .surface {
-          min-height: 420px;
-          border-radius: 20px;
-        }
-        .summary {
-          grid-template-columns: 1fr 1fr;
-        }
-      }
-    `,
-  ];
+  static override styles = storyStyles;
   cards: StoryCard[] = [];
   language = "en";
   reducedMotion = false;
@@ -1079,18 +373,19 @@ export class WrappedStory extends LitElement {
     }
     this._playing = !this._playing;
   }
+  private get _controlsElement(): WrappedStoryControls | null {
+    return this.renderRoot.querySelector<WrappedStoryControls>(
+      "ha-wrapped-story-controls",
+    );
+  }
   private _openMenu(): void {
     this._menu = true;
-    void this.updateComplete.then(() => {
-      this.renderRoot
-        .querySelector<HTMLElement>(".menu > button, .menu input")
-        ?.focus();
-    });
+    void this.updateComplete.then(() => this._controlsElement?.focusMenu());
   }
   private _closeMenu(): void {
     this._menu = false;
     void this.updateComplete.then(() => {
-      this.renderRoot.querySelector<HTMLButtonElement>("button.more")?.focus();
+      this._controlsElement?.focusMore();
     });
   }
   private _pointerDown(event: PointerEvent): void {
@@ -1204,7 +499,6 @@ export class WrappedStory extends LitElement {
       return html`<p class="no-cards">
         No story cards are available for this period.
       </p>`;
-    const last = this.cards.length - 1;
     return html`<div class="stage ${this._still ? "still" : ""}">
       <div class="position">
         <div
@@ -1237,7 +531,7 @@ export class WrappedStory extends LitElement {
         >
       </div>
       ${keyed(this._index, this._surface(card))}
-      ${this.controls === "none" ? nothing : this._controls(card, last)}
+      ${this.controls === "none" ? nothing : this._controls(card)}
       <ha-wrapped-video
         .cards=${this.cards}
         .save=${this.saveMedia}
@@ -1251,102 +545,45 @@ export class WrappedStory extends LitElement {
       ></ha-wrapped-share>
     </div>`;
   }
-  private _controls(card: StoryCard, last: number): TemplateResult {
-    return html`<nav class="controls" aria-label="Story navigation">
-      <button
-        aria-label="Previous"
-        title="Previous"
-        @click=${() => {
-          this._advance(-1);
-        }}
-        ?disabled=${this._index === 0}
-      >
-        ${icon(ICONS.previous)}
-      </button>
-      <button
-        class="play"
-        aria-label=${this._playing ? "Pause" : "Play story"}
-        title=${this._playing ? "Pause" : "Play story"}
-        @click=${() => {
-          this._toggle();
-        }}
-        ?disabled=${this._still}
-      >
-        ${icon(this._playing ? ICONS.pause : ICONS.play)}
-      </button>
-      <button
-        aria-label="Next"
-        title="Next"
-        @click=${() => {
-          this._advance(1);
-        }}
-        ?disabled=${this._index >= last}
-      >
-        ${icon(ICONS.next)}
-      </button>
-      <button
-        class="more"
-        aria-label="More options"
-        title="More options"
-        aria-expanded=${this._menu ? "true" : "false"}
-        @click=${() => {
-          if (this._menu) this._closeMenu();
-          else this._openMenu();
-        }}
-      >
-        ${icon(ICONS.more)}
-      </button>
-      <div
-        class="menu"
-        role="group"
-        aria-label="More options"
-        ?hidden=${!this._menu}
-      >
-        <button
-          @click=${async () => {
-            this._playing = false;
-            this._menu = false;
-            // The dialog hands focus back to "More options", which stays visible.
-            this.renderRoot
-              .querySelector<HTMLButtonElement>("button.more")
-              ?.focus();
-            const dialog =
-              this.renderRoot.querySelector<WrappedShare>("ha-wrapped-share");
-            await dialog?.open(card);
-          }}
-        >
-          Share image
-        </button>
-        ${
-          WrappedVideo.supported
-            ? html`<button
-                @click=${async () => {
-                  this._playing = false;
-                  this._menu = false;
-                  this.renderRoot
-                    .querySelector<HTMLButtonElement>("button.more")
-                    ?.focus();
-                  await this.renderRoot
-                    .querySelector<WrappedVideo>("ha-wrapped-video")
-                    ?.open();
-                }}
-              >
-                Export video
-              </button>`
-            : nothing
-        }
-        <label
-          ><input
-            type="checkbox"
-            .checked=${this._still}
-            ?disabled=${this._systemReduced}
-            @change=${(e: Event) => {
-              this.reducedMotion = (e.target as HTMLInputElement).checked;
-            }}
-          />Reduced motion</label
-        >
-        <slot name="menu"></slot>
-      </div>
-    </nav>`;
+  private _controls(card: StoryCard): TemplateResult {
+    return html`<ha-wrapped-story-controls
+      .index=${this._index}
+      .count=${this.cards.length}
+      .playing=${this._playing}
+      .still=${this._still}
+      .systemReduced=${this._systemReduced}
+      .open=${this._menu}
+      @story-step=${(e: CustomEvent<number>) => {
+        this._advance(e.detail);
+      }}
+      @story-toggle=${() => {
+        this._toggle();
+      }}
+      @story-menu=${() => {
+        if (this._menu) this._closeMenu();
+        else this._openMenu();
+      }}
+      @story-share=${async () => {
+        this._playing = false;
+        this._menu = false;
+        // The dialog hands focus back to "More options", which stays visible.
+        this._controlsElement?.focusMore();
+        const dialog =
+          this.renderRoot.querySelector<WrappedShare>("ha-wrapped-share");
+        await dialog?.open(card);
+      }}
+      @story-video=${async () => {
+        this._playing = false;
+        this._menu = false;
+        this._controlsElement?.focusMore();
+        await this.renderRoot
+          .querySelector<WrappedVideo>("ha-wrapped-video")
+          ?.open();
+      }}
+      @story-reduced-motion=${(e: CustomEvent<boolean>) => {
+        this.reducedMotion = e.detail;
+      }}
+      ><slot name="menu" slot="menu"></slot
+    ></ha-wrapped-story-controls>`;
   }
 }
