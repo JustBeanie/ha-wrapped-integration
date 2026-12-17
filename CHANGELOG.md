@@ -33,6 +33,9 @@ All notable changes to HA Wrapped. The format follows
 
 ### Changed
 
+- **Faster loading:** the share and video dialogs and the card editor now load on first use
+  instead of shipping in the main bundle, which drops from 145 kB to 117 kB (36.6 to 30.1 kB
+  gzipped). `ha-wrapped.js` is now a small entry beside content-hashed chunk files (#136).
 - **Skip reasons:** the status view now says why some insights were skipped, such as a configured
   grid import meter with no energy statistics, or no automation triggering on 7 days, instead of
   the generic "Insufficient matching data" (#121).

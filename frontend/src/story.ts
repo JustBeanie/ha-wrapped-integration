@@ -14,7 +14,9 @@ import type { SaveToMedia, StoryCard } from "./types.js";
 import { archetypeKicker, introYear, worldName, worldOf } from "./worlds.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { WrappedShare } from "./share-dialog.js";
-import { WrappedVideo } from "./video-dialog.js";
+import type { WrappedVideo } from "./video-dialog.js";
+import { videoSupported } from "./video-support.js";
+import { loadShareDialog, loadVideoDialog } from "./dialogs.js";
 
 const ADVANCE_MS = 6000;
 const COUNT_MS = 900;
@@ -1277,6 +1279,7 @@ export class WrappedStory extends LitElement {
             this.renderRoot
               .querySelector<HTMLButtonElement>("button.more")
               ?.focus();
+            await loadShareDialog();
             const dialog =
               this.renderRoot.querySelector<WrappedShare>("ha-wrapped-share");
             await dialog?.open(card);
@@ -1285,7 +1288,7 @@ export class WrappedStory extends LitElement {
           Share image
         </button>
         ${
-          WrappedVideo.supported
+          videoSupported()
             ? html`<button
                 @click=${async () => {
                   this._playing = false;
@@ -1293,6 +1296,7 @@ export class WrappedStory extends LitElement {
                   this.renderRoot
                     .querySelector<HTMLButtonElement>("button.more")
                     ?.focus();
+                  await loadVideoDialog();
                   await this.renderRoot
                     .querySelector<WrappedVideo>("ha-wrapped-video")
                     ?.open();

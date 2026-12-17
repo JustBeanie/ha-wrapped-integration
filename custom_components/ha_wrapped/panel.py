@@ -26,7 +26,10 @@ DATA_BUNDLE_URL = f"{DOMAIN}_bundle_url"
 
 
 def _bundle_hash() -> str:
-    """Hash the bundle so browsers fetch a new one after every update."""
+    """Hash the entry so browsers fetch a new one after every update.
+
+    The entry imports content-hashed chunk files by name, so its hash changes with theirs.
+    """
     return hashlib.sha256((FRONTEND_DIR / BUNDLE_FILE).read_bytes()).hexdigest()[:12]
 
 
