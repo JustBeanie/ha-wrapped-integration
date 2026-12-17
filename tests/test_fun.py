@@ -90,6 +90,41 @@ def test_rates_use_the_observed_span_and_say_so() -> None:
         ("my_longest_away", 5, {}, "5 hours away in one go. Quick trip."),
         ("my_steps", 2_400_000, {}, "2,400,000 steps. That's about 1,800 km on foot."),
         ("my_calendar", 120, {}, "120 events on the calendar. Busy, busy."),
+        (
+            "my_weekend",
+            60,
+            {},
+            "60% of your changes landed on a weekend. Weekends are when the real work happens.",
+        ),
+        (
+            "my_weekend",
+            35,
+            {},
+            "35% of your changes landed on a weekend. You save a little extra for Saturdays.",
+        ),
+        (
+            "my_weekend",
+            20,
+            {},
+            (
+                "20% of your changes landed on a weekend. "
+                "Weekdays keep you busy; weekends are for rest."
+            ),
+        ),
+        (
+            "my_door_dash",
+            312,
+            {"fastest_turnaround_minutes": 4},
+            "Through the door 312 times. Fastest turnaround: 4 minutes. Forgot your keys?",
+        ),
+        ("my_door_dash", 12, {}, "Through the door 12 times. Welcome home, every time."),
+        (
+            "my_checklist_champion",
+            85,
+            {"longest_streak": 9},
+            "85 to-dos ticked off, with a 9-day streak.",
+        ),
+        ("my_checklist_champion", 3, {"longest_streak": 1}, "3 to-dos ticked off. So satisfying."),
         ("co2_peak", 1900, {}, "Maybe crack a window next time."),
         ("integrations_added", 191, {}, "191 new integrations. Somebody has a hobby."),
         ("total_changes", 14_083_069, {}, "About 3.6 things changed every second since Oct 20."),

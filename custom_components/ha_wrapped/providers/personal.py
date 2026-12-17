@@ -36,7 +36,7 @@ from . import recorder_helpers as history
 from .access import SourcePolicy, async_source_policy
 from .activity import HELPER_WINDOW, INVALID, ActivityProvider, day_end
 from .calendar_checkpoints import encode as calendar_encode, restore as calendar_restore
-from .presence_checkpoints import encode, restore
+from .presence_checkpoints import MIN_TURNAROUND, encode, restore
 from .recording import has_boundary, intersect, recording_windows
 from .statistics_checkpoints import months
 
@@ -225,6 +225,7 @@ class PresenceProvider:
             presence.away_stretch = 0
             presence.prefix_open = False
             presence.observed_until = end
+            break_door(presence)
         for index, state in enumerate(states):
             work_checkpoint()
             left = max(start, state.last_updated)
@@ -234,11 +235,14 @@ class PresenceProvider:
             if left > (presence.observed_until or ctx.period.start):
                 presence.away_stretch = 0
                 presence.prefix_open = False
+                break_door(presence)
             presence.observed_until = right
             if state.state in INVALID:
                 presence.away_stretch = 0
                 presence.prefix_open = False
+                break_door(presence)
                 continue
+            track_door(presence, state.state == "home", left, ctx.period.zone)
             seconds = (right - left).total_seconds()
             presence.seconds[state.state] = presence.seconds.get(state.state, 0) + seconds
             if state.state == "home":
@@ -256,6 +260,33 @@ class PresenceProvider:
                     local_date
                 )
                 cursor = min(day_end(cursor, ctx.period.zone), right)
+
+
+def break_door(presence: Presence) -> None:
+    """Unknown states and recording gaps never bridge an arrival to a departure."""
+    presence.last_known = None
+    presence.arrived_at = None
+    presence.home_open = False
+
+
+def track_door(presence: Presence, home: bool, at: datetime, zone: tzinfo) -> None:
+    """Count observed away->home arrivals and time home until the next observed departure."""
+    if home and presence.last_known == "away":
+        presence.arrivals += 1
+        hour = str(at.astimezone(zone).hour)
+        presence.arrival_hours[hour] = presence.arrival_hours.get(hour, 0) + 1
+        presence.arrived_at = at
+    elif not home and presence.last_known == "home":
+        if presence.arrived_at is not None:
+            stay = (at - presence.arrived_at).total_seconds()
+            if stay >= MIN_TURNAROUND:
+                presence.fastest_turnaround = min(presence.fastest_turnaround or stay, stay)
+        elif presence.home_open and presence.first_departure is None:
+            presence.first_departure = at
+        presence.arrived_at = None
+    if not home:
+        presence.home_open = False
+    presence.last_known = "home" if home else "away"
 
 
 ACTIVITIES = frozenset(
@@ -470,7 +501,7 @@ class PersonalInventoryProvider:
         if not isinstance(entity, todo.TodoListEntity) or entity.todo_items is None:
             ctx.inputs.unavailable[f"S11.{entity_id}"] = "Selected to-do list is unavailable."
             return
-        count, undated = 0, 0
+        count, undated, days = 0, 0, set[str]()
         for item in entity.todo_items:
             if item.status != todo.TodoItemStatus.COMPLETED:
                 continue
@@ -478,6 +509,7 @@ class PersonalInventoryProvider:
                 undated += 1
             elif ctx.period.start <= item.completed < ctx.period.end:
                 count += 1
+                days.add(item.completed.astimezone(ctx.period.zone).date().isoformat())
         if undated:
             ctx.inputs.unavailable[f"S11.{entity_id}.dates"] = (
                 "Completed items without dated completion were omitted; "
@@ -494,6 +526,7 @@ class PersonalInventoryProvider:
                 "Currently retained completed items with completion timestamps in the period. "
                 "Deleted and undated completed items are not counted.",
             ),
+            frozenset(days),
         )
         ctx.inputs.capabilities.add(Capability.TODO)
 

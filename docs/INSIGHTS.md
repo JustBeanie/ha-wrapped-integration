@@ -101,6 +101,15 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `doorbell_rings` | State changes of doorbell-class event entities | S3/S12 | Buttons and motion events are excluded; unavailable/unknown and initial states are not rings |
 | `coffee_cycles` | Coffee-labelled switches turning on | S3/S12 | Explicitly an estimate of switch activations, not cups brewed |
 
+Home habits (`insights/habits.py`):
+
+| Insight ID | Calculation | Sources | Limits |
+| --- | --- | --- | --- |
+| `gatekeeper` | Lock transitions to unlocked/open from locked, locking, unlocking or jammed, and `garage`-class cover transitions to open from closed, closing or opening; the top lock and the top garage door are separate facts, each with a top-five ranking | S3/S12 | Locks and garage doors are never added together; door/window sensors stay on `doors_opened`. A latch step after unlocking is not another unlock. Saved days from before the unlock counter suppress that group rather than undercount it |
+| `phantom_load` | Smallest grid-import delta between two adjacent recorded hours of the single configured import meter, shown as average W | S1, S6 | An hour next to a missing hour never yields a delta, so gaps are skipped rather than read as zero. Several import meters (such as tariff meters) are not summed and skip the card, as does a zero floor; solar or battery supply can hide part of the standby draw |
+| `door_left_open` | Longest single continuous `on` interval of a door, window, opening or garage-door binary sensor, with its local start date | S3.sessions/S12 | Needs verified recording sessions. An interval ends at a session gap or an unavailable/unknown state and is never extended past them; touching days are joined. Days saved before open intervals were kept are noted under `S12.open_runs` |
+| `weekend_house` | Mean changes per fully observed local Saturday/Sunday divided by the weekday mean | S3/S12 | Days without recorded changes and partly observed days are not counted, never treated as zero; each group needs at least 4 observed days |
+
 Known recorder session boundaries also constrain personal presence and phone-activity durations.
 A state observed before shutdown cannot establish a duration in the next session. Unsupported
 schemas retain the public history fallback with an explicit unverified-session limitation.
@@ -249,7 +258,7 @@ exit checks are separate pending work.
 
 ## My Wrapped
 
-The personal engine evaluates 17 plugins over inputs scoped to the authenticated target user:
+The personal engine evaluates 20 plugins over inputs scoped to the authenticated target user:
 
 | Category | Plugins | Evidence and limits |
 |---|---|---|
@@ -258,7 +267,14 @@ The personal engine evaluates 17 plugins over inputs scoped to the authenticated
 | Presence | `my_home_time`, `my_away_time`, `my_days_home`, `my_days_away`, `my_zones`, `my_longest_away` | One owned primary person, falling back to an owned mobile tracker. Known state intervals only; a day can include home and away. Unknown gaps break away streaks, and boundary stretches may be partial. Named zones only. |
 | Phone | `my_steps`, `my_phone_activity` | Owned cumulative step statistics and allowlisted activity labels. First cumulative reading is a baseline; separate devices are never summed. |
 | Chores | `my_calendar`, `my_todos` | Explicit selected readable calendars/lists. Scheduled starts are not attendance. Retained dated completions are not due dates. Counts only, without event/task titles. |
+| Habits | `my_weekend`, `my_door_dash`, `my_checklist_champion` | See the table below. |
 | Comparison | `my_manual_share` | Off by default. Own and anonymous aggregate counts publish only with all participating actors' consent; missing ancestry or unconsenting actors suppress the comparison. Other identities stay in the temporary reduction, never the final facts. |
+
+| Insight ID | Calculation | Sources | Limits |
+| --- | --- | --- | --- |
+| `my_weekend` | "Weekend you": share of your attributed changes on local Saturdays and Sundays, with averages per active weekend day and weekday | S3/S4 (the `my_weekday` counts) | No new query. Local dates decide weekends; days without recorded actions are never counted as zero. Skips unless both a weekend day and a weekday have actions |
+| `my_door_dash` | Door Dash: observed away→home changes of your own person (or owned tracker), the busiest arrival hour, and the fastest turnaround (shortest home stay between an arrival and the next departure) | S3.presence/S12 | Same intervals and session bounds as `my_home_time`. Unknown states and recording gaps break a stay; stays under a minute are tracker flicker. Older saved days without arrival tracking suppress the card |
+| `my_checklist_champion` | Checklist Champion: dated completions across your selected to-do lists and the longest run of consecutive local days with at least one | S11 (the `my_todos` source) | Counts and local dates only, never titles. Currently retained, dated completions only |
 
 S3 presence and S10 activity helpers run in 30-minute windows with attributes disabled. S11
 calendar requests use seven-day windows and partition counts by start timestamp, including
@@ -288,10 +304,33 @@ behaved before how much was added to it.
 | Home | Data Firehose | At least 100,000 recorded changes a day |
 | Home | Gadget Collector | At least 5 devices or 10 integrations added |
 | Home | Homebody House | Someone home on at least 90% of at least 14 days |
+| Home | Weekend Warrior | `weekend_house` ratio of at least 1.3 |
 | Home | Night Shift / Early Riser / Midday Rush | Busiest hour after 22:00, between 05:00 and 09:00, or around lunch |
 | Personal | Night Owl / Early Bird | Strict majority of at least 10 actions over 3 days after 22:00, or 05:00 to 09:00 |
 | Personal | Climate Controller | Strict majority of those actions on climate entities |
 | Personal | Homebody / Explorer | At least 70% home, or at least 50% away, over at least 72 known hours |
+
+Achievements (`engine/achievements.py`) are a separate, deterministic list of milestone badges,
+carried as `achievements` on the summary card. There is no scoring: each rule reads the largest
+value of one existing fact, with no extra queries, and awards a badge when it reaches the
+threshold. Counts over retained history are lower bounds, so partial coverage can hide an
+achievement but never invent one. A tiered rule shows only its highest tier. Badges keep table
+order, and their copy never contains a device, area or person name.
+
+| Scope | Badge (`id`) | Rule |
+| --- | --- | --- |
+| Home | 100 Automations (`automations_100`) | `automation_runs` ≥ 100 |
+| Home | 1,000 Automations (`automations_1000`) | `automation_runs` ≥ 1,000; replaces the 100 tier |
+| Home | 30-Day Streak (`steady_30`) | `automation_steadiest` ≥ 30: one automation triggered on at least 30 local days (not necessarily consecutive) |
+| Home | Million Changes (`changes_1m`) | `total_changes` ≥ 1,000,000 |
+| Home | Half Self-Sufficient (`self_sufficient_50`) | `self_sufficiency` ≥ 50% |
+| Home | 100 Cleans (`vacuum_100`) | `vacuum_runs` ≥ 100 |
+| Home | Backed Up (`backups_12`) | `backups_taken` ≥ 12 |
+| Personal | 1,000 Actions (`actions_1000`) | `my_actions` ≥ 1,000 |
+| Personal | Million Steps (`steps_1m`) | `my_steps` ≥ 1,000,000 on one device; separate devices are never summed |
+| Personal | 100 Days Home (`home_100`) | `my_days_home` ≥ 100 |
+
+`tests/test_achievements.py` has a fixture for every badge, at and just under its threshold.
 
 Rates use the fact's own coverage clipped to the period, never the whole year, so a home with
 six weeks of history is not judged as if it had a year. Sparse or unknown evidence produces no
@@ -304,7 +343,8 @@ hidden, and it says "since <date>" whenever the data starts more than a week int
 Home cards with fun lines: automation and script runs, total changes, busiest and quietest day,
 busiest hour, media, vacuum runs, CO₂, peak power, devices and integrations added, recording
 time, grid import, days someone was home, and temperature and humidity ranges. Personal cards:
-your actions, days home and away, longest stretch away, steps and calendar events.
+your actions, days home and away, longest stretch away, steps, calendar events, weekend share,
+Door Dash and Checklist Champion.
 
 Each recap stores the `engine` revision that made it (`const.ENGINE_REVISION`, bumped whenever
 cards gain copy or fields). `ha_wrapped/info` reports the current revision, so the frontend can

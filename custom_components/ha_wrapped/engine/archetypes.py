@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 import math
 
-from .fun import LUNCH_HOURS, MORNING_HOURS, NIGHT_HOURS, span
+from .fun import LUNCH_HOURS, MORNING_HOURS, NIGHT_HOURS, WEEKEND_SWING, span
 from .types import Fact, PeriodContext
 
 GADGET_THRESHOLD = 5
@@ -194,6 +194,16 @@ def _homebody_house(facts: list[Fact], by_id: dict[str, Fact]) -> Trait | None:
     )
 
 
+def _weekend_warrior(facts: list[Fact], by_id: dict[str, Fact]) -> Trait | None:
+    if not (weekend := by_id.get("weekend_house")) or weekend.value < WEEKEND_SWING:
+        return None
+    return Trait(
+        "Weekend Warrior",
+        "Your home came alive at the weekend.",
+        weekend.value / WEEKEND_SWING,
+    )
+
+
 # Table order breaks ties at MAX_STRENGTH: how the home behaved all year comes before how
 # much was added to it.
 HOME_RULES: tuple[Rule, ...] = (
@@ -204,6 +214,7 @@ HOME_RULES: tuple[Rule, ...] = (
     _firehose,
     _gadgets,
     _homebody_house,
+    _weekend_warrior,
     _hour_trait,
 )
 
