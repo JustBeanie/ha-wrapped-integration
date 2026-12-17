@@ -13,7 +13,8 @@ from homeassistant.auth.models import User
 from homeassistant.components.recorder import Recorder
 from homeassistant.components.recorder.db_schema import Events, States
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -608,3 +609,50 @@ async def test_failed_frontend_setup_cannot_leave_a_rollup_timer(
     coordinator = config_entry.runtime_data.rollups
     assert coordinator._remove_timer is None
     assert not coordinator.running
+
+
+async def test_backfill_waits_for_home_assistant_started(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Setup during boot schedules the recorder backfill for after startup (#107)."""
+    hass.set_state(CoreState.not_running)
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, options={**config_entry.options, CONF_ROLLUPS: True}
+    )
+    with patch(
+        "custom_components.ha_wrapped.rollup.RollupCoordinator.async_run", autospec=True
+    ) as run:
+        assert await async_setup_component(hass, DOMAIN, {})
+        await hass.async_block_till_done(wait_background_tasks=True)
+        coordinator = config_entry.runtime_data.rollups
+        assert config_entry.state is ConfigEntryState.LOADED
+        assert coordinator._task is None
+        run.assert_not_called()
+
+        hass.set_state(CoreState.running)
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert coordinator._task is not None
+        run.assert_called_once_with(coordinator)
+
+
+async def test_backfill_deferred_to_startup_is_dropped_when_disabled(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Disabling collection before HA finishes starting leaves nothing to run."""
+    hass.set_state(CoreState.not_running)
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        config_entry, options={**config_entry.options, CONF_ROLLUPS: True}
+    )
+    with patch(
+        "custom_components.ha_wrapped.rollup.RollupCoordinator.async_run", autospec=True
+    ) as run:
+        assert await async_setup_component(hass, DOMAIN, {})
+        await hass.async_block_till_done(wait_background_tasks=True)
+        config_entry.runtime_data.rollups.async_stop()
+        hass.set_state(CoreState.running)
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        run.assert_not_called()
