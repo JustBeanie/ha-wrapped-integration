@@ -270,6 +270,28 @@ behaved before how much was added to it.
 | Personal | Climate Controller | Strict majority of those actions on climate entities |
 | Personal | Homebody / Explorer | At least 70% home, or at least 50% away, over at least 72 known hours |
 
+Achievements (`engine/achievements.py`) are a separate, deterministic list of milestone badges,
+carried as `achievements` on the summary card. There is no scoring: each rule reads the largest
+value of one existing fact, with no extra queries, and awards a badge when it reaches the
+threshold. Counts over retained history are lower bounds, so partial coverage can hide an
+achievement but never invent one. A tiered rule shows only its highest tier. Badges keep table
+order, and their copy never contains a device, area or person name.
+
+| Scope | Badge (`id`) | Rule |
+| --- | --- | --- |
+| Home | 100 Automations (`automations_100`) | `automation_runs` ≥ 100 |
+| Home | 1,000 Automations (`automations_1000`) | `automation_runs` ≥ 1,000; replaces the 100 tier |
+| Home | 30-Day Streak (`steady_30`) | `automation_steadiest` ≥ 30: one automation triggered on at least 30 local days (not necessarily consecutive) |
+| Home | Million Changes (`changes_1m`) | `total_changes` ≥ 1,000,000 |
+| Home | Half Self-Sufficient (`self_sufficient_50`) | `self_sufficiency` ≥ 50% |
+| Home | 100 Cleans (`vacuum_100`) | `vacuum_runs` ≥ 100 |
+| Home | Backed Up (`backups_12`) | `backups_taken` ≥ 12 |
+| Personal | 1,000 Actions (`actions_1000`) | `my_actions` ≥ 1,000 |
+| Personal | Million Steps (`steps_1m`) | `my_steps` ≥ 1,000,000 on one device; separate devices are never summed |
+| Personal | 100 Days Home (`home_100`) | `my_days_home` ≥ 100 |
+
+`tests/test_achievements.py` has a fixture for every badge, at and just under its threshold.
+
 Rates use the fact's own coverage clipped to the period, never the whole year, so a home with
 six weeks of history is not judged as if it had a year. Sparse or unknown evidence produces no
 archetype.

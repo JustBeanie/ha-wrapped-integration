@@ -6,6 +6,12 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Story:** achievements: deterministic milestone badges (such as 1,000 automation runs, a
+  30-day automation streak or half self-sufficient on energy) shown as a badge row on the summary
+  card. Each rule is listed in `docs/INSIGHTS.md` (#139).
+
 ### Changed
 
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate
