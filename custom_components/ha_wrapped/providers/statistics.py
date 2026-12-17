@@ -6,7 +6,6 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 import math
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import get_instance
 from homeassistant.core import HomeAssistant
@@ -279,7 +278,7 @@ class StatisticsProvider:
             CANONICAL_UNITS,
             {"sum", "mean", "min", "max"},
         )
-        timezone = ZoneInfo(ctx.period.timezone)
+        timezone = ctx.period.zone
         for sid, values in rows.items():
             stat = batch[sid]
             for row in values:

@@ -13,6 +13,12 @@
           "ready": "mdi:gift-open-outline",
           "error": "mdi:alert-circle-outline"
         }
+      },
+      "last_generated": {
+        "default": "mdi:calendar-check-outline"
+      },
+      "progress": {
+        "default": "mdi:progress-helper"
       }
     },
     "button": {

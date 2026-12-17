@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import cast
-from zoneinfo import ZoneInfo
 
 from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext
 
@@ -34,7 +33,7 @@ def temperature_extremes(ctx: PeriodContext, place: str) -> list[Fact]:
         ctx.inputs.rooms.get(high.statistic_id, "Area unassigned"),
         ctx.inputs.rooms.get(low.statistic_id, "Area unassigned"),
     )
-    zone = ZoneInfo(ctx.period.timezone)
+    zone = ctx.period.zone
     return [
         _fact(
             ctx,

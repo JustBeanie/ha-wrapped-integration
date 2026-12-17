@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from datetime import datetime
 import math
 from typing import Any, cast
-from zoneinfo import ZoneInfo
 
 from custom_components.ha_wrapped.engine.archetypes import MIN_COMPARISON_COVERAGE
 from custom_components.ha_wrapped.engine.fun import quip
@@ -319,7 +318,7 @@ def temperature_extremes(ctx: PeriodContext) -> list[Fact]:
         return []
     high = max(stats, key=lambda item: _celsius(cast(float, item.maximum), item.unit))
     low = min(stats, key=lambda item: _celsius(cast(float, item.minimum), item.unit))
-    tz = ZoneInfo(ctx.period.timezone)
+    tz = ctx.period.zone
     return [
         _fact(
             ctx,

@@ -8,7 +8,6 @@ from datetime import datetime
 import math
 import re
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
@@ -24,7 +23,7 @@ MAX_MONTHS = 13
 def months(period: Period) -> Iterator[tuple[str, datetime, datetime]]:
     """Yield disjoint requested local months, including partial months and DST offsets."""
     cursor = period.start
-    zone = ZoneInfo(period.timezone)
+    zone = period.zone
     while cursor < period.end:
         local = cursor.astimezone(zone)
         following = datetime(
