@@ -146,6 +146,7 @@ class StatisticsProvider:
                 str(meta.get("mean_type")),
                 str(meta.get("source")),
                 selected[sid].unit,
+                ctx.inputs.temperature_places.get(sid, ""),
             ]
         await self._collect(ctx, selected, fingerprints)
         ctx.inputs.statistics = {sid: item for sid, item in selected.items() if item.samples}
@@ -268,3 +269,10 @@ class StatisticsProvider:
                     ):
                         stat.battery_rises += 1
                     stat.previous_mean, stat.previous_at = mean, stamp
+                    if (
+                        stat.kind == "temperature"
+                        and ctx.inputs.temperature_places.get(sid) == "outdoor"
+                    ):
+                        day = stamp.astimezone(timezone).date().isoformat()
+                        total, hours = stat.days.get(day, (0.0, 0))
+                        stat.days[day] = (total + mean, hours + 1)

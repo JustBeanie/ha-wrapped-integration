@@ -6,6 +6,13 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Heating and cooling hours:** a new card adds up the time thermostats reported heating or
+  cooling. Idle, off and unknown time doesn't count (#125).
+- **Hottest day:** a new card finds the day with the highest mean outdoor temperature from your
+  selected outdoor sensors, with how many changes your home recorded that day (#127).
+
 ### Changed
 
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate

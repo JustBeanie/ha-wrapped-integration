@@ -18,6 +18,8 @@ NUMBERS = ("total", "previous_sum", "minimum", "maximum", "previous_mean")
 COUNTS = ("samples", "battery_rises")
 MONTHS_IN_YEAR = 12
 MAX_MONTHS = 13
+MAX_DAYS = MAX_MONTHS * 31
+HOURS_PER_LOCAL_DAY = 25
 
 
 def months(period: Period) -> Iterator[tuple[str, datetime, datetime]]:
@@ -43,15 +45,16 @@ def encode(stat: Statistic) -> dict[str, Any]:
         **{key: value.isoformat() if (value := getattr(stat, key)) else None for key in DATES},
         **{key: getattr(stat, key) for key in (*NUMBERS, *COUNTS)},
         "months": dict(stat.months),
+        "days": {day: [total, hours] for day, (total, hours) in stat.days.items()},
     }
 
 
 def restore(stat: Statistic, raw: Any) -> Statistic | None:
     """Corrupt reductions are cache misses, never partially applied or published facts."""
-    if not isinstance(raw, dict) or set(raw) != {*DATES, *NUMBERS, *COUNTS, "months"}:
+    if not isinstance(raw, dict) or set(raw) != {*DATES, *NUMBERS, *COUNTS, "months", "days"}:
         return None
     values = _dates(raw)
-    if values is None or not _valid_months(raw["months"]):
+    if values is None or not _valid_months(raw["months"]) or not _valid_days(raw["days"]):
         return None
     for key in NUMBERS:
         value = raw[key]
@@ -65,7 +68,12 @@ def restore(stat: Statistic, raw: Any) -> Statistic | None:
         if type(raw[key]) is not int or raw[key] < 0:
             return None
         values[key] = raw[key]
-    return replace(stat, **values, months=dict(raw["months"]))
+    return replace(
+        stat,
+        **values,
+        months=dict(raw["months"]),
+        days={day: (float(total), hours) for day, (total, hours) in raw["days"].items()},
+    )
 
 
 def _dates(raw: dict[str, Any]) -> dict[str, Any] | None:
@@ -95,5 +103,23 @@ def _valid_months(monthly: Any) -> bool:
             and math.isfinite(value)
             and value >= 0
             for key, value in monthly.items()
+        )
+    )
+
+
+def _valid_days(daily: Any) -> bool:
+    return (
+        isinstance(daily, dict)
+        and len(daily) <= MAX_DAYS
+        and all(
+            isinstance(key, str)
+            and re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])", key)
+            and isinstance(value, list)
+            and len(value) == 2  # noqa: PLR2004 -- [sum of hourly means, hours]
+            and type(value[0]) in (int, float)
+            and math.isfinite(value[0])
+            and type(value[1]) is int
+            and 0 < value[1] <= HOURS_PER_LOCAL_DAY
+            for key, value in daily.items()
         )
     )

@@ -35,7 +35,11 @@ from .recording import RecordingWindow, has_boundary, intersect, recording_windo
 ENTITY_BATCH = 128
 HELPER_BATCH = 32
 HELPER_WINDOW = timedelta(minutes=30)
-DURATION_DOMAINS = frozenset({"light", "switch", "binary_sensor", "media_player", "person"})
+DURATION_DOMAINS = frozenset(
+    {"light", "switch", "binary_sensor", "media_player", "person", "climate"}
+)
+# Climate durations come from the `hvac_action` attribute, reduced to these seconds keys.
+ATTRIBUTE_DURATIONS = frozenset({"climate"})
 INVALID = frozenset({"unknown", "unavailable", ""})
 MAX_CONTEXTS = 4096
 MAX_MEDIA_SOURCES = 128
@@ -106,6 +110,9 @@ class ActivityProvider:
             )
             ctx.inputs.unavailable["S3.media"] = (
                 "Attribute-free history fallback cannot reconstruct media source/app durations."
+            )
+            ctx.inputs.unavailable["S3.climate"] = (
+                "Attribute-free history fallback cannot reconstruct heating or cooling time."
             )
         ids = sorted(entity_id for entity_id in ids if self.policy.allows(entity_id))
         if oldest is None or newest is None:
@@ -444,12 +451,18 @@ class ActivityProvider:
         media_ids = [
             entity_id for entity_id in duration_ids if entity_id.startswith("media_player.")
         ]
+        climate_ids = [entity_id for entity_id in duration_ids if entity_id.startswith("climate.")]
+        state_ids = [
+            entity_id
+            for entity_id in duration_ids
+            if entity_id.partition(".")[0] not in ATTRIBUTE_DURATIONS
+        ]
         for span in intersect(self._runs, start, end):
-            if duration_ids:
+            if state_ids:
                 for rows in aggregate_rows(
                     self.hass,
                     duration_statement(
-                        span.start, span.end, duration_ids, baseline_start=span.session_start
+                        span.start, span.end, state_ids, baseline_start=span.session_start
                     ),
                 ):
                     for entity_id, state, seconds in rows:
@@ -457,6 +470,27 @@ class ActivityProvider:
                         item.seconds[state] = item.seconds.get(state, 0.0) + float(seconds)
             if media_ids:
                 self._sql_media(ctx, media_ids, span)
+            if climate_ids:
+                self._sql_climate(ctx, climate_ids, span)
+
+    def _sql_climate(self, ctx: PeriodContext, ids: list[str], span: RecordingWindow) -> None:
+        """Reduce `hvac_action` to heating and cooling seconds; other actions never count."""
+        from .recorder_queries import aggregate_rows, duration_statement  # noqa: PLC0415
+
+        for rows in aggregate_rows(
+            self.hass,
+            duration_statement(
+                span.start,
+                span.end,
+                ids,
+                hvac=True,
+                dialect=str(get_instance(self.hass).dialect_name),
+                baseline_start=span.session_start,
+            ),
+        ):
+            for entity_id, action, seconds in rows:
+                item = self._entity(ctx, entity_id)
+                item.seconds[action] = item.seconds.get(action, 0.0) + float(seconds)
 
     def _sql_media(self, ctx: PeriodContext, ids: list[str], span: RecordingWindow) -> None:
         from .recorder_queries import aggregate_rows, duration_statement  # noqa: PLC0415
@@ -718,6 +752,8 @@ class ActivityProvider:
             end <= start
             or state.state in INVALID
             or state.entity_id.partition(".")[0] not in DURATION_DOMAINS
+            # The fallback reads no attributes, and a climate state is its mode, not its action.
+            or state.entity_id.partition(".")[0] in ATTRIBUTE_DURATIONS
             or (
                 self.policy.scope == "user"
                 and self.policy.owners.get(state.entity_id) != self.policy.user_id

@@ -121,6 +121,8 @@ class Statistic:
     previous_at: datetime | None = None
     battery_rises: int = 0
     months: dict[str, float] = field(default_factory=dict)
+    # Outdoor temperature only: local date -> (sum of hourly means, hours with a mean).
+    days: dict[str, tuple[float, int]] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

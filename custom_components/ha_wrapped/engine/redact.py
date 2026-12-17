@@ -44,6 +44,8 @@ SAFE_HEADLINES = frozenset(
         "core_version_changes",
         "indoor_temperature_extremes",
         "outdoor_temperature_extremes",
+        "hottest_day",
+        "heating_cooling_hours",
         "my_actions",
         "my_favourite_entity",
         "my_room",
@@ -84,7 +86,13 @@ NAMED_ROWS = {
 }
 # Ranking rows without a subject whose labels are causes, weekdays or activity kinds.
 SAFE_ROWS = frozenset(
-    {"attribution_share", "my_weekday", "my_phone_activity", "core_version_changes"}
+    {
+        "attribution_share",
+        "my_weekday",
+        "my_phone_activity",
+        "core_version_changes",
+        "heating_cooling_hours",
+    }
 )
 
 NOUNS = {

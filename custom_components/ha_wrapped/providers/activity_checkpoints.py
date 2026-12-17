@@ -335,4 +335,4 @@ def _fingerprint(
         if runs is not None
         else None
     )
-    return digest(["activity-v1", database, policy, key, proof])
+    return digest(["activity-v2", database, policy, key, proof])

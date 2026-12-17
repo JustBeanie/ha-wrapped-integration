@@ -141,6 +141,15 @@ def _temperatures(fact: Fact) -> str | None:
     )
 
 
+def _hottest_day(fact: Fact) -> str | None:
+    changes = fact.details.get("changes")
+    if (weekday := _weekday(fact, "date")) is None or not isinstance(changes, int):
+        return None
+    if changes == 1:
+        return f"A {weekday} at {_degrees(fact.value)} °C, and 1 change at home."
+    return f"A {weekday} at {_degrees(fact.value)} °C, and {changes:,} changes at home."
+
+
 def _humidity(fact: Fact) -> str | None:
     low = fact.details.get("minimum")
     if not isinstance(low, (int, float)):
@@ -235,6 +244,7 @@ QUIPS: dict[str, Callable[[Fact], str | None]] = {
     "indoor_temperature_extremes": _temperatures,
     "outdoor_temperature_extremes": _temperatures,
     "humidity_range": _humidity,
+    "hottest_day": _hottest_day,
     "my_actions": _my_actions,
     "my_days_home": _my_days_home,
     "my_days_away": _my_days_away,
