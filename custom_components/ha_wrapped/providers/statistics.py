@@ -232,7 +232,7 @@ class StatisticsProvider:
                 stamp = dt_util.utc_from_timestamp(float(row["start"]))
                 summed = _number(row.get("sum"))
                 if stamp < ctx.period.start:
-                    stat.previous_sum = summed
+                    stat.previous_sum, stat.sum_at = summed, stamp
                     continue
                 if stamp >= ctx.period.end or not any(
                     _number(row.get(key)) is not None for key in ("sum", "mean", "min", "max")
@@ -240,7 +240,7 @@ class StatisticsProvider:
                     continue
                 if stat.kind in CUMULATIVE and stat.previous_sum is None:
                     # A single cumulative reading is a baseline, not measured consumption.
-                    stat.previous_sum = summed
+                    stat.previous_sum, stat.sum_at = summed, stamp
                     continue
                 stat.first = stat.first or stamp
                 stat.last = stamp + timedelta(hours=1)
@@ -252,7 +252,11 @@ class StatisticsProvider:
                         stat.total += delta
                         month = stamp.astimezone(timezone).strftime("%Y-%m")
                         stat.months[month] = stat.months.get(month, 0.0) + delta
-                    stat.previous_sum = summed
+                        if stat.sum_at == stamp - timedelta(hours=1) and (
+                            stat.floor is None or delta < stat.floor
+                        ):
+                            stat.floor, stat.floor_at = delta, stamp
+                    stat.previous_sum, stat.sum_at = summed, stamp
                 low, high = _number(row.get("min")), _number(row.get("max"))
                 if low is not None and (stat.minimum is None or low < stat.minimum):
                     stat.minimum, stat.minimum_at = low, stamp

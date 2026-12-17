@@ -23,6 +23,7 @@ from sqlalchemy.sql.selectable import Subquery
 from custom_components.ha_wrapped.work import work_checkpoint
 
 from .attribution import ContextNode, merge_node
+from .gates import COVER_SECURED, LOCK_OPEN, LOCK_SECURED
 from .query_budget import read_session
 
 CONTEXT_BATCH = 400
@@ -105,6 +106,21 @@ def changes_statement(start: datetime, end: datetime, offset_seconds: float = 0)
         ((States.state == "cleaning") & old.state.in_(("docked", "idle", "off", "standby")), 1),
         else_=0,
     )
+    unlocks = case(
+        (
+            StatesMeta.entity_id.like("lock.%")
+            & States.state.in_(LOCK_OPEN)
+            & old.state.in_(LOCK_SECURED),
+            1,
+        ),
+        (
+            StatesMeta.entity_id.like("cover.%")
+            & (States.state == "open")
+            & old.state.in_(COVER_SECURED),
+            1,
+        ),
+        else_=0,
+    )
     return (
         select(
             StatesMeta.entity_id,
@@ -115,6 +131,7 @@ def changes_statement(start: datetime, end: datetime, offset_seconds: float = 0)
             func.count().label("changes"),
             func.sum(opened).label("opened"),
             func.sum(cleaning).label("cleaning_starts"),
+            func.sum(unlocks).label("unlocks"),
             func.min(States.last_updated_ts).label("first"),
             func.max(States.last_updated_ts).label("last"),
         )
@@ -250,6 +267,18 @@ def duration_statement(
             intervals.c.detail != "",
         )
     return statement
+
+
+def open_statement(
+    start: datetime, end: datetime, entity_ids: list[str], baseline_start: datetime
+) -> Select[Any]:
+    """Select recorded "on" pieces inside one session span; the caller joins touching pieces."""
+    intervals = state_intervals(start, end, entity_ids, baseline_start=baseline_start)
+    return (
+        select(intervals.c.entity_id, intervals.c.start, intervals.c.end)
+        .where(intervals.c.state == "on", intervals.c.end > intervals.c.start)
+        .order_by(intervals.c.entity_id, intervals.c.start)
+    )
 
 
 def context_nodes(hass: HomeAssistant, ids: set[str]) -> dict[str, ContextNode]:

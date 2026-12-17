@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
 from .rollup_data import purge_user
-from .storage_helpers import VerifiedStore as Store
+from .storage_helpers import PeriodStorage, VerifiedStore as Store
 
 # Index values are a day's timezone once its file is committed. This prefix marks an entry
 # written before its file (an interrupted commit) or inherited from index 1.1, which never
@@ -34,20 +34,25 @@ class _IndexStore(Store[dict[str, str]]):
         }
 
 
-class RollupStorage:
+class RollupStorage(PeriodStorage[str, dict[str, Any], dict[str, str]]):
     """Replace a day's aggregates atomically; retrying a day can never append duplicates."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         """Keep only a small date/timezone index in memory, never loaded day contents."""
-        self.hass, self.entry_id = hass, entry_id
-        self._lock = asyncio.Lock()
-        self._index = _IndexStore(hass, 1, f"{DOMAIN}/{entry_id}/rollups/index", minor_version=2)
+        super().__init__(
+            hass,
+            entry_id,
+            _IndexStore(hass, 1, f"{DOMAIN}/{entry_id}/rollups/index", minor_version=2),
+        )
         self._dates: dict[str, str] | None = None
 
     async def _load_index(self) -> dict[str, str]:
         if self._dates is None:
             self._dates = await self._index.async_load() or {}
         return self._dates
+
+    async def _periods(self) -> list[str]:
+        return list(await self._load_index())
 
     def _store(self, day: str) -> Store[dict[str, Any]]:
         parsed = date.fromisoformat(day)
@@ -112,21 +117,9 @@ class RollupStorage:
             await self._index.async_save(dates)
             self._dates = dates
 
-    async def purge_user(self, user_id: str) -> None:
-        """Remove every saved actor/private-source reduction belonging to an opted-out user."""
-        async with self._lock:
-            for day in await self._load_index():
-                data = await self._store(day).async_load()
-                if data is not None:
-                    changed = await self.hass.async_add_executor_job(purge_user, data, user_id)
-                    if changed:
-                        await self._store(day).async_save(data)
-                await asyncio.sleep(0)
+    async def _without_user(self, data: dict[str, Any], user_id: str) -> dict[str, Any] | None:
+        changed = await self.hass.async_add_executor_job(purge_user, data, user_id)
+        return data if changed else None
 
-    async def remove(self) -> None:
-        """Delete only this config entry's indexed daily files and index."""
-        async with self._lock:
-            for day in await self._load_index():
-                await self._store(day).async_remove()
-            await self._index.async_remove()
-            self._dates = {}
+    def _removed(self) -> None:
+        self._dates = {}
