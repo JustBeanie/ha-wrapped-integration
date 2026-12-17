@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 import logging
 from typing import TYPE_CHECKING, Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
@@ -32,13 +31,12 @@ _LOGGER = logging.getLogger(__name__)
 STALE_DAYS = 7
 
 
-def day_period(day: date, timezone: str) -> Period:
+def day_period(day: date, zone: tzinfo) -> Period:
     """Keep midnight boundaries in the configured zone, including DST transitions."""
-    zone = ZoneInfo(timezone)
     return Period(
         datetime.combine(day, time.min, zone).astimezone(UTC),
         datetime.combine(day + timedelta(days=1), time.min, zone).astimezone(UTC),
-        timezone,
+        zone,
     )
 
 
@@ -58,7 +56,7 @@ class RollupCoordinator:
 
     def _lag(self) -> int:
         """Allow a new installation seven completed days before reporting missing collection."""
-        zone = ZoneInfo(self.hass.config.time_zone)
+        zone = dt_util.get_default_time_zone()
         yesterday = dt_util.utcnow().astimezone(zone).date() - timedelta(days=1)
         baseline = (
             date.fromisoformat(self.last_day)
@@ -161,7 +159,7 @@ class RollupCoordinator:
         try:
             self.last_day = None
             timezone = self.hass.config.time_zone
-            today = dt_util.utcnow().astimezone(ZoneInfo(timezone)).date()
+            today = dt_util.utcnow().astimezone(dt_util.get_default_time_zone()).date()
             for day in sorted(await self.storage.dates(), reverse=True):
                 if (
                     date.fromisoformat(day) < today
@@ -201,25 +199,27 @@ class RollupCoordinator:
         oldest = await ActivityProvider(self.hass, policy).async_oldest()
         if oldest is None:
             return
-        today = dt_util.utcnow().astimezone(ZoneInfo(timezone)).date()
-        cursor = oldest.astimezone(ZoneInfo(timezone)).date()
+        zone = dt_util.get_default_time_zone()
+        today = dt_util.utcnow().astimezone(zone).date()
+        cursor = oldest.astimezone(zone).date()
         while cursor < today and self.jobs.settings.rollups_enabled:
             day = cursor.isoformat()
             # Refresh yesterday for delayed recorder commits; older completed days are immutable.
             if cursor == today - timedelta(days=1) or await self.storage.get(day, timezone) is None:
                 async with self.jobs.work_lock:
-                    await self._capture(cursor, timezone)
+                    await self._capture(cursor, zone)
                 self.backfilled += 1
             if self.last_day is None or day > self.last_day:
                 self.last_day = day
             cursor += timedelta(days=1)
             await asyncio.sleep(0)
 
-    async def _capture(self, day: date, timezone: str) -> None:
+    async def _capture(self, day: date, zone: tzinfo) -> None:
         settings = self.jobs.settings
         snapshot = settings.privacy_token(0)
         policy = await self._policy()
-        ctx = PeriodContext(day_period(day, timezone), Inputs())
+        ctx = PeriodContext(day_period(day, zone), Inputs())
+        timezone = ctx.period.timezone
         await ActivityProvider(self.hass, policy, capture=True).collect(ctx)
         await HouseholdPresenceProvider(self.hass, policy).collect(ctx)
         data = await async_worker(self.hass, encode, ctx, policy)

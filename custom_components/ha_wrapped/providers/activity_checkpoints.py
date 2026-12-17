@@ -8,7 +8,6 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 import math
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -97,7 +96,7 @@ def restore(
         return None
     names, classes = metadata
     result = Inputs()
-    zone = ZoneInfo(period.timezone)
+    zone = period.zone
     first = period.start.astimezone(zone).date().isoformat()
     last = (period.end - timedelta(microseconds=1)).astimezone(zone).date().isoformat()
     duration = (period.end - period.start).total_seconds()
@@ -259,10 +258,10 @@ async def collect(
     """Reuse completed entity batches per month, retaining the original daily SQL chunks."""
     complete = {month for month, _, stop in months(ctx.period) if stop <= dt_util.utcnow()}
     descriptor = await async_worker(hass, _policy_descriptor, policy)
-    for month, left, right in months(Period(start, end, ctx.period.timezone)):
+    for month, left, right in months(Period(start, end, ctx.period.zone)):
         cacheable = checkpoints if month in complete else None
         saved = await cacheable.get("S3", month) if cacheable else {}
-        period = Period(left, right, ctx.period.timezone)
+        period = Period(left, right, ctx.period.zone)
         for offset in range(0, len(ids), batch_size):
             batch = ids[offset : offset + batch_size]
             key = f"activity:{digest([period.as_dict(), batch, manual_only])}"
@@ -283,7 +282,7 @@ async def collect(
                 partial = PeriodContext(period, Inputs(), ctx.scope, ctx.user_id)
                 cursor = left
                 while cursor < right:
-                    local = cursor.astimezone(ZoneInfo(period.timezone))
+                    local = cursor.astimezone(period.zone)
                     midnight = (local + timedelta(days=1)).replace(
                         hour=0, minute=0, second=0, microsecond=0
                     )

@@ -152,15 +152,13 @@
           "generating": "Generating",
           "ready": "Ready",
           "error": "Error"
-        },
-        "state_attributes": {
-          "progress": {
-            "name": "Progress"
-          },
-          "last_generated": {
-            "name": "Last generated"
-          }
         }
+      },
+      "last_generated": {
+        "name": "Last generated"
+      },
+      "progress": {
+        "name": "Progress"
       }
     },
     "button": {
@@ -170,6 +168,7 @@
     },
     "event": {
       "recap": {
+        "name": "Recap",
         "state_attributes": {
           "event_type": {
             "state": {

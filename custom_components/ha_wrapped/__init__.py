@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 import logging
 
 from homeassistant.components.recorder import get_instance
@@ -111,6 +112,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
     entry.async_on_unload(rollups.async_stop)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await async_register_frontend(hass, bundle_url)
+    # Also runs when a later setup step fails, so a failed entry leaves no panel behind.
+    entry.async_on_unload(partial(async_unregister_frontend, hass, bundle_url))
     async_register_views(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # Loading the journal and scanning every device must not hold up setup (#108).
@@ -163,7 +166,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
     await _async_stop_runtime(runtime)
-    async_unregister_frontend(hass, runtime.bundle_url)
     return True
 
 

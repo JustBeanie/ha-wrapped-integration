@@ -7,6 +7,7 @@ from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
+from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.recorder import Recorder
@@ -31,7 +32,7 @@ START, END = FEBRUARY - timedelta(hours=4), FEBRUARY + timedelta(hours=4)
 
 
 def context(start=START, end=END, timezone="UTC") -> PeriodContext:
-    return PeriodContext(Period(start, end, timezone), Inputs())
+    return PeriodContext(Period(start, end, ZoneInfo(timezone)), Inputs())
 
 
 def checkpoints(storage: CheckpointStorage, *, version=1, revision="policy") -> CheckpointSession:

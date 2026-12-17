@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, tzinfo
 from enum import StrEnum
 from typing import Any, Literal, Protocol
 
@@ -34,7 +34,12 @@ class Period:
 
     start: datetime
     end: datetime
-    timezone: str = "UTC"
+    zone: tzinfo = UTC
+
+    @property
+    def timezone(self) -> str:
+        """IANA name of the zone, used in saved data and cache keys."""
+        return str(self.zone)
 
     def as_dict(self) -> dict[str, str]:
         """Return the period used to compute a fact."""

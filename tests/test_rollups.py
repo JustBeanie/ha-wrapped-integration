@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 import json
 from unittest.mock import AsyncMock, Mock, patch
+from zoneinfo import ZoneInfo
 
 from homeassistant.auth.models import User
 from homeassistant.components.recorder import Recorder
@@ -16,6 +17,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from sqlalchemy import delete
@@ -236,7 +238,7 @@ async def test_opt_out_physically_purges_its_actors_and_owned_sources(
 
 @pytest.mark.parametrize(("day", "hours"), [(date(2025, 3, 9), 23), (date(2025, 11, 2), 25)])
 def test_daily_boundaries_follow_dst(day: date, hours: int) -> None:
-    period = day_period(day, "America/New_York")
+    period = day_period(day, ZoneInfo("America/New_York"))
     assert (period.end - period.start).total_seconds() == hours * 3600
     assert list(day_windows(period)) == [(day.isoformat(), period, True)]
 
@@ -409,7 +411,9 @@ async def test_opt_out_serializes_against_a_daily_publication(
         patch.object(coordinator.storage, "put", blocked_put),
         patch.object(PrivacyPreferences, "async_set", observe_consent),
     ):
-        capture = hass.async_create_task(coordinator._capture(date(2025, 1, 1), "UTC"))
+        capture = hass.async_create_task(
+            coordinator._capture(date(2025, 1, 1), dt_util.get_default_time_zone())
+        )
         await reached.wait()
         opt_out = hass.async_create_task(jobs.async_set_opt_out(hass_admin_user.id, True))
         await consent_saved.wait()
@@ -522,7 +526,7 @@ async def test_timezone_changes_invalidate_saved_recaps_and_daily_buckets(
     await hass.config.async_set_time_zone("America/New_York")
     assert await jobs.async_get_recap(key) is None
     assert await jobs.rollup_storage.get("2025-01-01", "America/New_York") is None
-    context = PeriodContext(day_period(date(2025, 1, 1), "America/New_York"), Inputs())
+    context = PeriodContext(day_period(date(2025, 1, 1), ZoneInfo("America/New_York")), Inputs())
     await SavedActivityProvider(hass, SourcePolicy(), jobs.rollup_storage).collect(context)
     assert "S12.timezone" in context.inputs.unavailable
     assert "S12" not in context.inputs.activity_sources
