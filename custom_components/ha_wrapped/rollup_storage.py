@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from typing import Any
 
@@ -11,13 +12,38 @@ from .const import DOMAIN
 from .rollup_data import purge_user
 from .storage_helpers import PeriodStorage, VerifiedStore as Store
 
+# Index values are a day's timezone once its file is committed. This prefix marks an entry
+# written before its file (an interrupted commit) or inherited from index 1.1, which never
+# recorded whether the file write finished; such a day is confirmed by loading it once.
+UNCONFIRMED = "?"
+
+
+def _timezone(value: str | None) -> str | None:
+    return value.removeprefix(UNCONFIRMED) if value is not None else None
+
+
+class _IndexStore(Store[dict[str, str]]):
+    """Index 1.2 records which days' files are known to be committed."""
+
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, str]
+    ) -> dict[str, str]:
+        return {
+            day: value if value.startswith(UNCONFIRMED) else f"{UNCONFIRMED}{value}"
+            for day, value in old_data.items()
+        }
+
 
 class RollupStorage(PeriodStorage[str, dict[str, Any], dict[str, str]]):
     """Replace a day's aggregates atomically; retrying a day can never append duplicates."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         """Keep only a small date/timezone index in memory, never loaded day contents."""
-        super().__init__(hass, entry_id, Store(hass, 1, f"{DOMAIN}/{entry_id}/rollups/index"))
+        super().__init__(
+            hass,
+            entry_id,
+            _IndexStore(hass, 1, f"{DOMAIN}/{entry_id}/rollups/index", minor_version=2),
+        )
         self._dates: dict[str, str] | None = None
 
     async def _load_index(self) -> dict[str, str]:
@@ -39,25 +65,57 @@ class RollupStorage(PeriodStorage[str, dict[str, Any], dict[str, str]]):
     async def dates(self) -> dict[str, str]:
         """Read the index only; generations can stream one requested day at a time."""
         async with self._lock:
-            return dict(await self._load_index())
+            return {
+                day: value.removeprefix(UNCONFIRMED)
+                for day, value in (await self._load_index()).items()
+            }
+
+    async def committed(self, timezone: str) -> set[str]:
+        """Days saved under this timezone, from the index alone once each day is confirmed."""
+        async with self._lock:
+            dates = await self._load_index()
+            confirmed: dict[str, str] = {}
+            for day, value in dates.items():
+                if value == f"{UNCONFIRMED}{timezone}":
+                    data = await self._store(day).async_load()
+                    if data and data.get("timezone") == timezone:
+                        confirmed[day] = timezone
+                    await asyncio.sleep(0)
+            if confirmed:
+                dates = {**dates, **confirmed}
+                await self._index.async_save(dates)
+                self._dates = dates
+            return {day for day, value in dates.items() if value == timezone}
 
     async def get(self, day: str, timezone: str) -> dict[str, Any] | None:
         """Never reinterpret local-hour aggregates recorded under a different timezone."""
         async with self._lock:
-            if (await self._load_index()).get(day) != timezone:
+            if _timezone((await self._load_index()).get(day)) != timezone:
                 return None
             data = await self._store(day).async_load()
             return data if data and data.get("timezone") == timezone else None
 
     async def put(self, day: str, data: dict[str, Any]) -> None:
-        """Index first so an interrupted/failed commit is discoverable for retry and removal."""
+        """Index first so an interrupted/failed commit is discoverable for retry and removal.
+
+        The entry stays unconfirmed until the file is verified, so catch-up can trust the
+        index without loading days. Rewriting an already committed day needs no marker: the
+        file is replaced atomically and the old version stays valid if the write fails.
+        """
+        timezone = data["timezone"]
         async with self._lock:
             dates = await self._load_index()
-            if dates.get(day) != data["timezone"]:
-                updated = {**dates, day: data["timezone"]}
-                await self._index.async_save(updated)
-                self._dates = updated
+            if dates.get(day) == timezone:
+                await self._store(day).async_save(data)
+                return
+            if dates.get(day) != f"{UNCONFIRMED}{timezone}":
+                dates = {**dates, day: f"{UNCONFIRMED}{timezone}"}
+                await self._index.async_save(dates)
+                self._dates = dates
             await self._store(day).async_save(data)
+            dates = {**dates, day: timezone}
+            await self._index.async_save(dates)
+            self._dates = dates
 
     async def _without_user(self, data: dict[str, Any], user_id: str) -> dict[str, Any] | None:
         changed = await self.hass.async_add_executor_job(purge_user, data, user_id)

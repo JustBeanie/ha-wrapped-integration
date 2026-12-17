@@ -178,7 +178,7 @@ async def test_failed_rollup_and_unload_preserve_stale_repair_until_removal(
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_STALE_ROLLUPS) is not None
     entered = asyncio.Event()
 
-    async def waiting() -> None:
+    async def waiting(*_args: object) -> None:
         entered.set()
         await asyncio.Event().wait()
 

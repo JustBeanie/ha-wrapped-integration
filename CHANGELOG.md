@@ -8,6 +8,11 @@ All notable changes to HA Wrapped. The format follows
 
 ### Added
 
+- **Insights:** *Your home's firsts this year* dates the first device, integration and area added
+  in the period (#124).
+- **Insights:** *Updates installed* counts `update.*` entities turning off with a changed
+  installed version, so skipped updates don't count. It reads retained recorder history only and
+  skips with a reason outside the purge window (#126).
 - **Lights-on hours by room:** a card ranking rooms by how long their lights were on, counting
   only recorded time and leaving out unassigned and excluded lights (#122).
 - **Longest automation streak:** the most consecutive days an automation triggered at least once,
@@ -64,6 +69,9 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Fixed
 
+- **Faster rollup catch-up:** startup and nightly catch-up check the daily rollup index instead
+  of loading every saved day's file, so large histories no longer slow each run. The first run
+  after updating checks each existing day once (#109).
 - Setup is faster: the panel bundle is hashed once per Home Assistant run, independent startup
   reads run together, and the live observation journal starts in the background instead of
   holding up setup (#108).

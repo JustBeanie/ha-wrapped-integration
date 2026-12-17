@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 import heapq
 from typing import Any
 
-from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext, Skip
+from custom_components.ha_wrapped.engine.types import (
+    Capability,
+    Coverage,
+    Fact,
+    PeriodContext,
+    Skip,
+)
 
 from .activity import _fact as activity_fact, _ranked_entities, merge_by_device
-from .home import ENERGY_FACTORS, HomeInsight, _fact as statistic_fact, _inventory
+from .home import ENERGY_FACTORS, PLACEHOLDER_YEAR, HomeInsight, _fact as statistic_fact, _inventory
 
 
 def _partial_days(ctx: PeriodContext) -> set[str]:
@@ -394,6 +400,92 @@ def areas_created(ctx: PeriodContext) -> list[Fact]:
     return _inventory(ctx, "areas_created", ctx.inputs.areas, "Areas created", "S5")
 
 
+FIRSTS = (
+    ("devices", "Devices", "first added"),
+    ("integrations", "Integrations", "first added"),
+    ("areas", "Areas", "first created"),
+)
+
+
+def home_firsts(ctx: PeriodContext) -> list[Fact]:
+    """Date the first retained device, integration and area of the period, locally."""
+    rows: list[dict[str, Any]] = []
+    earliest: list[datetime] = []
+    for kind, noun, verb in FIRSTS:
+        dates: tuple[datetime, ...] = getattr(ctx.inputs, kind)
+        inside = sorted(
+            moment
+            for moment in dates
+            if moment.year > PLACEHOLDER_YEAR and ctx.period.start <= moment < ctx.period.end
+        )
+        if not inside:
+            continue
+        when = inside[0].astimezone(ctx.period.zone).date()
+        earliest.append(inside[0])
+        rows.append(
+            {
+                "label": f"{noun}: {verb} {when:%B} {when.day}",
+                "value": len(inside),
+                "kind": kind,
+                "date": when.isoformat(),
+            }
+        )
+    if not rows:
+        return []
+    return [
+        Fact(
+            "home_firsts",
+            float(sum(row["value"] for row in rows)),
+            "added",
+            None,
+            "Your home's firsts this year",
+            ctx.period,
+            ("S5",),
+            Coverage(
+                min(earliest),
+                ctx.period.end,
+                None,
+                "Retained inventory only; deleted records and earlier activity may be missing.",
+            ),
+            {
+                "ranking": rows,
+                "method": "Earliest retained creation date of each kind in the period; "
+                "placeholder 1970 dates and excluded devices, integrations and areas are "
+                "ignored. Each row's number is how many of that kind were added.",
+            },
+        )
+    ]
+
+
+def updates_installed(ctx: PeriodContext) -> list[Fact]:
+    """Count installs proven by a changed installed version; skipped updates never count."""
+    counts = {key: value for key, value in ctx.inputs.updates_installed.items() if value > 0}
+    if ctx.inputs.updates_coverage is None or not counts:
+        return []
+    top = heapq.nsmallest(5, ((-count, entity_id) for entity_id, count in counts.items()))
+    return [
+        Fact(
+            "updates_installed",
+            float(sum(counts.values())),
+            "updates",
+            None,
+            "Updates installed",
+            ctx.period,
+            ("S9", "S3"),
+            ctx.inputs.updates_coverage,
+            {
+                "ranking": [
+                    {"label": ctx.name(entity_id), "subject": entity_id, "value": -count}
+                    for count, entity_id in top
+                ],
+                "method": "Update entities turning off while their installed version changed. "
+                "Skipped updates keep the installed version and are not counted; only history "
+                "inside the recorder's purge window is read.",
+            },
+        )
+    ]
+
+
 def recording_time(ctx: PeriodContext) -> list[Fact]:
     """Expose verified recorder sessions as a conservative running-time lower bound."""
     if ctx.inputs.uptime_coverage is None or ctx.inputs.uptime_seconds <= 0:
@@ -491,7 +583,9 @@ CATALOGUE_INSIGHTS = tuple(
         ("utility_totals", "energy", Capability.STATISTICS, utility_totals),
         ("room_temperature_extremes", "comfort", Capability.STATISTICS, room_temperature_extremes),
         ("areas_created", "devices", Capability.REGISTRIES, areas_created),
+        ("home_firsts", "devices", Capability.REGISTRIES, home_firsts),
         ("recording_time", "system", Capability.SYSTEM_HISTORY, recording_time),
+        ("updates_installed", "system", Capability.UPDATES, updates_installed),
         ("vacuum_runs", "fun", Capability.ACTIVITY, vacuum_runs),
         ("vacuum_area", "fun", Capability.STATISTICS, vacuum_area),
         ("doorbell_rings", "fun", Capability.ACTIVITY, doorbell_rings),
