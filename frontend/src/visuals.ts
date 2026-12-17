@@ -95,7 +95,19 @@ export function visual(
               ${displayContext(item) ? html`<span>${displayContext(item)}</span>` : nothing}
             </button>`,
         )}
-    </div>`;
+    </div>
+    ${
+      card.achievements?.length
+        ? html`<ul class="achievements" aria-label="Achievements">
+            ${card.achievements.map(
+              (badge) =>
+                html`<li title=${badge.subline} data-achievement=${badge.id}>
+                  ${badge.headline}
+                </li>`,
+            )}
+          </ul>`
+        : nothing
+    }`;
   }
   if (card.visual === "ranked_list" || card.visual === "zone_list") {
     return html`<ol class="ranking">
