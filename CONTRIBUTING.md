@@ -79,7 +79,9 @@ HA Wrapped is held to Home Assistant's **Platinum** integration quality level
 
 - `ruff check`, `ruff format --check` and `mypy --strict` clean
 - tests for what you changed, keeping coverage at 95 % or more (100 % for config and options flows)
-- every user-facing string in `strings.json` and `translations/en.json`, every icon in `icons.json`
+- every user-facing string in `strings.json`, every icon in `icons.json`. `translations/en.json`
+  must match `strings.json` with its `[%key:...]` references resolved; `tests/test_translations.py`
+  fails on any key or text drift
 - `quality_scale.yaml` still free of `todo` rules
 - hassfest and HACS validation green
 - for frontend changes: TypeScript strict and ESLint clean, and the rebuilt bundle committed

@@ -14,6 +14,11 @@ All notable changes to HA Wrapped. The format follows
   installed version, so skipped updates don't count. It reads retained recorder history only and
   skips with a reason outside the purge window (#126).
 
+### Fixed
+
+- The single-instance abort message now uses Home Assistant's current wording. A test now
+  fails CI when `translations/en.json` drifts from `strings.json`.
+
 ## [1.2.0] - 2026-12-17
 
 Ready for the HACS default review: no blocking time-zone loads, status details as their own
