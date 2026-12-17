@@ -6,6 +6,12 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Guess the number:** before the first headline number in the story, guess it with a slider,
+  then reveal it to see how close you were, or skip. Keyboard-friendly, follows reduced motion,
+  pauses playback while you guess, and never appears on wall-tablet or autoplay cards (#138).
+
 ### Changed
 
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate
