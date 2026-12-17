@@ -42,6 +42,21 @@ async def test_setup_and_unload(hass: HomeAssistant, setup_integration: MockConf
     assert entry.state is ConfigEntryState.LOADED
 
 
+async def test_failed_setup_removes_panel_and_card_loader(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """A step failing after frontend registration leaves no panel or card loader behind."""
+    config_entry.add_to_hass(hass)
+    with patch.object(
+        hass.config_entries, "async_forward_entry_setups", side_effect=RuntimeError("boom")
+    ):
+        assert await async_setup_component(hass, DOMAIN, {})
+        await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert PANEL_URL_PATH not in hass.data[DATA_PANELS]
+    assert not any(url.startswith("/ha_wrapped_static/") for url in _extra_urls(hass))
+
+
 async def test_setup_retries_until_recorder_ready(
     recorder_mock: Recorder, hass: HomeAssistant, config_entry: MockConfigEntry
 ) -> None:
