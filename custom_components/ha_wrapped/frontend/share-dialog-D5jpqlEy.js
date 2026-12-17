@@ -1,4 +1,4 @@
-import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as s, o as c, p as l, r as u, s as d } from "./core-B7Oc8rgi.js";
+import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as s, o as c, p as l, r as u, s as d } from "./core-Buvb5URK.js";
 // src/share.ts
 var f = 1080, p = 1350, m = {
 	activity: "An activity insight",
@@ -230,6 +230,25 @@ var A = (e) => new Promise((t, n) => {
   .note {
     color: var(--secondary-text-color, #5f6368);
     font-size: 0.9em;
+  }
+  button:focus-visible,
+  input:focus-visible {
+    outline: 3px solid var(--primary-color, #03a9f4);
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    dialog,
+    img {
+      border: 1px solid CanvasText;
+    }
+    button,
+    button.primary {
+      border: 1px solid ButtonText;
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline-color: Highlight;
+    }
   }
 `, M = class extends n {
 	constructor(...e) {

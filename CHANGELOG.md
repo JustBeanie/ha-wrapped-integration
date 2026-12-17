@@ -6,6 +6,26 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Read aloud:** an optional, off-by-default ⋯ More options toggle that narrates each card with the
+  browser's own speech engine (no TTS entities or HA services), following next, previous, pause and
+  auto-advance (#141).
+
+### Changed
+
+- **Faster loading:** the share and video dialogs and the card editor now load on first use instead
+  of shipping in the main bundle, which drops from 145 kB to 117 kB (36.6 to 30.1 kB gzipped).
+  `ha-wrapped.js` is now a small entry beside content-hashed chunk files (#136).
+- **Skip reasons:** Gatekeeper, Phantom load, Door left open, Weekend house, Weekend you, Door Dash
+  and Checklist Champion now say why they were skipped, such as several grid import meters, saved
+  days from before unlocks or arrivals were tracked, or too few observed weekend days.
+
+### Fixed
+
+- High contrast (forced colors) mode keeps story progress segments, chart bars, summary tiles,
+  badges and focus rings visible, drawn with system colors and borders (#117).
+
 ## [1.2.0] - 2026-12-17
 
 Ready for the HACS default review: no blocking time-zone loads, status details as their own
@@ -13,7 +33,6 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Added
 
-- **Read aloud:** an optional, off-by-default ⋯ More options toggle that narrates each card with the browser's own speech engine (no TTS entities or HA services), following next, previous, pause and auto-advance (#141).
 - **Home Wrapped:** three new cards. **Gatekeeper** ranks lock unlocks and garage-door
   openings, with the top lock and the top garage door shown separately. **Phantom load** shows
   the standby power floor: the quietest adjacent recorded hour of grid import, in watts.
@@ -39,15 +58,9 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Changed
 
-- **Faster loading:** the share and video dialogs and the card editor now load on first use
-  instead of shipping in the main bundle, which drops from 145 kB to 117 kB (36.6 to 30.1 kB
-  gzipped). `ha-wrapped.js` is now a small entry beside content-hashed chunk files (#136).
 - **Skip reasons:** the status view now says why some insights were skipped, such as a configured
   grid import meter with no energy statistics, or no automation triggering on 7 days, instead of
   the generic "Insufficient matching data" (#121).
-- **Skip reasons:** Gatekeeper, Phantom load, Door left open, Weekend house, Weekend you, Door
-  Dash and Checklist Champion now say why they were skipped, such as several grid import meters,
-  saved days from before unlocks or arrivals were tracked, or too few observed weekend days.
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate
   diagnostic sensors: **Last generated** (a timestamp, kept across restarts) and **Progress**
   (percent, disabled by default). Automations reading the old attributes need updating.
@@ -61,8 +74,6 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Fixed
 
-- High contrast (forced colors) mode keeps story progress segments, chart bars, summary
-  tiles, badges and focus rings visible, drawn with system colors and borders (#117).
 - Setup is faster: the panel bundle is hashed once per Home Assistant run, independent startup
   reads run together, and the live observation journal starts in the background instead of
   holding up setup (#108).
