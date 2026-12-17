@@ -245,6 +245,16 @@ class Presence:
     observed_until: datetime | None = None
     entity_ids: set[str] = field(default_factory=set)
     recording_verified: bool | None = None
+    # Door Dash: observed away->home arrivals and the shortest observed home stay between an
+    # arrival and the next departure. Carried state joins windows, months and saved days.
+    arrivals: int = 0
+    arrival_hours: dict[str, int] = field(default_factory=dict)
+    fastest_turnaround: float | None = None
+    last_known: str | None = None
+    arrived_at: datetime | None = None
+    first_departure: datetime | None = None
+    home_open: bool = True
+    arrivals_known: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,6 +265,8 @@ class InventoryCount:
     name: str
     count: int
     coverage: Coverage
+    # Local completion dates (to-do lists only), for streaks; never titles.
+    days: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)

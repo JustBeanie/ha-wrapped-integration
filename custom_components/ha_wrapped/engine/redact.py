@@ -61,6 +61,9 @@ SAFE_HEADLINES = frozenset(
         "my_zones",
         "my_longest_away",
         "my_manual_share",
+        "my_weekend",
+        "my_door_dash",
+        "my_checklist_champion",
     }
 )
 

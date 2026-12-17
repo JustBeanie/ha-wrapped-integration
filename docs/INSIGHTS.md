@@ -235,7 +235,7 @@ exit checks are separate pending work.
 
 ## My Wrapped
 
-The personal engine evaluates 17 plugins over inputs scoped to the authenticated target user:
+The personal engine evaluates 20 plugins over inputs scoped to the authenticated target user:
 
 | Category | Plugins | Evidence and limits |
 |---|---|---|
@@ -244,7 +244,14 @@ The personal engine evaluates 17 plugins over inputs scoped to the authenticated
 | Presence | `my_home_time`, `my_away_time`, `my_days_home`, `my_days_away`, `my_zones`, `my_longest_away` | One owned primary person, falling back to an owned mobile tracker. Known state intervals only; a day can include home and away. Unknown gaps break away streaks, and boundary stretches may be partial. Named zones only. |
 | Phone | `my_steps`, `my_phone_activity` | Owned cumulative step statistics and allowlisted activity labels. First cumulative reading is a baseline; separate devices are never summed. |
 | Chores | `my_calendar`, `my_todos` | Explicit selected readable calendars/lists. Scheduled starts are not attendance. Retained dated completions are not due dates. Counts only, without event/task titles. |
+| Habits | `my_weekend`, `my_door_dash`, `my_checklist_champion` | See the table below. |
 | Comparison | `my_manual_share` | Off by default. Own and anonymous aggregate counts publish only with all participating actors' consent; missing ancestry or unconsenting actors suppress the comparison. Other identities stay in the temporary reduction, never the final facts. |
+
+| Insight ID | Calculation | Sources | Limits |
+| --- | --- | --- | --- |
+| `my_weekend` | "Weekend you": share of your attributed changes on local Saturdays and Sundays, with averages per active weekend day and weekday | S3/S4 (the `my_weekday` counts) | No new query. Local dates decide weekends; days without recorded actions are never counted as zero. Skips unless both a weekend day and a weekday have actions |
+| `my_door_dash` | Door Dash: observed away→home changes of your own person (or owned tracker), the busiest arrival hour, and the fastest turnaround (shortest home stay between an arrival and the next departure) | S3.presence/S12 | Same intervals and session bounds as `my_home_time`. Unknown states and recording gaps break a stay; stays under a minute are tracker flicker. Older saved days without arrival tracking suppress the card |
+| `my_checklist_champion` | Checklist Champion: dated completions across your selected to-do lists and the longest run of consecutive local days with at least one | S11 (the `my_todos` source) | Counts and local dates only, never titles. Currently retained, dated completions only |
 
 S3 presence and S10 activity helpers run in 30-minute windows with attributes disabled. S11
 calendar requests use seven-day windows and partition counts by start timestamp, including
@@ -291,7 +298,8 @@ hidden, and it says "since <date>" whenever the data starts more than a week int
 Home cards with fun lines: automation and script runs, total changes, busiest and quietest day,
 busiest hour, media, vacuum runs, CO₂, peak power, devices and integrations added, recording
 time, grid import, days someone was home, and temperature and humidity ranges. Personal cards:
-your actions, days home and away, longest stretch away, steps and calendar events.
+your actions, days home and away, longest stretch away, steps, calendar events, weekend share,
+Door Dash and Checklist Champion.
 
 Each recap stores the `engine` revision that made it (`const.ENGINE_REVISION`, bumped whenever
 cards gain copy or fields). `ha_wrapped/info` reports the current revision, so the frontend can

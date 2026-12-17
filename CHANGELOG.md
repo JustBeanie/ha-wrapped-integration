@@ -16,6 +16,12 @@ All notable changes to HA Wrapped. The format follows
 - **Home Wrapped:** a **Weekend house** card compares average changes per observed weekend day
   with weekdays, and a **Weekend Warrior** home personality appears when weekends run at least
   1.3 times busier (#143).
+- **My Wrapped:** Door Dash counts the times you came home, your busiest arrival hour and your
+  fastest turnaround, from your own person's presence only (#144).
+- **My Wrapped:** Checklist Champion counts to-dos completed on your selected lists and your
+  longest streak of days with a completion, without titles (#144).
+- **My Wrapped:** "Weekend you" shows your share of actions on weekends versus weekdays, using
+  local dates and only days with recorded actions (#143).
 
 ### Changed
 
