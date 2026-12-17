@@ -12,9 +12,20 @@ from custom_components.ha_wrapped.engine.types import Period, Presence
 
 NUMBERS = ("longest_away", "away_stretch", "away_prefix")
 DAYS = ("home_days", "away_days")
-FIELDS = {*NUMBERS, *DAYS, "seconds", "prefix_open", "observed_until", "recording_verified"}
+DOOR = {"door"}
+FIELDS = {
+    *NUMBERS,
+    *DAYS,
+    *DOOR,
+    "seconds",
+    "prefix_open",
+    "observed_until",
+    "recording_verified",
+}
 MAX_LABELS = 4096
 MAX_LABEL_LENGTH = 255
+# Shorter home stays are treated as tracker flicker rather than a turnaround.
+MIN_TURNAROUND = 60
 
 
 def encode(data: Presence, labels: frozenset[str] | None = None) -> dict[str, Any]:
@@ -31,6 +42,51 @@ def encode(data: Presence, labels: frozenset[str] | None = None) -> dict[str, An
         "prefix_open": data.prefix_open,
         "observed_until": data.observed_until.isoformat() if data.observed_until else None,
         "recording_verified": data.recording_verified,
+        "door": encode_door(data),
+    }
+
+
+def encode_door(data: Presence) -> dict[str, Any]:
+    """Door Dash carry state: counts, hours and observed arrival/departure instants."""
+    return {
+        "arrivals": data.arrivals,
+        "arrival_hours": dict(sorted(data.arrival_hours.items())),
+        "fastest_turnaround": data.fastest_turnaround,
+        "last_known": data.last_known,
+        "arrived_at": data.arrived_at.isoformat() if data.arrived_at else None,
+        "first_departure": data.first_departure.isoformat() if data.first_departure else None,
+        "home_open": data.home_open,
+    }
+
+
+def restore_door(raw: Any, period: Period) -> dict[str, Any]:
+    """Validate Door Dash state into Presence keywords, raising ValueError if impossible."""
+    if not isinstance(raw, dict) or set(raw) != set(encode_door(Presence(""))):
+        raise ValueError("Invalid door checkpoint")
+    hours, arrivals, fastest = raw["arrival_hours"], raw["arrivals"], raw["fastest_turnaround"]
+    duration = (period.end - period.start).total_seconds()
+    if (
+        type(arrivals) is not int
+        or arrivals < 0
+        or not isinstance(hours, dict)
+        or any(
+            key not in {str(hour) for hour in range(24)} or type(value) is not int or value < 1
+            for key, value in hours.items()
+        )
+        or sum(hours.values()) != arrivals
+        or (fastest is not None and not _number(fastest, duration))
+        or raw["last_known"] not in (None, "home", "away")
+        or type(raw["home_open"]) is not bool
+    ):
+        raise ValueError("Invalid door checkpoint")
+    return {
+        "arrivals": arrivals,
+        "arrival_hours": dict(hours),
+        "fastest_turnaround": fastest,
+        "last_known": raw["last_known"],
+        "home_open": raw["home_open"],
+        "arrived_at": _observed(raw["arrived_at"], period),
+        "first_departure": _observed(raw["first_departure"], period),
     }
 
 
@@ -73,6 +129,7 @@ def restore(
     try:
         days = {key: _days(raw[key], first, last) for key in DAYS}
         observed = _observed(raw["observed_until"], period)
+        door = restore_door(raw["door"], period)
     except (TypeError, ValueError):
         return None
     if observed is None and seconds:
@@ -88,6 +145,7 @@ def restore(
         prefix_open=raw["prefix_open"],
         observed_until=observed,
         recording_verified=raw["recording_verified"],
+        **door,
     )
 
 

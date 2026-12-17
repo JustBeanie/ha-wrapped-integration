@@ -10,6 +10,7 @@ from homeassistant.util import dt as dt_util
 from .engine.types import Capability, Coverage, EntityActivity, Inputs, PeriodContext, Presence
 from .household_data import encode_household, purge_household
 from .providers.access import SourcePolicy
+from .providers.presence_checkpoints import MIN_TURNAROUND, encode_door
 
 LEGACY_CHANGE_FIELDS = 6
 
@@ -77,6 +78,7 @@ def encode_presence(data: Presence) -> dict[str, Any]:
         "prefix_open": data.prefix_open,
         "observed_until": data.observed_until.isoformat() if data.observed_until else None,
         "coverage": data.coverage.as_dict() if data.coverage else None,
+        "door": encode_door(data),
     }
 
 
@@ -287,7 +289,7 @@ def _reduce_events(
 
 def decode_presence(value: dict[str, Any]) -> Presence:
     """Restore only the compact known-presence reduction."""
-    return Presence(
+    presence = Presence(
         entity_id=value["entity_id"],
         seconds=dict(value["seconds"]),
         home_days=set(value["home_days"]),
@@ -303,6 +305,46 @@ def decode_presence(value: dict[str, Any]) -> Presence:
         entity_ids=set(value["entity_ids"]),
         recording_verified=value.get("recording_verified"),
     )
+    decode_door(presence, value.get("door"))
+    return presence
+
+
+def _instant(value: str | None) -> datetime | None:
+    return dt_util.parse_datetime(value) if value else None
+
+
+def decode_door(presence: Presence, door: dict[str, Any] | None) -> None:
+    """Older saved days lack arrival tracking, so Door Dash cannot use them."""
+    if door is None:
+        presence.arrivals_known = False
+        presence.home_open = False
+        return
+    presence.arrivals = door["arrivals"]
+    presence.arrival_hours = dict(door["arrival_hours"])
+    presence.fastest_turnaround = door["fastest_turnaround"]
+    presence.last_known = door["last_known"]
+    presence.arrived_at = _instant(door["arrived_at"])
+    presence.first_departure = _instant(door["first_departure"])
+    presence.home_open = door["home_open"]
+
+
+def merge_door(left: Presence, right: Presence, contiguous: bool) -> None:
+    """Join a home stay across a day boundary; gaps never become a turnaround."""
+    candidates = [value for value in (left.fastest_turnaround, right.fastest_turnaround) if value]
+    if contiguous and left.arrived_at and right.first_departure:
+        stay = (right.first_departure - left.arrived_at).total_seconds()
+        if stay >= MIN_TURNAROUND:
+            candidates.append(stay)
+    left.fastest_turnaround = min(candidates) if candidates else None
+    left.arrivals += right.arrivals
+    _merge_counts(left.arrival_hours, right.arrival_hours)
+    carried = contiguous and right.home_open and right.last_known == "home"
+    left.arrived_at = right.arrived_at or (left.arrived_at if carried else None)
+    if left.first_departure is None and left.home_open and contiguous:
+        left.first_departure = right.first_departure
+    left.home_open = left.home_open and contiguous and right.home_open
+    left.last_known = right.last_known
+    left.arrivals_known = left.arrivals_known and right.arrivals_known
 
 
 def merge_presence(left: Presence | None, right: Presence, start: datetime) -> Presence:
@@ -310,6 +352,7 @@ def merge_presence(left: Presence | None, right: Presence, start: datetime) -> P
     if left is None:
         return right
     contiguous = left.observed_until == start and left.entity_id == right.entity_id
+    merge_door(left, right, contiguous)
     left.entity_ids |= (right.entity_ids or {right.entity_id}) | {left.entity_id}
     joined = left.away_stretch + right.away_prefix if contiguous else 0
     left.longest_away = max(left.longest_away, right.longest_away, joined)

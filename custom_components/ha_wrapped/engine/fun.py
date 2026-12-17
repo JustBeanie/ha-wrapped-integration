@@ -183,6 +183,33 @@ def _my_calendar(fact: Fact) -> str | None:
     return f"{_count(fact.value)} events on the calendar. Busy, busy."
 
 
+def _my_weekend(fact: Fact) -> str | None:
+    if fact.value >= 50:  # noqa: PLR2004
+        tail = "Weekends are when the real work happens."
+    elif fact.value > 100 * 2 / 7:
+        tail = "You save a little extra for Saturdays."
+    else:
+        tail = "Weekdays keep you busy; weekends are for rest."
+    return f"{_count(fact.value)}% of your changes landed on a weekend. {tail}"
+
+
+def _my_door_dash(fact: Fact) -> str | None:
+    minutes = fact.details.get("fastest_turnaround_minutes")
+    if isinstance(minutes, (int, float)):
+        return (
+            f"Through the door {_count(fact.value)} times. "
+            f"Fastest turnaround: {_count(minutes)} minutes. Forgot your keys?"
+        )
+    return f"Through the door {_count(fact.value)} times. Welcome home, every time."
+
+
+def _my_checklist_champion(fact: Fact) -> str | None:
+    streak = fact.details.get("longest_streak")
+    if isinstance(streak, int) and streak >= 2:  # noqa: PLR2004
+        return f"{_count(fact.value)} to-dos ticked off, with a {_count(streak)}-day streak."
+    return f"{_count(fact.value)} to-dos ticked off. So satisfying."
+
+
 def _co2(fact: Fact) -> str | None:
     if fact.value >= HIGH_CO2_PPM:
         return "Maybe crack a window next time."
@@ -241,6 +268,9 @@ QUIPS: dict[str, Callable[[Fact], str | None]] = {
     "my_longest_away": _my_longest_away,
     "my_steps": _my_steps,
     "my_calendar": _my_calendar,
+    "my_weekend": _my_weekend,
+    "my_door_dash": _my_door_dash,
+    "my_checklist_champion": _my_checklist_champion,
 }
 
 
