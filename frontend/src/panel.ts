@@ -4,6 +4,7 @@ import {
   errorMessage,
   generate,
   getInfo,
+  linkedCard,
   notificationRequest,
   getNarrationPreview,
   getStatus,
@@ -53,6 +54,7 @@ export class WrappedPanel extends LitElement {
     _privacyNote: { state: true },
     _retryPrivacy: { state: true },
     _privacyError: { state: true },
+    _card: { state: true },
   };
   static override styles = [
     brand,
@@ -232,13 +234,24 @@ export class WrappedPanel extends LitElement {
   private _privacyNote = "";
   private _retryPrivacy = false;
   private _privacyError = "";
+  /** The card a `#card=<id>` link opens the story at. */
+  private _card = linkedCard(window.location.hash);
+  private _hashChanged = (): void => {
+    this._card = linkedCard(window.location.hash);
+  };
   private _requestedOptOut = false;
   private _owner = "";
   private _connection: HomeAssistant["connection"] | undefined;
   private _unsubscribe: Promise<() => Promise<void>> | undefined;
   private _statusEpoch = 0;
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this._hashChanged();
+    window.addEventListener("hashchange", this._hashChanged);
+  }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener("hashchange", this._hashChanged);
     void this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
     this._unsubscribe = undefined;
     this._connection = undefined;
@@ -769,6 +782,7 @@ export class WrappedPanel extends LitElement {
                             scope=${this._scope}
                             .request=${request}
                             mode="story"
+                            .start=${this._card}
                             .engine=${info.engine ?? 0}
                             ?can-generate=${this._scope === "user" || info.can_generate_home}
                             @recap-loaded=${(e: CustomEvent<Recap | null>) => {
