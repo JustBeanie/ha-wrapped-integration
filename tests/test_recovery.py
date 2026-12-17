@@ -59,7 +59,7 @@ async def request(jobs, *, key: RecapKey | None = None, actor_id: str | None = N
 async def test_shutdown_resume_preserves_statistics(  # noqa: PLR0915
     hass: HomeAssistant, recorder_mock: Recorder, setup_integration: MockConfigEntry
 ) -> None:
-    hass.config.time_zone = "UTC"
+    await hass.config.async_set_time_zone("UTC")
     await recorder_mock.async_add_executor_job(
         partial(seed_database, recorder_mock.engine, days=60)
     )
@@ -413,7 +413,7 @@ async def test_recovery_rechecks_current_caller_target_consent_and_sources(
     elif changed == "opt_out":
         await jobs.privacy.async_set(hass_read_only_user.id, True)
     elif changed == "timezone":
-        hass.config.time_zone = "Europe/Paris"
+        await hass.config.async_set_time_zone("Europe/Paris")
     elif changed == "exclusion":
         hass.config_entries.async_update_entry(
             setup_integration,

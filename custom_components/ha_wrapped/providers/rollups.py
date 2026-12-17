@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
-from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 
@@ -42,15 +41,15 @@ TIMEZONE_NOTE = (
 
 def day_windows(period: Period) -> Iterator[tuple[str, Period, bool]]:
     """Partition at local midnight; a DST day may contain 23, 24 or 25 hours."""
-    zone = ZoneInfo(period.timezone)
+    zone = period.zone
     cursor = period.start
     while cursor < period.end:
         local_start = cursor.astimezone(zone).replace(hour=0, minute=0, second=0, microsecond=0)
-        boundary = day_end(cursor, period.timezone)
+        boundary = day_end(cursor, period.zone)
         end = min(boundary, period.end)
         yield (
             local_start.date().isoformat(),
-            Period(cursor, end, period.timezone),
+            Period(cursor, end, period.zone),
             cursor == local_start.astimezone(UTC) and end == boundary,
         )
         cursor = end
@@ -103,7 +102,7 @@ class SavedActivityProvider(ActivityProvider):
 
     async def _raw(self, ctx: PeriodContext, start: datetime, end: datetime) -> None:
         partial = PeriodContext(
-            Period(start, end, ctx.period.timezone), Inputs(), ctx.scope, ctx.user_id
+            Period(start, end, ctx.period.zone), Inputs(), ctx.scope, ctx.user_id
         )
         await ActivityProvider(
             self.hass, self.policy, manual_only=self.manual_only, checkpoints=self.checkpoints
@@ -143,11 +142,11 @@ class SavedHouseholdProvider(HouseholdPresenceProvider):
                 gap = gap or window.start
                 continue
             if gap is not None:
-                await self._raw_household(ctx, Period(gap, window.start, ctx.period.timezone))
+                await self._raw_household(ctx, Period(gap, window.start, ctx.period.zone))
                 gap = None
             self._merge_household(ctx, decode_household(saved["household"], self.policy))
         if gap is not None:
-            await self._raw_household(ctx, Period(gap, ctx.period.end, ctx.period.timezone))
+            await self._raw_household(ctx, Period(gap, ctx.period.end, ctx.period.zone))
 
     async def _raw_household(self, ctx: PeriodContext, period: Period) -> None:
         partial = PeriodContext(period, Inputs())
