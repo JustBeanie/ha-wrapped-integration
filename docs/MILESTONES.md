@@ -2,8 +2,8 @@
 
 Each milestone has an exit check and a matching [GitHub milestone](https://github.com/JustBeanie/ha-wrapped-integration/milestones) with its issues. The spec is in [SPEC.md](SPEC.md).
 
-**Where it's at (2026-12-14):** 1.1.1 is released, fixing blocking time-zone loads flagged in the
-HACS review. 1.1.0 finished **1.1: Video and media** (#89–#96).
+**Where it's at (2026-12-17):** 1.2.0 fixes the blocking time-zone loads flagged in the HACS
+review and closes the remaining Platinum gaps. 1.1.0 finished **1.1: Video and media** (#89–#96).
 M0–M6 are built; two checks stay open on real hardware: the Companion app pass (#20, M3) and the
 performance budgets on the 5 GB instance (#33, M5). The HACS default listing is in review (#40).
 
