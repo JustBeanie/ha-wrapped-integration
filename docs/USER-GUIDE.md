@@ -152,9 +152,9 @@ Vacuum cleaning area appears when a cumulative area meter belongs to an eligible
 Last-clean area readings are not added together. The total is cleaned area across passes, which
 can cover the same floor repeatedly.
 
-With **Keep nightly rollups** enabled, Wrapped saves each completed local day at 00:05. Setup
-backfills the recorder history that still exists; starting after downtime catches up on retained
-missed days. A day is replaced on retry, so running twice cannot double its counts. Yesterday is
+With **Keep nightly rollups** enabled, Wrapped saves each completed local day at 00:05. Once Home
+Assistant has finished starting, Wrapped backfills the recorder history that still exists;
+starting after downtime catches up on retained missed days. A day is replaced on retry, so running twice cannot double its counts. Yesterday is
 refreshed for delayed recorder commits. Current-day data continues to use the recorder directly.
 
 Saved daily counts include state changes by cause, attributed user actions, binary-like state

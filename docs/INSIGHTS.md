@@ -121,7 +121,9 @@ Live system and registry observations add two further Home plugins:
 | `devices_removed` | Eligible device-registry removal events observed while collection was enabled | S13 | Retains minimal source identifiers for later exclusions; current registry inventory cannot reconstruct earlier removals |
 | `core_version_changes` | Changes between Core versions observed at startup, including downgrades | S13 | First observation establishes a baseline; intermediate unseen versions and exact installation times are unknown |
 
-The live journal starts after successful frontend setup and follows **Keep nightly rollups**.
+The live journal starts in the background after successful frontend setup, so loading it and
+scanning the device registry never delays setup, and it follows **Keep nightly rollups**. A
+corrupt index or year file pauses collection with an initialization error; the entry still loads.
 It uses registry event listeners, with no polling. Disabling collection or unloading removes
 listeners; already-started publications finish before entry task cancellation. Facts do not
 backfill events or versions into years preceding collection. A write-ahead Core baseline and
@@ -185,8 +187,8 @@ also invalidate cached recaps.
 
 ## Daily retained evidence (S12)
 
-Completed local days are reduced at 00:05, with retained-history backfill on setup and catch-up
-on restart. A daily file stores per-entity actor/cause/hour counts, opening counts, first/latest
+Completed local days are reduced at 00:05, with retained-history backfill and catch-up once Home
+Assistant has started (not while it is still booting). A daily file stores per-entity actor/cause/hour counts, opening counts, first/latest
 action bounds, durations and allowlisted event counts. Owned presence and phone activity retain
 only known-duration reductions and boundary metadata needed to join contiguous away observations.
 There are no event/task titles, coordinates, raw state rows or context identifiers in these files.

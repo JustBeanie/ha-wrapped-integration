@@ -6,6 +6,16 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Setup is faster: the panel bundle is hashed once per Home Assistant run, independent startup
+  reads run together, and the live observation journal starts in the background instead of
+  holding up setup (#108).
+- The retained-history backfill for nightly rollups waits until Home Assistant has started,
+  instead of querying the recorder while it is still busy booting (#107).
+- A corrupt live observation index or year file pauses collection with a health error instead of
+  failing setup; the rest of the integration loads normally (#111).
+
 ## [1.1.0] - 2026-12-04
 
 Story videos, recaps in the Media panel, and fixes found on real homes.
