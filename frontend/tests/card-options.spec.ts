@@ -143,3 +143,20 @@ test("a current recap has no regenerate note", async ({ page }) => {
   const menu = await openMenu(page);
   await expect(menu.getByText(/New in this version/)).toHaveCount(0);
 });
+
+test("the card resubscribes after Home Assistant moves it between views", async ({
+  page,
+}) => {
+  await page.goto("/preview.html?card");
+  await expect(page.locator("ha-wrapped-tile")).toBeVisible();
+  const before = await page.evaluate(() => window.fixture.listeners());
+  await page.evaluate(() => {
+    const card = document.querySelector("ha-wrapped-card");
+    if (!card) throw new Error("card missing");
+    card.remove();
+    document.querySelector("#app")?.append(card);
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.fixture.listeners()))
+    .toBe(before);
+});

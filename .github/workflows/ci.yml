@@ -18,13 +18,13 @@ jobs:
     name: Lint and types
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: "3.14"
           activate-environment: true
       - name: Install
-        run: uv pip install pytest-homeassistant-custom-component==0.13.375 mypy ruff
+        run: uv pip install pytest-homeassistant-custom-component==0.13.375 pytest-timeout mypy ruff
       - name: Ruff
         run: |
           ruff check .
@@ -58,13 +58,13 @@ jobs:
             harness: "0.13.375"
             optional: false
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: ${{ matrix.python }}
           activate-environment: true
       - name: Install
-        run: uv pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-cov
+        run: uv pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-timeout pytest-cov
       - name: Install the frontend required by this Core version
         timeout-minutes: 10
         env:
@@ -82,7 +82,9 @@ jobs:
           subprocess.run(["uv", "pip", "install", *requirements], check=True)
           PY
       - name: Pytest (coverage >= 95 %)
-        run: python -m pytest -q
+        # Hard step limit plus a per-test timeout, so a hang prints a traceback.
+        timeout-minutes: 20
+        run: python -m pytest -q --timeout=300
       - name: Native libraries for the real Core fixture
         timeout-minutes: 15
         # The runner's apt mirror sometimes stalls; time out each fetch and retry instead
@@ -103,7 +105,7 @@ jobs:
         run: python -m tools.fixtures.recovery_process --artifacts "$RUNNER_TEMP/ha-wrapped-recovery"
       - name: Recovery proof reports and logs
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: core-recovery-${{ matrix.ha }}
           # Export synthetic reports/logs, never the generated HA config or .storage.
@@ -136,18 +138,18 @@ jobs:
           --health-cmd="pg_isready -U postgres -d ha_wrapped_fixture"
           --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: "3.14"
           activate-environment: true
       - name: Install
-        run: uv pip install pytest-homeassistant-custom-component==0.13.375 pytest-cov pymysql psycopg2-binary
+        run: uv pip install pytest-homeassistant-custom-component==0.13.375 pytest-timeout pytest-cov pymysql psycopg2-binary
       - name: Execute production recorder SELECTs on both databases
         env:
           WRAPPED_TEST_MARIADB_URL: mysql+pymysql://root:wrapped_test@127.0.0.1:3306/ha_wrapped_fixture
           WRAPPED_TEST_POSTGRESQL_URL: postgresql+psycopg2://postgres:wrapped_test@127.0.0.1:5432/ha_wrapped_fixture
-        run: python -m pytest tests/test_recorder_backends.py --no-cov -q
+        run: python -m pytest tests/test_recorder_backends.py --no-cov -q --timeout=300
 
   frontend:
     name: Frontend
@@ -156,8 +158,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 24
           cache: npm
@@ -171,18 +173,28 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
       - name: Story, card and responsive browser tests
         run: npm test
+      - name: Playwright traces and report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playwright-results
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
 
   hassfest:
     name: Hassfest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: home-assistant/actions/hassfest@master
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
 
   hacs:
     name: HACS validation
     runs-on: ubuntu-latest
     steps:
-      - uses: hacs/action@main
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
         with:
           category: integration
