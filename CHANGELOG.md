@@ -13,6 +13,10 @@ All notable changes to HA Wrapped. The format follows
 - **Insights:** *Updates installed* counts `update.*` entities turning off with a changed
   installed version, so skipped updates don't count. It reads retained recorder history only and
   skips with a reason outside the purge window (#126).
+- **Lights-on hours by room:** a card ranking rooms by how long their lights were on, counting
+  only recorded time and leaving out unassigned and excluded lights (#122).
+- **Longest automation streak:** the most consecutive days an automation triggered at least once,
+  shown once a streak reaches a week (#123).
 
 ### Fixed
 
