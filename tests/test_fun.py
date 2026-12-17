@@ -212,3 +212,34 @@ def test_more_personal_personalities(
     result = choose(user, [fact(insight_id, value, **details)])
     assert result is not None
     assert result["headline"] == expected
+
+
+@pytest.mark.parametrize(
+    ("facts", "expected"),
+    [
+        ([fact("busiest_hour", 1, hour=7)], "Early Riser"),
+        ([fact("busiest_hour", 1, hour=12)], "Midday Rush"),
+        ([fact("busiest_hour", 1, hour=23)], "Night Shift"),
+        # 43 of 45 observed days: the house was almost never empty.
+        ([fact("days_someone_home", 43)], "Homebody House"),
+    ],
+)
+def test_more_home_personalities(facts: list[Fact], expected: str) -> None:
+    result = choose(ctx(), facts)
+    assert result is not None
+    assert result["headline"] == expected
+
+
+@pytest.mark.parametrize(
+    "facts",
+    [
+        [fact("media_played", 45)],  # One hour a day.
+        [fact("vacuum_runs", 22)],  # Every other day.
+        [fact("total_changes", 45_000)],  # A thousand a day.
+        [fact("days_someone_home", 30)],  # Two thirds of the observed days.
+        [fact("days_someone_home", 13, days=13)],  # Every day, but under two weeks.
+        [fact("days_someone_home", 300, days=0.5)],  # No usable span.
+    ],
+)
+def test_home_traits_below_their_thresholds_get_no_personality(facts: list[Fact]) -> None:
+    assert choose(ctx(), facts) is None
