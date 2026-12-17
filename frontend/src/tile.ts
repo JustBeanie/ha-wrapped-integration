@@ -36,6 +36,7 @@ export class WrappedTile extends LitElement {
     autoplay: { type: Boolean },
     inCard: { type: Boolean, attribute: "in-card" },
     engine: { type: Number },
+    start: { attribute: false },
     _recap: { state: true },
     _job: { state: true },
     _error: { state: true },
@@ -160,6 +161,8 @@ export class WrappedTile extends LitElement {
   inCard = false;
   /** The current engine revision; a recap made by an older one gets a quiet note. */
   engine = 0;
+  /** The id of the card the story opens at; an unknown id opens at the first card. */
+  start: string | undefined;
   private _recap: Recap | null = null;
   private _job: Job | null = null;
   private _error = "";
@@ -408,6 +411,7 @@ export class WrappedTile extends LitElement {
                 .suspended=${this.suspended}
                 .controls=${this.controls}
                 .autoplay=${this.autoplay}
+                .start=${this.start}
                 .saveMedia=${this._saveMedia()}
                 >${
                   hasNarration(recap)
