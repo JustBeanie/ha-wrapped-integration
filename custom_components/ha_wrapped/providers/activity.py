@@ -28,6 +28,7 @@ from .access import SourcePolicy
 from .activity_checkpoints import collect as collect_activity
 from .attribution import UNKNOWN, Attribution, ContextResolver
 from .event_checkpoints import collect as collect_events
+from .gates import OPENING_CLASSES, is_unlock
 from .query_budget import read_session
 from .recorder_helpers import logbook_events
 from .recording import RecordingWindow, has_boundary, intersect, recording_windows
@@ -395,7 +396,7 @@ class ActivityProvider:
                     continue
                 # MariaDB returns SUM(integer CASE) as Decimal; keep all facts/storage JSON-safe.
                 changes, opened = int(row.changes), int(row.opened)
-                cleaning = int(row.cleaning_starts)
+                cleaning, unlocks = int(row.cleaning_starts), int(row.unlocks)
                 first, last = float(row.first), float(row.last)
                 local = dt_util.utc_from_timestamp(float(row.hour) * 3600).astimezone(
                     ctx.period.zone
@@ -404,6 +405,7 @@ class ActivityProvider:
                     attribution.cause, changes, local.hour, local.date().isoformat(), opened
                 )
                 self._entity(ctx, row.entity_id).cleaning_starts += cleaning
+                self._entity(ctx, row.entity_id).unlocks += unlocks
                 self._record_actor(
                     ctx,
                     attribution.user_id,
@@ -422,6 +424,7 @@ class ActivityProvider:
                     first=first,
                     last=last,
                     cleaning_starts=cleaning,
+                    unlocks=unlocks,
                 )
         self._sql_durations(ctx, ids, start, end)
 
@@ -444,7 +447,10 @@ class ActivityProvider:
         media_ids = [
             entity_id for entity_id in duration_ids if entity_id.startswith("media_player.")
         ]
+        open_ids = [entity_id for entity_id in duration_ids if self._opening(entity_id)]
         for span in intersect(self._runs, start, end):
+            if open_ids and self._runs is not None and self.policy.scope == "home":
+                self._sql_open(ctx, open_ids, span)
             if duration_ids:
                 for rows in aggregate_rows(
                     self.hass,
@@ -457,6 +463,24 @@ class ActivityProvider:
                         item.seconds[state] = item.seconds.get(state, 0.0) + float(seconds)
             if media_ids:
                 self._sql_media(ctx, media_ids, span)
+
+    def _opening(self, entity_id: str) -> bool:
+        return (
+            entity_id.startswith("binary_sensor.")
+            and self.classes.get(entity_id, "") in OPENING_CLASSES
+        )
+
+    def _sql_open(self, ctx: PeriodContext, ids: list[str], span: RecordingWindow) -> None:
+        from .recorder_queries import aggregate_rows, open_statement  # noqa: PLC0415
+
+        runs: dict[str, list[tuple[float, float]]] = {}
+        for rows in aggregate_rows(
+            self.hass, open_statement(span.start, span.end, ids, span.session_start)
+        ):
+            for entity_id, start, end in rows:
+                runs.setdefault(entity_id, []).append((float(start), float(end)))
+        for entity_id, pieces in runs.items():
+            self._entity(ctx, entity_id).add_open_runs(pieces)
 
     def _sql_media(self, ctx: PeriodContext, ids: list[str], span: RecordingWindow) -> None:
         from .recorder_queries import aggregate_rows, duration_statement  # noqa: PLC0415
@@ -505,12 +529,21 @@ class ActivityProvider:
         first: float,
         last: float,
         cleaning_starts: int = 0,
+        unlocks: int = 0,
     ) -> None:
         if self.capture:
             bucket = ctx.inputs.rollup_changes.setdefault(
                 (entity_id, attribution.cause, attribution.user_id), ActorActivity()
             )
-            bucket.add(hour, count, opened, first, last, cleaning_starts=cleaning_starts)
+            bucket.add(
+                hour,
+                count,
+                opened,
+                first,
+                last,
+                cleaning_starts=cleaning_starts,
+                unlocks=unlocks,
+            )
 
     def _capture_event(
         self,
@@ -686,6 +719,8 @@ class ActivityProvider:
                         and previous.state in {"docked", "idle", "off", "standby"}
                     )
                     self._entity(ctx, entity_id).cleaning_starts += cleaning
+                    unlocks = int(is_unlock(entity_id, previous.state, value.state))
+                    self._entity(ctx, entity_id).unlocks += unlocks
                     self._capture_change(
                         ctx,
                         entity_id,
@@ -696,6 +731,7 @@ class ActivityProvider:
                         first=value.last_updated.timestamp(),
                         last=value.last_updated.timestamp(),
                         cleaning_starts=cleaning,
+                        unlocks=unlocks,
                     )
                 if self.policy.has_user_exclusions:
                     ctx.inputs.unavailable["S3.privacy"] = (
@@ -728,6 +764,14 @@ class ActivityProvider:
         item.seconds[state.state] = (
             item.seconds.get(state.state, 0.0) + (end - start).total_seconds()
         )
+        # Only verified sessions bound an open run; without them a gap could look like "open".
+        if (
+            state.state == "on"
+            and self._runs is not None
+            and self.policy.scope == "home"
+            and self._opening(state.entity_id)
+        ):
+            item.add_open_runs([(start.timestamp(), end.timestamp())])
 
     def _logbook(self, ctx: PeriodContext, start: datetime, end: datetime) -> None:
         if "logbook" not in self.hass.config.components:

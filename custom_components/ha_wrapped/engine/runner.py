@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from custom_components.ha_wrapped.insights.activity import DETAIL_INSIGHTS
 from custom_components.ha_wrapped.insights.catalogue import CATALOGUE_INSIGHTS
+from custom_components.ha_wrapped.insights.habits import HABIT_INSIGHTS
 from custom_components.ha_wrapped.insights.home import INSIGHTS
 from custom_components.ha_wrapped.insights.household import HOUSEHOLD_INSIGHTS
 from custom_components.ha_wrapped.insights.observations import OBSERVATION_INSIGHTS
@@ -86,6 +87,7 @@ async def generate(
         *INSIGHTS,
         *DETAIL_INSIGHTS,
         *CATALOGUE_INSIGHTS,
+        *HABIT_INSIGHTS,
         *HOUSEHOLD_INSIGHTS,
         *OBSERVATION_INSIGHTS,
         *TEMPERATURE_INSIGHTS,
