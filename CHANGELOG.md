@@ -6,6 +6,14 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Insights:** *Your home's firsts this year* dates the first device, integration and area added
+  in the period (#124).
+- **Insights:** *Updates installed* counts `update.*` entities turning off with a changed
+  installed version, so skipped updates don't count. It reads retained recorder history only and
+  skips with a reason outside the purge window (#126).
+
 ### Changed
 
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate

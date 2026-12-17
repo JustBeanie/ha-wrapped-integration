@@ -34,6 +34,8 @@ SAFE_HEADLINES = frozenset(
         "automation_noisiest",
         "utility_totals",
         "areas_created",
+        "home_firsts",
+        "updates_installed",
         "recording_time",
         "vacuum_runs",
         "doorbell_rings",
@@ -84,7 +86,13 @@ NAMED_ROWS = {
 }
 # Ranking rows without a subject whose labels are causes, weekdays or activity kinds.
 SAFE_ROWS = frozenset(
-    {"attribution_share", "my_weekday", "my_phone_activity", "core_version_changes"}
+    {
+        "attribution_share",
+        "my_weekday",
+        "my_phone_activity",
+        "core_version_changes",
+        "home_firsts",
+    }
 )
 
 NOUNS = {
@@ -101,6 +109,7 @@ NOUNS = {
     "script": "Script",
     "sensor": "Sensor",
     "switch": "Switch",
+    "update": "Update",
     "vacuum": "Vacuum",
 }
 
