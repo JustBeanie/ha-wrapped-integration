@@ -12,6 +12,32 @@ All notable changes to HA Wrapped. The format follows
   on the same card when it's visible again (#114).
 - Frontend tests scan the panel, inline card, share dialog and video dialog with axe in light and
   dark themes, and fail on serious or critical violations (#115).
+- **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate
+  diagnostic sensors: **Last generated** (a timestamp, kept across restarts) and **Progress**
+  (percent, disabled by default). Automations reading the old attributes need updating.
+- **Entities:** the ready-event entity is now named **Recap**; new installs get
+  `event.ha_wrapped_recap`. Existing entity IDs are kept.
+- The generate button now starts the job directly instead of calling its own action; permission
+  checks and errors are unchanged.
+- A failed setup no longer leaves the sidebar panel and card loader registered.
+
+### Fixed
+
+- A Wrapped card that Home Assistant moves between views or edit mode keeps getting live
+  updates instead of going quiet until a reload (#135).
+- Closing the story while a video export or share image is being made now stops the recording
+  and frees its memory (#135).
+- Screen readers hear each card's headline as the story moves on, the ⋯ menu moves focus into
+  itself when opened, and count-up numbers stop at once if reduced motion turns on (#116).
+
+## [1.1.1] - 2026-12-14
+
+### Fixed
+
+- Time zones no longer load from disk on the event loop. Each recap now resolves its zone from
+  Home Assistant's already-loaded default zone and passes the `tzinfo` object down, so building a
+  recap, the nightly rollups and the season schedule never construct `ZoneInfo` from a name
+  ([hacs/default#15625](https://github.com/hacs/default/pull/15625)).
 
 ## [1.1.0] - 2026-12-04
 
@@ -148,7 +174,8 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v1.0.0
 [0.6.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.6.0

@@ -257,7 +257,7 @@ async def phase(config: Path, selected: str) -> dict[str, Any]:  # noqa: PLR0915
                     version=recap.version,
                     grid_total=total,
                     version_one=fingerprint(records[0]),
-                    event_timestamp=hass.states.get("event.ha_wrapped").state,
+                    event_timestamp=hass.states.get("event.ha_wrapped_recap").state,
                 )
             else:
                 await asyncio.wait_for(jobs.async_wait_stopped(), 60)
@@ -269,7 +269,7 @@ async def phase(config: Path, selected: str) -> dict[str, Any]:  # noqa: PLR0915
                 result.update(
                     version_one=fingerprint(records[0]),
                     auto_queries=len(calls),
-                    event_timestamp=hass.states.get("event.ha_wrapped").state,
+                    event_timestamp=hass.states.get("event.ha_wrapped_recap").state,
                 )
                 await generate(hass)
                 await asyncio.wait_for(jobs.async_wait_stopped(), 60)

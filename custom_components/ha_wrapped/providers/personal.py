@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo
 
 from homeassistant.components import calendar, todo
 from homeassistant.components.recorder import get_instance
@@ -127,7 +126,7 @@ class PresenceProvider:
         key = f"{self.id}:{entity_id}:{digest(ctx.period.as_dict())}"
         now = dt_util.utcnow()
         complete = {month for month, _start, stop in months(ctx.period) if stop <= now}
-        for month, left, right in months(Period(start, end, ctx.period.timezone)):
+        for month, left, right in months(Period(start, end, ctx.period.zone)):
             spans = intersect(runs, left, right)
             cacheable = self.checkpoints if month in complete else None
             saved = await cacheable.get(source, month) if cacheable else {}
@@ -167,7 +166,7 @@ class PresenceProvider:
                         restore,
                         presence,
                         item.get("data"),
-                        Period(start, right, ctx.period.timezone),
+                        Period(start, right, ctx.period.zone),
                         self.checkpoint_labels,
                     )
                 )
@@ -252,11 +251,11 @@ class PresenceProvider:
                     presence.away_prefix += seconds
             cursor = left
             while cursor < right:
-                local_date = cursor.astimezone(ZoneInfo(ctx.period.timezone)).date().isoformat()
+                local_date = cursor.astimezone(ctx.period.zone).date().isoformat()
                 (presence.home_days if state.state == "home" else presence.away_days).add(
                     local_date
                 )
-                cursor = min(day_end(cursor, ctx.period.timezone), right)
+                cursor = min(day_end(cursor, ctx.period.zone), right)
 
 
 ACTIVITIES = frozenset(
@@ -328,11 +327,11 @@ class PhoneActivityProvider(PresenceProvider):
             )
 
 
-def event_start(value: date | datetime, timezone: str) -> datetime | None:
+def event_start(value: date | datetime, zone: tzinfo) -> datetime | None:
     """All-day events use local midnight; ambiguous naive datetimes are not guessed."""
     if isinstance(value, datetime):
         return value.astimezone(UTC) if value.tzinfo is not None else None
-    return datetime.combine(value, time.min, ZoneInfo(timezone)).astimezone(UTC)
+    return datetime.combine(value, time.min, zone).astimezone(UTC)
 
 
 class PersonalInventoryProvider:
@@ -455,7 +454,7 @@ class PersonalInventoryProvider:
             async with asyncio.timeout(20):
                 events = await entity.async_get_events(self.hass, cursor, stop)
             for event in events:
-                start = event_start(event.start, ctx.period.timezone)
+                start = event_start(event.start, ctx.period.zone)
                 if start is None:
                     ambiguous += 1
                 elif cursor <= start < stop:

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from functools import partial
 import json
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import Recorder
 from homeassistant.components.recorder.db_schema import Events, RecorderRuns, States, StatesMeta
@@ -172,7 +173,7 @@ async def test_restart_gaps_are_not_part_of_household_durations(
 async def test_household_hours_follow_dst_day_length(
     hass: HomeAssistant, recorder_mock: Recorder, day: date, hours: int
 ) -> None:
-    period = day_period(day, "America/Denver")
+    period = day_period(day, ZoneInfo("America/Denver"))
 
     def insert() -> None:
         assert recorder_mock.engine is not None
@@ -310,7 +311,7 @@ async def test_saved_and_raw_intervals_are_disjoint_in_either_order(
     policy = await seeded_household(hass, recorder_mock)
     assert recorder_mock.engine is not None
     await recorder_mock.async_add_executor_job(partial(seed_second_day, recorder_mock.engine))
-    saved = PeriodContext(day_period(saved_day, "UTC"), Inputs())
+    saved = PeriodContext(day_period(saved_day, ZoneInfo("UTC")), Inputs())
     await HouseholdPresenceProvider(hass, policy).collect(saved)
     storage = RollupStorage(hass, "mixed-household")
     await storage.put(saved_day.isoformat(), encode(saved, policy))
@@ -329,7 +330,7 @@ async def test_legacy_empty_partial_and_changed_timezone_use_retained_history(
     hass: HomeAssistant, recorder_mock: Recorder, kind: str, hours: int
 ) -> None:
     policy = await seeded_household(hass, recorder_mock)
-    original = PeriodContext(day_period(date(2025, 1, 1), "UTC"), Inputs())
+    original = PeriodContext(day_period(date(2025, 1, 1), ZoneInfo("UTC")), Inputs())
     await HouseholdPresenceProvider(hass, policy).collect(original)
     data = encode(original, policy)
     if kind == "legacy":
@@ -342,7 +343,7 @@ async def test_legacy_empty_partial_and_changed_timezone_use_retained_history(
     if kind == "partial":
         period = Period(START + timedelta(hours=4), START + timedelta(hours=5))
     elif kind == "timezone":
-        period = day_period(date(2025, 1, 1), "America/New_York")
+        period = day_period(date(2025, 1, 1), ZoneInfo("America/New_York"))
     ctx = PeriodContext(period, Inputs())
     await SavedHouseholdProvider(hass, policy, storage).collect(ctx)
     assert all_tracked_away(ctx)[0].value == hours

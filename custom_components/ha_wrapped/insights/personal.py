@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import date
 from statistics import median
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.util import dt as dt_util
 
@@ -116,7 +115,7 @@ def my_room(ctx: PeriodContext) -> list[Fact]:
 def _action_time(ctx: PeriodContext, column: int, insight_id: str, label: str) -> list[Fact]:
     values = []
     for bounds in ctx.inputs.action_days.values():
-        local = dt_util.utc_from_timestamp(bounds[column]).astimezone(ZoneInfo(ctx.period.timezone))
+        local = dt_util.utc_from_timestamp(bounds[column]).astimezone(ctx.period.zone)
         values.append(local.hour * 60 + local.minute + local.second / 60)
     if not values:
         return []

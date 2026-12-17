@@ -270,6 +270,14 @@ export class WrappedStory extends LitElement {
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
       }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
       .segments {
         flex: 1;
         display: flex;
@@ -795,7 +803,7 @@ export class WrappedStory extends LitElement {
     const started = performance.now();
     const step = (now: number): void => {
       const t = Math.min(1, (now - started) / COUNT_MS);
-      if (t >= 1 || !text.isConnected) {
+      if (t >= 1 || !text.isConnected || this._still) {
         text.data = final;
         return;
       }
@@ -859,6 +867,14 @@ export class WrappedStory extends LitElement {
       this._index = 0;
     }
     this._playing = !this._playing;
+  }
+  private _openMenu(): void {
+    this._menu = true;
+    void this.updateComplete.then(() => {
+      this.renderRoot
+        .querySelector<HTMLElement>(".menu > button, .menu input")
+        ?.focus();
+    });
   }
   private _closeMenu(): void {
     this._menu = false;
@@ -999,7 +1015,9 @@ export class WrappedStory extends LitElement {
           )}
         </div>
         <span aria-live="polite"
-          >${this._index + 1} / ${this.cards.length}</span
+          >${this._index + 1} / ${this.cards.length}<span class="sr-only"
+            >: ${card.headline}</span
+          ></span
         >
       </div>
       ${keyed(this._index, this._surface(card))}
@@ -1054,11 +1072,10 @@ export class WrappedStory extends LitElement {
         class="more"
         aria-label="More options"
         title="More options"
-        aria-haspopup="true"
         aria-expanded=${this._menu ? "true" : "false"}
         @click=${() => {
           if (this._menu) this._closeMenu();
-          else this._menu = true;
+          else this._openMenu();
         }}
       >
         ${icon(ICONS.more)}

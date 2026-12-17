@@ -6,7 +6,6 @@ from dataclasses import replace
 from datetime import date, timedelta
 import math
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from custom_components.ha_wrapped.engine.types import HouseholdPresence, Period
 
@@ -40,7 +39,7 @@ def restore(template: HouseholdPresence, raw: Any, period: Period) -> HouseholdP
         or not set(raw["home_days"]) <= template.members.keys()
     ):
         return None
-    zone = ZoneInfo(period.timezone)
+    zone = period.zone
     first = period.start.astimezone(zone).date()
     last = (period.end - timedelta(microseconds=1)).astimezone(zone).date()
     home_days: dict[str, set[str]] = {}

@@ -278,15 +278,18 @@ explains that narration is currently off; no facts are sent.
 
 ## Native entities
 
-HA Wrapped creates one service device named **HA Wrapped**, with three entities. They are
-enabled by default because each provides a primary control or status function. Home Assistant
-can rename or disable them in the entity settings; the IDs below are the initial English IDs.
+HA Wrapped creates one service device named **HA Wrapped**, with five entities. All but
+**Progress** are enabled by default because each provides a primary control or status function.
+Home Assistant can rename, enable or disable them in the entity settings; the IDs below are the
+initial English IDs.
 
 | Entity | Function |
 |---|---|
-| `sensor.ha_wrapped_status` | Diagnostic status: `idle`, `generating`, `ready` or `error`. `progress` runs from 0 to 1; `last_generated` is the last successful completion timestamp. |
+| `sensor.ha_wrapped_status` | Diagnostic status: `idle`, `generating`, `ready` or `error`. |
+| `sensor.ha_wrapped_last_generated` | Diagnostic timestamp of the last successful generation. |
+| `sensor.ha_wrapped_progress` | Diagnostic progress of the current generation, 0 to 100 %. Disabled by default. |
 | `button.ha_wrapped_generate` | Generates Home Wrapped for the default year. Signed-in callers must be active administrators; automations can also press it. |
-| `event.ha_wrapped` | Emits `recap_ready` after a recap has been saved and verified. Its attributes include `scope` (`home` or `user`) and `period` (`start`, `end`, `timezone`). |
+| `event.ha_wrapped_recap` | Emits `recap_ready` after a recap has been saved and verified. Its attributes include `scope` (`home` or `user`) and `period` (`start`, `end`, `timezone`). |
 
 These push updates do not poll the recorder. Cancellation returns the status to `idle`; failures
 show `error` and preserve the previous completion time. After a reload, status starts at `idle`

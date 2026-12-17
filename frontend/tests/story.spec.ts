@@ -315,3 +315,46 @@ test("playback holds its place while the page or card is out of sight", async ({
   await page.clock.fastForward(6100);
   await showing("Your biggest energy users");
 });
+
+test("More options is a disclosure that moves focus in and back out", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  const more = page.getByRole("button", { name: "More options", exact: true });
+  await expect(more).not.toHaveAttribute("aria-haspopup");
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("button", { name: "Share image", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(more).toBeFocused();
+});
+
+test("the live region announces the position and the card headline", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  const live = page.locator("ha-wrapped-story [aria-live]");
+  await expect(live).toHaveText(/^1 \/ \d+: Your Home Wrapped$/);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(live).toHaveText(/^2 \/ \d+: Electricity from the grid$/);
+});
+
+test("turning on reduced motion mid count shows the final metric", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/preview.html");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  const value = page.locator("ha-wrapped-story .metric .value").first();
+  await expect(value).toBeVisible();
+  await page.clock.runFor(100);
+  await openMenu(page);
+  await page.getByRole("checkbox", { name: "Reduced motion" }).check();
+  await page.clock.runFor(50);
+  const shown = await value.textContent();
+  await page.clock.runFor(3000);
+  await expect(value).toHaveText(shown ?? "");
+});

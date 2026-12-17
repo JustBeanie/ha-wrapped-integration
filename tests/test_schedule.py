@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import date, datetime
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.auth.models import User
@@ -33,7 +34,7 @@ from custom_components.ha_wrapped.schedule import ScheduleStorage, due_phase
     ],
 )
 def test_due_phase_uses_home_timezone_and_exact_boundary(instant, timezone, expected) -> None:
-    phase = due_phase(datetime.fromisoformat(instant), timezone)
+    phase = due_phase(datetime.fromisoformat(instant), ZoneInfo(timezone))
     assert (phase[:2] if phase else None) == expected
 
 

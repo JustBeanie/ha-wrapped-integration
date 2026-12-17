@@ -16,7 +16,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from ._compat import vol
 from .const import ENGINE_REVISION, SCOPES
 from .helpers import InvalidRequestError, async_resolve_key, default_year, loaded_entry
-from .models import AlreadyRunningError, Job, WrappedConfigEntry
+from .models import AlreadyRunningError, Job, Settings, WrappedConfigEntry
 from .narration import build_request
 from .notifications_api import async_register as async_register_notifications
 from .permissions import (
@@ -33,6 +33,7 @@ ERR_NOT_LOADED = "not_loaded"
 ERR_ALREADY_RUNNING = "already_running"
 
 MESSAGES = {
+    "storage_error": "The saved Wrapped could not be read. Try again.",
     "privacy_changed": "The privacy settings changed. Refresh and try again.",
     "invalid_period": "Choose a valid month or up to one year of dates through today.",
     "home_admin_only": "Home Wrapped is only available to administrators.",
@@ -97,6 +98,8 @@ def ws_info(
     if (entry := _entry_or_error(hass, connection, msg["id"])) is None:
         return
     settings = entry.runtime_data.settings
+    # Runtime settings fold in personal opt-outs; this flag reports the admin's list alone.
+    admin_excluded = Settings.from_options(entry.options).excluded_users
     user = connection.user
     connection.send_result(
         msg["id"],
@@ -110,7 +113,7 @@ def ws_info(
             "user_opted_out": user.id in entry.runtime_data.jobs.privacy.opted_out,
             "privacy_revision": entry.runtime_data.jobs.privacy.revision,
             "can_set_privacy": eligible_user(user),
-            "user_excluded_by_admin": user.id in entry.options.get("excluded_users", []),
+            "user_excluded_by_admin": user.id in admin_excluded,
         },
     )
 
@@ -147,6 +150,9 @@ async def ws_recap_get(
         check_view(user, entry.runtime_data.settings, key)
     except PermissionDeniedError as err:
         connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
+        return
+    except (OSError, HomeAssistantError):
+        connection.send_error(msg["id"], "storage_error", MESSAGES["storage_error"])
         return
     connection.send_result(msg["id"], {"recap": recap.as_dict() if recap else None})
 
@@ -317,6 +323,9 @@ async def ws_narration_preview(
         return
     except PermissionDeniedError as err:
         connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, MESSAGES[err.reason])
+        return
+    except (OSError, HomeAssistantError):
+        connection.send_error(msg["id"], "storage_error", MESSAGES["storage_error"])
         return
     request = (
         build_request(recap.cards, key.scope, settings.ai_tone, settings.ai_include_names)

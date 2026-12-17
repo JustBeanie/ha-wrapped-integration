@@ -685,8 +685,11 @@ var Ye = class extends N {
       }
     `];
 	}
+	connectedCallback() {
+		super.connectedCallback(), this._connection || this.requestUpdate();
+	}
 	disconnectedCallback() {
-		super.disconnectedCallback(), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._connection = void 0;
+		super.disconnectedCallback(), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._owner = "", this._connection = void 0;
 	}
 	static getStubConfig() {
 		return {
@@ -1486,7 +1489,7 @@ var ot = {
 			n.is_admin && this._refreshStatus();
 		}).catch((e) => {
 			this.hass?.user.id === t && (this._error = P(e));
-		}), this._unsubscribe?.then((e) => e()), this._unsubscribe = Ie(e, () => {
+		}), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = Ie(e, () => {
 			n() && this._view === "status" && this._info?.is_admin && this._refreshStatus();
 		}, () => {
 			n() && this._refreshPrivacy();
@@ -2622,6 +2625,9 @@ var Rt = (e) => new Promise((t, n) => {
 	async open(e) {
 		this.card = e, this._grid = e.visual === "summary_grid", this._names = !1, await this.updateComplete, this.renderRoot.querySelector("dialog")?.showModal(), await this._draw();
 	}
+	disconnectedCallback() {
+		super.disconnectedCallback(), this._close();
+	}
 	_close() {
 		this.renderRoot.querySelector("dialog")?.close(), this._drawing += 1, this._url && URL.revokeObjectURL(this._url), this._url = "", this._blob = void 0;
 	}
@@ -2892,6 +2898,9 @@ var nn = class e extends N {
 	}
 	_reset() {
 		this._abort?.abort(), this._abort = void 0, this._url && URL.revokeObjectURL(this._url), this._url = "", this._blob = void 0, this._stage = "idle", this._progress = 0, this._error = "", this._saved = "";
+	}
+	disconnectedCallback() {
+		super.disconnectedCallback(), this._reset();
 	}
 	_close() {
 		this.renderRoot.querySelector("dialog")?.close(), this._reset();
@@ -3300,6 +3309,14 @@ var nn = class e extends N {
         flex: 0 0 auto;
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       .segments {
         flex: 1;
@@ -3726,7 +3743,7 @@ var nn = class e extends N {
 			minimumFractionDigits: i
 		}), o = Math.abs(t) >= 1e4, s = performance.now(), c = (e) => {
 			let i = Math.min(1, (e - s) / an);
-			if (i >= 1 || !n.isConnected) {
+			if (i >= 1 || !n.isConnected || this._still) {
 				n.data = r;
 				return;
 			}
@@ -3747,6 +3764,11 @@ var nn = class e extends N {
 	}
 	_toggle() {
 		this._still || (this._index === this.cards.length - 1 && (this._direction = -1, this._index = 0), this._playing = !this._playing);
+	}
+	_openMenu() {
+		this._menu = !0, this.updateComplete.then(() => {
+			this.renderRoot.querySelector(".menu > button, .menu input")?.focus();
+		});
 	}
 	_closeMenu() {
 		this._menu = !1, this.updateComplete.then(() => {
@@ -3838,7 +3860,9 @@ var nn = class e extends N {
               ></i>`))}
         </div>
         <span aria-live="polite"
-          >${this._index + 1} / ${this.cards.length}</span
+          >${this._index + 1} / ${this.cards.length}<span class="sr-only"
+            >: ${e.headline}</span
+          ></span
         >
       </div>
       ${vt(this._index, this._surface(e))}
@@ -3893,10 +3917,9 @@ var nn = class e extends N {
         class="more"
         aria-label="More options"
         title="More options"
-        aria-haspopup="true"
         aria-expanded=${this._menu ? "true" : "false"}
         @click=${() => {
-			this._menu ? this._closeMenu() : this._menu = !0;
+			this._menu ? this._closeMenu() : this._openMenu();
 		}}
       >
         ${on(Q.more)}
