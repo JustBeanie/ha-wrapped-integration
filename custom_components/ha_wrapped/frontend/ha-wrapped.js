@@ -1470,7 +1470,7 @@ var at = {
     `];
 	}
 	connectedCallback() {
-		super.connectedCallback(), this._hashChanged(), window.addEventListener("hashchange", this._hashChanged);
+		super.connectedCallback(), this._hashChanged(), window.addEventListener("hashchange", this._hashChanged), this._connection || this.requestUpdate();
 	}
 	disconnectedCallback() {
 		super.disconnectedCallback(), window.removeEventListener("hashchange", this._hashChanged), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._connection = void 0, this._statusEpoch++;
