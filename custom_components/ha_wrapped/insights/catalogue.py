@@ -103,6 +103,35 @@ def media_sources(ctx: PeriodContext) -> list[Fact]:
     )
 
 
+def heating_cooling_hours(ctx: PeriodContext) -> list[Fact]:
+    """Add reported heating and cooling time; idle, off and unknown actions never count."""
+    totals = {
+        action: sum(
+            item.seconds.get(action, 0.0)
+            for item in ctx.inputs.activity.values()
+            if item.entity_id.startswith("climate.")
+        )
+        / 3600
+        for action in ("heating", "cooling")
+    }
+    return activity_fact(
+        ctx,
+        "heating_cooling_hours",
+        sum(totals.values()),
+        "hours",
+        "Recorded heating and cooling hours",
+        ranking=[
+            {"label": action.capitalize(), "value": hours}
+            for action, hours in sorted(totals.items(), key=lambda row: (-row[1], row[0]))
+            if hours > 0
+        ],
+        heating_hours=totals["heating"],
+        cooling_hours=totals["cooling"],
+        method="Time thermostats reported an HVAC action of heating or cooling, summed "
+        "across thermostats. Idle, off, fan-only and unknown time is excluded.",
+    )
+
+
 def automation_cadence(ctx: PeriodContext) -> list[Fact]:
     """Report the highest observed daily trigger count, without claiming reliability."""
     days = ctx.inputs.event_days.get("automation_triggered", {})
@@ -582,6 +611,7 @@ CATALOGUE_INSIGHTS = tuple(
         ("peak_power", "energy", Capability.STATISTICS, peak_power),
         ("utility_totals", "energy", Capability.STATISTICS, utility_totals),
         ("room_temperature_extremes", "comfort", Capability.STATISTICS, room_temperature_extremes),
+        ("heating_cooling_hours", "comfort", Capability.ACTIVITY, heating_cooling_hours),
         ("areas_created", "devices", Capability.REGISTRIES, areas_created),
         ("home_firsts", "devices", Capability.REGISTRIES, home_firsts),
         ("recording_time", "system", Capability.SYSTEM_HISTORY, recording_time),

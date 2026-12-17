@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 import pytest
 
+from custom_components.ha_wrapped.engine.redact import share
 from custom_components.ha_wrapped.engine.types import Coverage, EntityActivity, Skip, Statistic
 from custom_components.ha_wrapped.insights.catalogue import (
     CATALOGUE_INSIGHTS,
@@ -23,6 +24,7 @@ from custom_components.ha_wrapped.insights.catalogue import (
     biggest_energy_month,
     coffee_cycles,
     doorbell_rings,
+    heating_cooling_hours,
     lights_on_hours,
     media_sources,
     motion_per_area,
@@ -102,6 +104,36 @@ def test_activity_cards_do_not_invent_absent_days_or_source_labels() -> None:
     assert coffee_cycles(ctx)[0].value == 5
     ctx.inputs.activity["vacuum.robot"].cleaning_complete = False
     assert not vacuum_runs(ctx)
+
+
+def test_heating_and_cooling_hours_count_only_reported_actions() -> None:
+    ctx = activity_context()
+    ctx.inputs.activity_coverage = Coverage(START, ctx.period.end, None, "Fixture observations")
+    ctx.inputs.activity_sources = ("S3",)
+    ctx.inputs.activity = {
+        "climate.hall": EntityActivity(
+            "climate.hall", "Private hall", seconds={"heating": 3 * 3600, "cooling": 1800}
+        ),
+        "climate.loft": EntityActivity("climate.loft", "Loft", seconds={"heating": 3600}),
+        # A switch named like a heater is not a thermostat action.
+        "switch.heater": EntityActivity("switch.heater", "Heater", seconds={"heating": 9000}),
+    }
+    fact = heating_cooling_hours(ctx)[0]
+    assert fact.value == 4.5
+    assert fact.unit == "hours"
+    assert fact.label == "Recorded heating and cooling hours"
+    assert fact.details["heating_hours"] == 4
+    assert fact.details["cooling_hours"] == 0.5
+    assert fact.details["ranking"] == [
+        {"label": "Heating", "value": 4},
+        {"label": "Cooling", "value": 0.5},
+    ]
+    assert share(fact, "comfort") == {"headline": fact.label, "rows": ["Heating", "Cooling"]}
+    text = f"{fact.label} {fact.details['method']}".lower()
+    assert not any(word in text for word in ("cost", "comfort", "kwh", "saved"))
+    ctx.inputs.activity["climate.hall"].seconds = {"heat": 7200, "idle": 3600}
+    ctx.inputs.activity["climate.loft"].seconds = {"off": 3600}
+    assert not heating_cooling_hours(ctx)  # Modes, idle and off are never run time.
 
 
 async def test_missing_sources_omit_every_additional_card() -> None:

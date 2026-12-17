@@ -219,3 +219,71 @@ async def test_vacuum_pause_resume_does_not_start_another_run(
     data = encode(ctx, SourcePolicy())
     reduce_activity(restored, data, SourcePolicy(), {})
     assert restored.inputs.activity["vacuum.robot"].cleaning_starts == 2
+
+
+def seed_climate(engine: Engine) -> None:
+    """Seed a thermostat whose mode (state) and action (attribute) disagree, with canaries."""
+    actions = {
+        9960: {"hvac_action": "heating", "friendly_name": "Private hall"},
+        9961: {"hvac_action": "idle"},
+        9962: {"hvac_action": "cooling"},
+        9963: {"hvac_action": "fan"},
+        9964: {"temperature": 21},
+    }
+    timeline = [
+        (-1, "heat", 9960),  # Boundary state: heating from the period start.
+        (1, "heat", 9961),
+        (2, "cool", 9962),
+        (3, "off", 9962),  # A stale action on a thermostat switched off does not count.
+        (4, "fan_only", 9963),
+        (5, "heat", 9964),  # No action reported: unknown, never heating.
+        (5.5, "unavailable", 9960),
+        (6, "heat", 9960),
+    ]
+    with engine.begin() as conn:
+        conn.execute(
+            StateAttributes.__table__.insert(),
+            [
+                {"attributes_id": key, "shared_attrs": json.dumps(value)}
+                for key, value in actions.items()
+            ],
+        )
+        conn.execute(
+            StatesMeta.__table__.insert(), {"metadata_id": 9960, "entity_id": "climate.hall"}
+        )
+        for index, (hour, state, attributes) in enumerate(timeline):
+            conn.execute(
+                States.__table__.insert(),
+                {
+                    "state_id": 9960 + index,
+                    "metadata_id": 9960,
+                    "state": state,
+                    "old_state_id": 9959 + index if index else None,
+                    "last_updated_ts": START.timestamp() + hour * 3600,
+                    "attributes_id": attributes,
+                },
+            )
+
+
+async def test_climate_hvac_action_becomes_heating_and_cooling_seconds(
+    hass: HomeAssistant, recorder_mock: Recorder
+) -> None:
+    await seed(recorder_mock, hass)
+    assert recorder_mock.engine is not None
+    await recorder_mock.async_add_executor_job(partial(seed_climate, recorder_mock.engine))
+    ctx = activity_context()
+    policy = SourcePolicy()
+    await ActivityProvider(hass, policy, capture=True).collect(ctx)
+    climate = ctx.inputs.activity["climate.hall"]
+    # Heating 00:00-01:00 and 06:00-08:00; cooling 02:00-03:00. Modes never count.
+    assert climate.seconds == {"heating": 3 * 3600, "cooling": 3600}
+    assert "Private hall" not in json.dumps(encode(ctx, policy))
+    restored = activity_context()
+    reduce_activity(restored, encode(ctx, policy), policy, {})
+    assert restored.inputs.activity["climate.hall"].seconds == climate.seconds
+    hass.states.async_set("climate.hall", "heat", {"hvac_action": "heating"})
+    fallback = activity_context()
+    with patch.object(recorder_mock, "schema_version", 999):
+        await ActivityProvider(hass).collect(fallback)
+    assert not fallback.inputs.activity["climate.hall"].seconds
+    assert "heating or cooling" in fallback.inputs.unavailable["S3.climate"]

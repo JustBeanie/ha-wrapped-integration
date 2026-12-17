@@ -81,7 +81,10 @@ Narration only rewrites wording. The plain story is always generated first and a
 Selected temperature placements produce separate indoor/outdoor extreme cards with high/low
 rooms, sensors and home-local dates. Celsius, Fahrenheit and Kelvin readings are compared in °C.
 The lists do not infer placement from names, and sensor moves during a past period are not
-tracked. Eligible selections replace the mixed, unclassified temperature card. A placement
+tracked. Outdoor sensors also give a **hottest day** card: the local day with the highest mean
+outdoor temperature, with how many changes the home recorded that day. Without an outdoor
+sensor that card is skipped; it never uses your location or a weather entity. Eligible
+selections replace the mixed, unclassified temperature card. A placement
 change invalidates cached recaps; regenerate the period to apply the new choices. Exclusions
 still take priority, and selected entity IDs are redacted from diagnostics.
 
