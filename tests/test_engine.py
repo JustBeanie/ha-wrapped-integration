@@ -249,7 +249,7 @@ async def test_recorder_golden_stories(
     days: int,
 ) -> None:
     """Read synthetic SQLite through real HA statistics helpers and snapshot the story."""
-    hass.config.time_zone = "UTC"
+    await hass.config.async_set_time_zone("UTC")
     # A live entity display-unit override must not alter the persisted meter's arithmetic.
     hass.states.async_set("sensor.grid", "1", {"unit_of_measurement": "MWh"})
     assert recorder_mock.engine is not None
@@ -444,7 +444,7 @@ async def test_statistics_only_home_recap_survives_reload(
     setup_integration: MockConfigEntry,
 ) -> None:
     """Prove M2's exit check through the production job, recorder and storage path."""
-    hass.config.time_zone = "UTC"
+    await hass.config.async_set_time_zone("UTC")
     assert recorder_mock.engine is not None
     await recorder_mock.async_add_executor_job(partial(seed_database, recorder_mock.engine))
     key = RecapKey("home", 2025)
