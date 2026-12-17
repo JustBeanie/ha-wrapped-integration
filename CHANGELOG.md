@@ -13,6 +13,9 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Added
 
+- Grid import, export and solar totals are compared with the same window last year when both
+  years have at least 90% statistics coverage, so the **Energy Saver** personality can now be
+  awarded. Without a full prior year the comparison is skipped with a reason (#120).
 - **Home Wrapped:** three new cards. **Gatekeeper** ranks lock unlocks and garage-door
   openings, with the top lock and the top garage door shown separately. **Phantom load** shows
   the standby power floor: the quietest adjacent recorded hour of grid import, in watts.
