@@ -13,6 +13,7 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Added
 
+- **Read aloud:** an optional, off-by-default ⋯ More options toggle that narrates each card with the browser's own speech engine (no TTS entities or HA services), following next, previous, pause and auto-advance (#141).
 - **Home Wrapped:** three new cards. **Gatekeeper** ranks lock unlocks and garage-door
   openings, with the top lock and the top garage door shown separately. **Phantom load** shows
   the standby power floor: the quietest adjacent recorded hour of grid import, in watts.
