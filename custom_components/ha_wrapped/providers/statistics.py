@@ -78,14 +78,14 @@ def statistic_kind(unit: str, device_class: str, statistic_id: str) -> str:
 
 def prior_year(period: Period) -> Period:
     """Shift a window back one year on the home's local calendar (29 February -> 28th)."""
-    zone = ZoneInfo(period.timezone)
+    zone = period.zone
 
     def back(moment: datetime) -> datetime:
         local = moment.astimezone(zone)
         day = 28 if (local.month, local.day) == (FEBRUARY, LEAP_DAY) else local.day
         return local.replace(year=local.year - 1, day=day).astimezone(UTC)
 
-    return Period(back(period.start), back(period.end), period.timezone)
+    return Period(back(period.start), back(period.end), period.zone)
 
 
 class StatisticsProvider:

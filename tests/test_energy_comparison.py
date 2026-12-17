@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import Recorder
 from homeassistant.components.recorder.db_schema import Statistics
@@ -118,22 +119,22 @@ def test_meters_without_preferences_are_not_compared() -> None:
 @pytest.mark.parametrize(
     ("period", "expected"),
     [
-        (Period(START, END, "UTC"), PRIOR),
+        (Period(START, END, UTC), PRIOR),
         (
-            Period(datetime(2024, 2, 29, tzinfo=UTC), datetime(2024, 3, 1, tzinfo=UTC), "UTC"),
-            Period(datetime(2023, 2, 28, tzinfo=UTC), datetime(2023, 3, 1, tzinfo=UTC), "UTC"),
+            Period(datetime(2024, 2, 29, tzinfo=UTC), datetime(2024, 3, 1, tzinfo=UTC), UTC),
+            Period(datetime(2023, 2, 28, tzinfo=UTC), datetime(2023, 3, 1, tzinfo=UTC), UTC),
         ),
         (
             # Local midnight in Sydney (UTC+11 in January both years).
             Period(
                 datetime(2025, 12, 31, 13, tzinfo=UTC),
                 datetime(2026, 12, 31, 13, tzinfo=UTC),
-                "Australia/Sydney",
+                ZoneInfo("Australia/Sydney"),
             ),
             Period(
                 datetime(2024, 12, 31, 13, tzinfo=UTC),
                 datetime(2025, 12, 31, 13, tzinfo=UTC),
-                "Australia/Sydney",
+                ZoneInfo("Australia/Sydney"),
             ),
         ),
     ],
@@ -174,7 +175,7 @@ async def test_recorder_fixture_reads_prior_year(
     hass: HomeAssistant, recorder_mock: Recorder, prior_year_seeded: bool
 ) -> None:
     """Real recorder reads: a full 2024 enables the comparison; without it, a reason."""
-    hass.config.time_zone = "UTC"
+    await hass.config.async_set_time_zone("UTC")
     assert recorder_mock.engine is not None
     engine = recorder_mock.engine
     if prior_year_seeded:

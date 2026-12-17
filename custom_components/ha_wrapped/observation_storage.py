@@ -30,6 +30,50 @@ def allows_snapshot(snapshot: dict[str, Any], policy: SourcePolicy) -> bool:
     )
 
 
+def _is_event_list(value: object) -> bool:
+    return isinstance(value, list) and all(
+        isinstance(item, dict) and isinstance(item.get("id"), str) for item in value
+    )
+
+
+def _checked_root(root: object) -> dict[str, Any] | None:
+    """Reject a corrupt index instead of letting a KeyError or TypeError escape setup."""
+    if root is None:
+        return None
+    pending = root.get("pending") if isinstance(root, dict) else None
+    if (
+        not isinstance(root, dict)
+        or not isinstance(root.get("started"), str)
+        or not isinstance(root.get("version"), str)
+        or not isinstance(root.get("years"), list)
+        or not all(type(year) is int for year in root["years"])
+        or "pending" not in root
+        or not (
+            pending is None
+            or (
+                isinstance(pending, dict)
+                and all(isinstance(pending.get(key), str) for key in ("id", "when", "from", "to"))
+            )
+        )
+    ):
+        raise ValueError("Corrupt live observation index")
+    return root
+
+
+def _checked_year(data: object) -> dict[str, Any] | None:
+    """Reject a corrupt year file; its events can't be appended to or read safely."""
+    if data is None:
+        return None
+    if (
+        not isinstance(data, dict)
+        or not _is_event_list(data.get("versions"))
+        or not _is_event_list(data.get("removals"))
+        or not isinstance(data.get("limited"), bool)
+    ):
+        raise ValueError("Corrupt live observation year file")
+    return data
+
+
 class ObservationStorage:
     """Load only requested years; never infer past changes from a present-day registry."""
 
@@ -44,10 +88,16 @@ class ObservationStorage:
     def _year(self, year: int) -> Store[dict[str, Any]]:
         return Store(self.hass, 1, f"{DOMAIN}/{self.entry_id}/observations/{year}")
 
+    async def _load_root(self) -> dict[str, Any] | None:
+        return _checked_root(await self._index.async_load())
+
+    async def _load_year(self, store: Store[dict[str, Any]]) -> dict[str, Any] | None:
+        return _checked_year(await store.async_load())
+
     async def start(self, version: str, now: datetime) -> None:
         """Establish a baseline, or durably record an observed version transition once."""
         async with self._lock:
-            root = await self._index.async_load()
+            root = await self._load_root()
             if root is None:
                 await self._index.async_save(
                     {"started": now.isoformat(), "version": version, "years": [], "pending": None}
@@ -72,7 +122,7 @@ class ObservationStorage:
         if pending is None:
             return
         year = datetime.fromisoformat(pending["when"]).year
-        data = await self._year(year).async_load() or {
+        data = await self._load_year(self._year(year)) or {
             "versions": [],
             "removals": [],
             "limited": False,
@@ -93,14 +143,18 @@ class ObservationStorage:
     async def record_removal(self, when: datetime, snapshot: dict[str, Any]) -> None:
         """Persist an observed removal; discover the year before committing its data."""
         async with self._lock:
-            root = await self._index.async_load()
+            root = await self._load_root()
             if root is None:
                 return
             if when.year not in root["years"]:
                 root = {**root, "years": sorted([*root["years"], when.year])}
                 await self._index.async_save(root)
             store = self._year(when.year)
-            data = await store.async_load() or {"versions": [], "removals": [], "limited": False}
+            data = await self._load_year(store) or {
+                "versions": [],
+                "removals": [],
+                "limited": False,
+            }
             identity = f"{when.isoformat()}:{snapshot['device']}"
             if not any(item["id"] == identity for item in data["removals"]):
                 self._append(

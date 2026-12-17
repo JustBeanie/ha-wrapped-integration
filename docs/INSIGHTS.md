@@ -3,7 +3,11 @@
 M2 generates Home Wrapped from long-term statistics and optional in-memory sources. Each fact
 contains its source IDs, query period, observed coverage, value and unit. Unavailable insights
 appear under `skipped` with a reason; missing data never becomes a fabricated zero or an estimate
-of a whole year. Personal insights and daily retained evidence are described below.
+of a whole year. The reason is `Missing capabilities: …` when a required source is absent, or the
+specific reason an insight reports by raising `Skip(key)` with a key from `SKIP_REASONS` in
+`engine/types.py` (for example `import_meters_missing` for `biggest_energy_month` or
+`automation_too_few_days` for the automation rankings). Any other empty result, or an unknown key,
+keeps the generic "Insufficient matching data or coverage for this period." Personal insights and daily retained evidence are described below.
 
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
@@ -138,7 +142,9 @@ Live system and registry observations add two further Home plugins:
 | `devices_removed` | Eligible device-registry removal events observed while collection was enabled | S13 | Retains minimal source identifiers for later exclusions; current registry inventory cannot reconstruct earlier removals |
 | `core_version_changes` | Changes between Core versions observed at startup, including downgrades | S13 | First observation establishes a baseline; intermediate unseen versions and exact installation times are unknown |
 
-The live journal starts after successful frontend setup and follows **Keep nightly rollups**.
+The live journal starts in the background after successful frontend setup, so loading it and
+scanning the device registry never delays setup, and it follows **Keep nightly rollups**. A
+corrupt index or year file pauses collection with an initialization error; the entry still loads.
 It uses registry event listeners, with no polling. Disabling collection or unloading removes
 listeners; already-started publications finish before entry task cancellation. Facts do not
 backfill events or versions into years preceding collection. A write-ahead Core baseline and
@@ -202,8 +208,8 @@ also invalidate cached recaps.
 
 ## Daily retained evidence (S12)
 
-Completed local days are reduced at 00:05, with retained-history backfill on setup and catch-up
-on restart. A daily file stores per-entity actor/cause/hour counts, opening counts, first/latest
+Completed local days are reduced at 00:05, with retained-history backfill and catch-up once Home
+Assistant has started (not while it is still booting). A daily file stores per-entity actor/cause/hour counts, opening counts, first/latest
 action bounds, durations and allowlisted event counts. Owned presence and phone activity retain
 only known-duration reductions and boundary metadata needed to join contiguous away observations.
 There are no event/task titles, coordinates, raw state rows or context identifiers in these files.
