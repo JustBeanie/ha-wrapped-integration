@@ -8,6 +8,9 @@ All notable changes to HA Wrapped. The format follows
 
 ### Added
 
+- **Read aloud:** an optional, off-by-default ⋯ More options toggle that narrates each card with the
+  browser's own speech engine (no TTS entities or HA services), following next, previous, pause and
+  auto-advance (#141).
 - **Insights:** *Your home's firsts this year* dates the first device, integration and area added
   in the period (#124).
 - **Insights:** *Updates installed* counts `update.*` entities turning off with a changed
@@ -31,6 +34,20 @@ All notable changes to HA Wrapped. The format follows
 
 - The Wrapped sidebar panel keeps getting live updates when Home Assistant detaches and
   reattaches it, instead of going quiet until a reload (#137).
+
+### Changed
+
+- **Faster loading:** the share and video dialogs and the card editor now load on first use instead
+  of shipping in the main bundle, which drops from 145 kB to 117 kB (36.6 to 30.1 kB gzipped).
+  `ha-wrapped.js` is now a small entry beside content-hashed chunk files (#136).
+- **Skip reasons:** Gatekeeper, Phantom load, Door left open, Weekend house, Weekend you, Door Dash
+  and Checklist Champion now say why they were skipped, such as several grid import meters, saved
+  days from before unlocks or arrivals were tracked, or too few observed weekend days.
+
+### Fixed
+
+- High contrast (forced colors) mode keeps story progress segments, chart bars, summary tiles,
+  badges and focus rings visible, drawn with system colors and borders (#117).
 
 ## [1.2.0] - 2026-12-17
 

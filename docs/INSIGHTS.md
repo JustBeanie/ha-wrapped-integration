@@ -6,8 +6,11 @@ appear under `skipped` with a reason; missing data never becomes a fabricated ze
 of a whole year. The reason is `Missing capabilities: …` when a required source is absent, or the
 specific reason an insight reports by raising `Skip(key)` with a key from `SKIP_REASONS` in
 `engine/types.py` (for example `import_meters_missing` for `biggest_energy_month` or
-`automation_too_few_days` for the automation rankings). Any other empty result, or an unknown key,
-keeps the generic "Insufficient matching data or coverage for this period." Personal insights and daily retained evidence are described below.
+`automation_too_few_days` for the automation rankings; `phantom_load` reports
+`grid_meter_not_configured`, `grid_meters_multiple`, `grid_floor_hours_missing` or
+`grid_floor_zero`, and `weekend_house` reports `weekend_too_few_days`). Any other empty result, or
+an unknown key, keeps the generic "Insufficient matching data or coverage for this period."
+Personal insights and daily retained evidence are described below.
 
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
