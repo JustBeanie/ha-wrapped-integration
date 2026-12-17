@@ -360,7 +360,7 @@ async def test_timed_out_provider_cannot_publish_partial_facts(
     key = RecapKey("home", 2025)
     previous = Recap(key, datetime(2026, 1, 1, tzinfo=UTC), 1)
     await jobs._storage.save(previous)
-    ready_before = hass.states.get("event.ha_wrapped").state
+    ready_before = hass.states.get("event.ha_wrapped_recap").state
 
     async def partial(_self: ActivityProvider, context: PeriodContext) -> None:
         context.inputs.activity["light.private_name"] = EntityActivity(
@@ -373,5 +373,5 @@ async def test_timed_out_provider_cannot_publish_partial_facts(
         await jobs.async_wait_stopped()
     assert job.state is JobState.ERROR
     assert await jobs._storage.get(key) == previous
-    assert hass.states.get("event.ha_wrapped").state == ready_before
+    assert hass.states.get("event.ha_wrapped_recap").state == ready_before
     assert "private_name" not in caplog.text

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -39,7 +40,7 @@ async def _recap(hass: HomeAssistant, entry: MockConfigEntry, key: RecapKey) -> 
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
-async def _upload(client: Any, data: bytes = PNG, mime: str = "image/png", **query: str) -> Any:
+async def _upload(client: Any, data: Any = PNG, mime: str = "image/png", **query: str) -> Any:
     params = {"scope": "home", "year": "2025", "title": "Energy", **query}
     return await client.post(
         "/api/ha_wrapped/media", params=params, data=data, headers={"Content-Type": mime}
@@ -85,7 +86,7 @@ async def test_home_items_follow_home_visibility(
     served = await admin.get(saved["url"])
     assert served.status == HTTPStatus.OK
     assert await served.read() == PNG
-    assert served.headers["Cache-Control"] == "private, max-age=3600"
+    assert served.headers["Cache-Control"] == "private, no-cache"
 
     # Home Wrapped is admin-only by default: a regular user sees and fetches nothing.
     reader = await hass_ws_client(hass, hass_read_only_access_token)
@@ -198,6 +199,27 @@ async def test_regular_users_cannot_file_into_home_and_size_is_capped(
     assert response.status == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
     for data, mime in ((WEBM, "video/webm"), (MP4, "video/mp4")):
         assert (await _upload(admin, data, mime)).status == HTTPStatus.OK
+
+
+async def test_bodies_without_a_length_are_capped_while_read(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    await _recap(hass, setup_integration, RecapKey("home", 2025))
+    admin = await hass_client()
+
+    async def chunked(data: bytes) -> AsyncIterator[bytes]:
+        """Stream the body so the request carries no Content-Length."""
+        for start in range(0, len(data), 8):
+            yield data[start : start + 8]
+
+    with patch.dict(media_library.MEDIA_TYPES, {"image/png": (PNG[:8], 0, ".png", 10)}):
+        response = await _upload(admin, chunked(PNG))
+    assert response.status == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+    assert (await response.json())["error"] == "too_large"
+    assert (await _upload(admin, chunked(PNG))).status == HTTPStatus.OK
+    assert len(await setup_integration.runtime_data.jobs.media.async_items()) == 1
 
 
 async def test_oldest_items_beyond_the_cap_are_removed(

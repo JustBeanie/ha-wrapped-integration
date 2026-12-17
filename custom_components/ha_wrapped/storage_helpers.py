@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 import json
+import operator
 from typing import Any
 
 from homeassistant.core import CoreState
@@ -34,5 +35,7 @@ class VerifiedStore[T: Mapping[str, Any] | Sequence[Any]](Store[T]):
         reloaded: Store[T] = Store(
             self.hass, self.version, self.key, minor_version=self.minor_version
         )
-        if await reloaded.async_load() != expected:
+        loaded = await reloaded.async_load()
+        # A whole year of recaps is large: compare off the event loop.
+        if await self.hass.async_add_executor_job(operator.ne, loaded, expected):
             raise OSError("Wrapped storage write could not be verified")

@@ -92,6 +92,16 @@ class _RejectedError(Exception):
         self.status, self.reason = status, reason
 
 
+async def _async_read_capped(request: web.Request, cap: int) -> bytes:
+    """Read the body, stopping as soon as it outgrows the cap (chunked bodies have no length)."""
+    data = bytearray()
+    async for chunk in request.content.iter_any():
+        data += chunk
+        if len(data) > cap:
+            raise _RejectedError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too_large")
+    return bytes(data)
+
+
 async def _async_upload_key(
     hass: HomeAssistant, entry: WrappedConfigEntry, user: User, request: web.Request
 ) -> RecapKey:
@@ -143,7 +153,7 @@ class MediaUploadView(HomeAssistantView):
                 key,
                 request.query.get("title", ""),
                 request.content_type,
-                await request.read(),
+                await _async_read_capped(request, MEDIA_TYPES[request.content_type][3]),
                 names=request.query.get("names") == "1",
             )
         except _RejectedError as err:
@@ -160,7 +170,7 @@ class MediaUploadView(HomeAssistantView):
 
 
 class MediaItemView(HomeAssistantView):
-    """GET one saved file; signed paths (for casting) authenticate as the signer."""
+    """GET one saved file; core's auth middleware verifies signed paths before this runs."""
 
     url = MEDIA_URL + "/{item_id}"
     name = "api:ha_wrapped:media:item"
@@ -177,7 +187,7 @@ class MediaItemView(HomeAssistantView):
             entry.runtime_data.jobs.media.path(item),
             headers={
                 "Content-Type": item.mime,
-                "Cache-Control": "private, max-age=3600",
+                "Cache-Control": "private, no-cache",
                 "X-Content-Type-Options": "nosniff",
             },
         )
