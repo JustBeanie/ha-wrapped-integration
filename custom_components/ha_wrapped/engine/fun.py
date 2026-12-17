@@ -23,6 +23,7 @@ HIGH_CO2_PPM = 1_500
 BIG_SPIKE_W = 2_000
 BIG_SWING_C = 30
 DRY_HUMIDITY = 25
+WEEKEND_SWING = 1.3
 STEP_METRES = 0.75  # A typical adult stride; the line says "about".
 
 
@@ -183,6 +184,33 @@ def _my_calendar(fact: Fact) -> str | None:
     return f"{_count(fact.value)} events on the calendar. Busy, busy."
 
 
+def _my_weekend(fact: Fact) -> str | None:
+    if fact.value >= 50:  # noqa: PLR2004
+        tail = "Weekends are when the real work happens."
+    elif fact.value > 100 * 2 / 7:
+        tail = "You save a little extra for Saturdays."
+    else:
+        tail = "Weekdays keep you busy; weekends are for rest."
+    return f"{_count(fact.value)}% of your changes landed on a weekend. {tail}"
+
+
+def _my_door_dash(fact: Fact) -> str | None:
+    minutes = fact.details.get("fastest_turnaround_minutes")
+    if isinstance(minutes, (int, float)):
+        return (
+            f"Through the door {_count(fact.value)} times. "
+            f"Fastest turnaround: {_count(minutes)} minutes. Forgot your keys?"
+        )
+    return f"Through the door {_count(fact.value)} times. Welcome home, every time."
+
+
+def _my_checklist_champion(fact: Fact) -> str | None:
+    streak = fact.details.get("longest_streak")
+    if isinstance(streak, int) and streak >= 2:  # noqa: PLR2004
+        return f"{_count(fact.value)} to-dos ticked off, with a {_count(streak)}-day streak."
+    return f"{_count(fact.value)} to-dos ticked off. So satisfying."
+
+
 def _co2(fact: Fact) -> str | None:
     if fact.value >= HIGH_CO2_PPM:
         return "Maybe crack a window next time."
@@ -215,6 +243,34 @@ def _energy(fact: Fact) -> str | None:
     return f"About {_count(daily)} kWh a day{since(fact)}."
 
 
+def _gatekeeper(fact: Fact) -> str | None:
+    if fact.details.get("kind") == "garage":
+        return f"Up and down {_count(fact.value)} times. The garage door earned its keep."
+    if (daily := _per_day(fact)) is None:
+        return None
+    return f"About {_count(daily)} unlocks a day{since(fact)}. Busy front door."
+
+
+def _phantom_load(fact: Fact) -> str | None:
+    daily = fact.value * HOURS_PER_DAY / 1000
+    return f"Even with everything off: about {_count(daily)} kWh a day, just idling."
+
+
+def _door_left_open(fact: Fact) -> str | None:
+    days = fact.value / HOURS_PER_DAY
+    if days >= 1:
+        return f"Open for {_count(days)} days straight. Were you born in a barn?"
+    return f"{_count(fact.value)} hours open in one go. Shut the door, the heating's on!"
+
+
+def _weekend_house(fact: Fact) -> str | None:
+    if fact.value >= WEEKEND_SWING:
+        return f"{_count(fact.value)} times as busy at the weekend. Party house?"
+    if fact.value <= 1 / WEEKEND_SWING:
+        return "Quieter at the weekend. Everyone was out having fun."
+    return "Weekend or weekday, the house kept the same pace."
+
+
 QUIPS: dict[str, Callable[[Fact], str | None]] = {
     "automation_runs": _automations,
     "script_runs": _scripts,
@@ -241,6 +297,13 @@ QUIPS: dict[str, Callable[[Fact], str | None]] = {
     "my_longest_away": _my_longest_away,
     "my_steps": _my_steps,
     "my_calendar": _my_calendar,
+    "gatekeeper": _gatekeeper,
+    "phantom_load": _phantom_load,
+    "door_left_open": _door_left_open,
+    "weekend_house": _weekend_house,
+    "my_weekend": _my_weekend,
+    "my_door_dash": _my_door_dash,
+    "my_checklist_champion": _my_checklist_champion,
 }
 
 

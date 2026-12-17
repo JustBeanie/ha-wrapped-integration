@@ -40,6 +40,10 @@ SAFE_HEADLINES = frozenset(
         "vacuum_runs",
         "doorbell_rings",
         "coffee_cycles",
+        "gatekeeper",
+        "phantom_load",
+        "door_left_open",
+        "weekend_house",
         "days_someone_home",
         "all_tracked_away",
         "devices_removed",
@@ -59,6 +63,9 @@ SAFE_HEADLINES = frozenset(
         "my_zones",
         "my_longest_away",
         "my_manual_share",
+        "my_weekend",
+        "my_door_dash",
+        "my_checklist_champion",
     }
 )
 

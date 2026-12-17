@@ -140,6 +140,12 @@ export interface NarrationPreview {
     structure: Record<string, unknown>;
   } | null;
 }
+/** A deterministic milestone badge; copy never names a device, area or person. */
+export interface Achievement {
+  id: string;
+  headline: string;
+  subline: string;
+}
 export interface StoryCard {
   id: string;
   ai?: AiCopy;
@@ -155,6 +161,8 @@ export interface StoryCard {
   fun?: string;
   /** Runner-up personalities shown as badges on the archetype card. */
   traits?: string[];
+  /** Milestone badges reached this period, carried on the summary card. */
+  achievements?: Achievement[];
   period?: { start: string; end: string; timezone: string };
   fact?: Fact;
   card_ids?: string[];
