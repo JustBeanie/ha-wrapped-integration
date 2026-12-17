@@ -6,6 +6,12 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Faster rollup catch-up:** startup and nightly catch-up check the daily rollup index instead
+  of loading every saved day's file, so large histories no longer slow each run. The first run
+  after updating checks each existing day once (#109).
+
 ## [1.1.0] - 2026-12-04
 
 Story videos, recaps in the Media panel, and fixes found on real homes.

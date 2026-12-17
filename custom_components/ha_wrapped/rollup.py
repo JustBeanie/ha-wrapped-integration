@@ -151,15 +151,13 @@ class RollupCoordinator:
             self.last_day = None
             timezone = self.hass.config.time_zone
             today = dt_util.utcnow().astimezone(ZoneInfo(timezone)).date()
-            for day in sorted(await self.storage.dates(), reverse=True):
-                if (
-                    date.fromisoformat(day) < today
-                    and await self.storage.get(day, timezone) is not None
-                ):
-                    self.last_day = day
-                    break
+            # The index alone says which days are saved; no day file is loaded to check.
+            saved = await self.storage.committed(timezone)
+            self.last_day = max(
+                (day for day in saved if date.fromisoformat(day) < today), default=None
+            )
             self._update_repair()
-            await self._run()
+            await self._run(timezone, saved)
         except PermissionDeniedError:
             self.error = "Privacy settings changed; interrupted rollup work will be retried."
         except asyncio.CancelledError:
@@ -184,8 +182,7 @@ class RollupCoordinator:
             excluded_areas=settings.excluded_areas,
         )
 
-    async def _run(self) -> None:
-        timezone = self.hass.config.time_zone
+    async def _run(self, timezone: str, saved: set[str]) -> None:
         policy = await self._policy()
         oldest = await ActivityProvider(self.hass, policy).async_oldest()
         if oldest is None:
@@ -195,7 +192,7 @@ class RollupCoordinator:
         while cursor < today and self.jobs.settings.rollups_enabled:
             day = cursor.isoformat()
             # Refresh yesterday for delayed recorder commits; older completed days are immutable.
-            if cursor == today - timedelta(days=1) or await self.storage.get(day, timezone) is None:
+            if cursor == today - timedelta(days=1) or day not in saved:
                 async with self.jobs.work_lock:
                     await self._capture(cursor, timezone)
                 self.backfilled += 1

@@ -14,6 +14,7 @@ from homeassistant.components.recorder.db_schema import Events, States
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -92,11 +93,52 @@ async def test_daily_storage_idempotence_reload_failure_and_removal(
         await storage.put("2025-01-02", captured)
     assert "2025-01-02" in await storage.dates()  # Interrupted commits remain discoverable.
     assert await storage.get("2025-01-02", "UTC") is None
+    assert await storage.committed("UTC") == {"2025-01-01"}  # ...and are captured again.
     await storage.put("2025-01-02", captured)
     assert await storage.get("2025-01-02", "UTC") == captured
+    assert await storage.committed("UTC") == {"2025-01-01", "2025-01-02"}
+    assert await storage.committed("America/New_York") == set()
     await storage.remove()
     assert await storage.dates() == {}
     assert await RollupStorage(hass, "daily-storage-test").get("2025-01-01", "UTC") is None
+
+
+async def test_legacy_index_entries_are_confirmed_once(
+    hass: HomeAssistant, hass_storage: dict, captured: dict
+) -> None:
+    key = f"{DOMAIN}/legacy-test/rollups/index"
+    # Index 1.1 was written before each file, so an entry did not prove the file existed.
+    hass_storage[key] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {"2025-01-01": "UTC", "2025-01-02": "UTC", "2025-01-03": "Europe/Paris"},
+    }
+    storage = RollupStorage(hass, "legacy-test")
+    day_key = f"{DOMAIN}/legacy-test/rollups/2025/2025-01-01.day"
+    hass_storage[day_key] = {"version": 1, "minor_version": 1, "key": day_key, "data": captured}
+    assert await storage.dates() == {
+        "2025-01-01": "UTC",
+        "2025-01-02": "UTC",
+        "2025-01-03": "Europe/Paris",
+    }
+    assert await storage.get("2025-01-01", "UTC") == captured
+    assert await storage.committed("UTC") == {"2025-01-01"}
+    loads = Mock()
+    original = Store.async_load
+
+    async def counted(self: Store) -> object:
+        loads(self.key)
+        return await original(self)
+
+    with patch.object(Store, "async_load", counted):
+        reloaded = RollupStorage(hass, "legacy-test")
+        assert await reloaded.committed("UTC") == {"2025-01-01"}
+    # Only the missing file is checked again, until catch-up captures that day.
+    assert [call.args[0] for call in loads.call_args_list] == [
+        key,
+        f"{DOMAIN}/legacy-test/rollups/2025/2025-01-02.day",
+    ]
 
 
 async def test_saved_counts_and_presence_survive_real_recorder_purge(
@@ -295,8 +337,23 @@ async def test_real_startup_backfill_and_downtime_catchup(
         "2025-01-03",
     }
     original = await coordinator.storage.get("2025-01-01", "UTC")
-    await coordinator.async_run()
+    day_loads = Mock()
+    load = Store.async_load
+
+    async def counted(self: Store) -> object:
+        if self.key.endswith(".day"):
+            day_loads(self.key)
+        return await load(self)
+
+    coordinator.storage = RollupStorage(hass, config_entry.entry_id)  # Fresh index load.
+    with patch.object(Store, "async_load", counted):
+        await coordinator.async_run()
+    assert coordinator.last_day == "2025-01-03"
     assert coordinator.backfilled == 1  # Yesterday refreshes, without appending counts.
+    # Catch-up reads only the index; the one load verifies yesterday's rewritten file.
+    assert [call.args[0] for call in day_loads.call_args_list] == [
+        f"{DOMAIN}/{config_entry.entry_id}/rollups/2025/2025-01-03.day"
+    ]
     assert await coordinator.storage.get("2025-01-01", "UTC") == original
     freezer.move_to("2025-01-06 12:00:00")
     assert await hass.config_entries.async_reload(config_entry.entry_id)
