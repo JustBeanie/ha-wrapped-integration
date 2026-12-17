@@ -80,6 +80,15 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `doorbell_rings` | State changes of doorbell-class event entities | S3/S12 | Buttons and motion events are excluded; unavailable/unknown and initial states are not rings |
 | `coffee_cycles` | Coffee-labelled switches turning on | S3/S12 | Explicitly an estimate of switch activations, not cups brewed |
 
+Home habits (`insights/habits.py`):
+
+| Insight ID | Calculation | Sources | Limits |
+| --- | --- | --- | --- |
+| `gatekeeper` | Lock transitions to unlocked/open from locked, locking, unlocking or jammed, and `garage`-class cover transitions to open from closed, closing or opening; the top lock and the top garage door are separate facts, each with a top-five ranking | S3/S12 | Locks and garage doors are never added together; door/window sensors stay on `doors_opened`. A latch step after unlocking is not another unlock. Saved days from before the unlock counter suppress that group rather than undercount it |
+| `phantom_load` | Smallest grid-import delta between two adjacent recorded hours of the single configured import meter, shown as average W | S1, S6 | An hour next to a missing hour never yields a delta, so gaps are skipped rather than read as zero. Several import meters (such as tariff meters) are not summed and skip the card, as does a zero floor; solar or battery supply can hide part of the standby draw |
+| `door_left_open` | Longest single continuous `on` interval of a door, window, opening or garage-door binary sensor, with its local start date | S3.sessions/S12 | Needs verified recording sessions. An interval ends at a session gap or an unavailable/unknown state and is never extended past them; touching days are joined. Days saved before open intervals were kept are noted under `S12.open_runs` |
+| `weekend_house` | Mean changes per fully observed local Saturday/Sunday divided by the weekday mean | S3/S12 | Days without recorded changes and partly observed days are not counted, never treated as zero; each group needs at least 4 observed days |
+
 Known recorder session boundaries also constrain personal presence and phone-activity durations.
 A state observed before shutdown cannot establish a duration in the next session. Unsupported
 schemas retain the public history fallback with an explicit unverified-session limitation.
@@ -265,6 +274,7 @@ behaved before how much was added to it.
 | Home | Data Firehose | At least 100,000 recorded changes a day |
 | Home | Gadget Collector | At least 5 devices or 10 integrations added |
 | Home | Homebody House | Someone home on at least 90% of at least 14 days |
+| Home | Weekend Warrior | `weekend_house` ratio of at least 1.3 |
 | Home | Night Shift / Early Riser / Midday Rush | Busiest hour after 22:00, between 05:00 and 09:00, or around lunch |
 | Personal | Night Owl / Early Bird | Strict majority of at least 10 actions over 3 days after 22:00, or 05:00 to 09:00 |
 | Personal | Climate Controller | Strict majority of those actions on climate entities |

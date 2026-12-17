@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, tzinfo
 from enum import StrEnum
 from typing import Any, Literal, Protocol
+
+MAX_OPEN_RUNS = 3
 
 
 class Capability(StrEnum):
@@ -121,6 +124,10 @@ class Statistic:
     previous_at: datetime | None = None
     battery_rises: int = 0
     months: dict[str, float] = field(default_factory=dict)
+    # Smallest delta between two adjacent recorded hours; gaps never yield a delta.
+    floor: float | None = None
+    floor_at: datetime | None = None
+    sum_at: datetime | None = None
 
 
 @dataclass(slots=True)
@@ -200,6 +207,7 @@ class ActorActivity:
     first: float | None = None
     last: float | None = None
     cleaning_starts: int = 0
+    unlocks: int = 0
 
     def add(
         self,
@@ -210,6 +218,7 @@ class ActorActivity:
         last: float,
         *,
         cleaning_starts: int = 0,
+        unlocks: int = 0,
     ) -> None:
         """Reduce query chunks before a daily record reaches storage."""
         self.hours[hour] = self.hours.get(hour, 0) + count
@@ -217,6 +226,7 @@ class ActorActivity:
         self.first = min(self.first, first) if self.first is not None else first
         self.last = max(self.last, last) if self.last is not None else last
         self.cleaning_starts += cleaning_starts
+        self.unlocks += unlocks
 
 
 @dataclass(slots=True)
@@ -293,6 +303,27 @@ class EntityActivity:
     media_sources: dict[str, float] = field(default_factory=dict)
     media_incomplete: bool = False
     cleaning_complete: bool = True
+    # Lock unlocks and cover openings; saved days from before this counter cannot prove zero.
+    unlocks: int = 0
+    unlocks_complete: bool = True
+    # Opening-class "on" runs as (start, end) timestamps: the first, the longest and the last,
+    # enough to join a run across a contiguous day or chunk boundary without keeping history.
+    open_runs: list[tuple[float, float]] = field(default_factory=list)
+
+    def add_open_runs(self, runs: Iterable[tuple[float, float]]) -> None:
+        """Join touching runs, then keep only the first, the longest and the last."""
+        merged: list[list[float]] = []
+        for start, end in sorted([*self.open_runs, *runs]):
+            if end <= start:
+                continue
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+        if len(merged) > MAX_OPEN_RUNS:
+            longest = max(merged[1:-1], key=lambda run: run[1] - run[0])
+            merged = [merged[0], longest, merged[-1]]
+        self.open_runs = [(start, end) for start, end in merged]
 
     def add(self, cause: str, count: int, hour: int, day: str, opened: int = 0) -> None:
         """Accumulate aggregate rows from either source without keeping raw history."""

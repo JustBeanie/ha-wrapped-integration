@@ -23,6 +23,7 @@ HIGH_CO2_PPM = 1_500
 BIG_SPIKE_W = 2_000
 BIG_SWING_C = 30
 DRY_HUMIDITY = 25
+WEEKEND_SWING = 1.3
 STEP_METRES = 0.75  # A typical adult stride; the line says "about".
 
 
@@ -215,6 +216,34 @@ def _energy(fact: Fact) -> str | None:
     return f"About {_count(daily)} kWh a day{since(fact)}."
 
 
+def _gatekeeper(fact: Fact) -> str | None:
+    if fact.details.get("kind") == "garage":
+        return f"Up and down {_count(fact.value)} times. The garage door earned its keep."
+    if (daily := _per_day(fact)) is None:
+        return None
+    return f"About {_count(daily)} unlocks a day{since(fact)}. Busy front door."
+
+
+def _phantom_load(fact: Fact) -> str | None:
+    daily = fact.value * HOURS_PER_DAY / 1000
+    return f"Even with everything off: about {_count(daily)} kWh a day, just idling."
+
+
+def _door_left_open(fact: Fact) -> str | None:
+    days = fact.value / HOURS_PER_DAY
+    if days >= 1:
+        return f"Open for {_count(days)} days straight. Were you born in a barn?"
+    return f"{_count(fact.value)} hours open in one go. Shut the door, the heating's on!"
+
+
+def _weekend_house(fact: Fact) -> str | None:
+    if fact.value >= WEEKEND_SWING:
+        return f"{_count(fact.value)} times as busy at the weekend. Party house?"
+    if fact.value <= 1 / WEEKEND_SWING:
+        return "Quieter at the weekend. Everyone was out having fun."
+    return "Weekend or weekday, the house kept the same pace."
+
+
 QUIPS: dict[str, Callable[[Fact], str | None]] = {
     "automation_runs": _automations,
     "script_runs": _scripts,
@@ -241,6 +270,10 @@ QUIPS: dict[str, Callable[[Fact], str | None]] = {
     "my_longest_away": _my_longest_away,
     "my_steps": _my_steps,
     "my_calendar": _my_calendar,
+    "gatekeeper": _gatekeeper,
+    "phantom_load": _phantom_load,
+    "door_left_open": _door_left_open,
+    "weekend_house": _weekend_house,
 }
 
 

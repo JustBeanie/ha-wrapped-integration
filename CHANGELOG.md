@@ -6,6 +6,17 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Home Wrapped:** three new cards. **Gatekeeper** ranks lock unlocks and garage-door
+  openings, with the top lock and the top garage door shown separately. **Phantom load** shows
+  the standby power floor: the quietest adjacent recorded hour of grid import, in watts.
+  **Door left open** shows the longest single recorded open interval of a door or window,
+  ending at recording gaps (#142).
+- **Home Wrapped:** a **Weekend house** card compares average changes per observed weekend day
+  with weekdays, and a **Weekend Warrior** home personality appears when weekends run at least
+  1.3 times busier (#143).
+
 ### Changed
 
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate
