@@ -6,6 +6,11 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Wrapped sidebar panel keeps getting live updates when Home Assistant detaches and
+  reattaches it, instead of going quiet until a reload (#137).
+
 ## [1.2.0] - 2026-12-17
 
 Ready for the HACS default review: no blocking time-zone loads, status details as their own
@@ -66,8 +71,6 @@ sensors, and every module at 95 % test coverage or more.
   failing setup; the rest of the integration loads normally (#111).
 - A Wrapped card that Home Assistant moves between views or edit mode keeps getting live
   updates instead of going quiet until a reload (#135).
-- The Wrapped sidebar panel keeps getting live updates when Home Assistant detaches and
-  reattaches it, instead of going quiet until a reload (#137).
 - Closing the story while a video export or share image is being made now stops the recording
   and frees its memory (#135).
 - Screen readers hear each card's headline as the story moves on, the ⋯ menu moves focus into
