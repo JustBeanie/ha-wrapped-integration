@@ -24,6 +24,13 @@ All notable changes to HA Wrapped. The format follows
 
 ### Fixed
 
+- Setup is faster: the panel bundle is hashed once per Home Assistant run, independent startup
+  reads run together, and the live observation journal starts in the background instead of
+  holding up setup (#108).
+- The retained-history backfill for nightly rollups waits until Home Assistant has started,
+  instead of querying the recorder while it is still busy booting (#107).
+- A corrupt live observation index or year file pauses collection with a health error instead of
+  failing setup; the rest of the integration loads normally (#111).
 - A Wrapped card that Home Assistant moves between views or edit mode keeps getting live
   updates instead of going quiet until a reload (#135).
 - Closing the story while a video export or share image is being made now stops the recording

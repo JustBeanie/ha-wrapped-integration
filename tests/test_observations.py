@@ -2,21 +2,30 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from datetime import timedelta
 import json
 from unittest.mock import patch
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ha_wrapped.const import CONF_AUTO_GENERATE, CONF_ROLLUPS, DEFAULT_OPTIONS
+from custom_components.ha_wrapped.const import (
+    CONF_AUTO_GENERATE,
+    CONF_ROLLUPS,
+    DEFAULT_OPTIONS,
+    DOMAIN,
+)
 from custom_components.ha_wrapped.engine.types import Inputs, Period, PeriodContext
 from custom_components.ha_wrapped.insights.observations import core_version_changes, devices_removed
 from custom_components.ha_wrapped.observation_storage import ObservationStorage
+from custom_components.ha_wrapped.observations import INIT_ERROR, WRITE_ERROR
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.providers.access import SourcePolicy
 from custom_components.ha_wrapped.providers.observations import ObservationProvider
@@ -314,3 +323,133 @@ async def test_failed_observation_initialization_is_optional_and_recoverable(
     await coordinator.async_configure()
     assert coordinator.status["enabled"]
     assert coordinator.status["error"] is None
+
+
+@pytest.mark.parametrize(
+    ("index", "year"),
+    [
+        ({"version": "2025.1.0"}, None),
+        ({"started": "x", "version": 1, "years": [], "pending": None}, None),
+        ({"started": "x", "version": "x", "years": ["2025"], "pending": None}, None),
+        ({"started": "x", "version": "x", "years": [], "pending": {"id": 1}}, None),
+        (["not", "a", "mapping"], None),
+        (
+            {
+                "started": "2025-01-01T00:00:00+00:00",
+                "version": "2025.1.0",
+                "years": [2025],
+                "pending": {
+                    "id": "2025-02-01T00:00:00+00:00:2025.1.0:2025.2.0",
+                    "when": "2025-02-01T00:00:00+00:00",
+                    "from": "2025.1.0",
+                    "to": "2025.2.0",
+                },
+            },
+            {"versions": {"id": "not a list"}, "removals": [], "limited": False},
+        ),
+    ],
+)
+async def test_corrupt_observation_files_pause_collection_but_entry_loads(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    hass_storage: dict,
+    index: object,
+    year: object,
+) -> None:
+    """A corrupt index or year file sets INIT_ERROR instead of escaping setup (#111)."""
+    config_entry.add_to_hass(hass)
+    prefix = f"{DOMAIN}/{config_entry.entry_id}/observations"
+    hass_storage[f"{prefix}/index"] = {"version": 1, "key": f"{prefix}/index", "data": index}
+    if year is not None:
+        hass_storage[f"{prefix}/2025"] = {"version": 1, "key": f"{prefix}/2025", "data": year}
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert config_entry.state is ConfigEntryState.LOADED
+    coordinator = config_entry.runtime_data.observations
+    assert coordinator.status == {"enabled": False, "pending": 0, "error": INIT_ERROR}
+
+
+async def test_corrupt_year_file_fails_a_removal_commit_safely(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_storage: dict
+) -> None:
+    """A year file corrupted after startup marks the commit failed and keeps it queued."""
+    coordinator = setup_integration.runtime_data.observations
+    assert coordinator.status["enabled"]
+    key = f"{DOMAIN}/{setup_integration.entry_id}/observations/{dt_util.utcnow().year}"
+    hass_storage[key] = {"version": 1, "key": key, "data": {"versions": [], "removals": None}}
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=setup_integration.entry_id, identifiers={("wrapped_fixture", "corrupt")}
+    )
+    await hass.async_block_till_done()
+    devices.async_remove_device(device.id)
+    await hass.async_block_till_done()
+    await coordinator.async_flush()
+    assert coordinator.status == {"enabled": True, "pending": 1, "error": WRITE_ERROR}
+
+
+async def test_setup_does_not_wait_for_observation_start(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """The journal load and device scan run after setup returns, in an entry-owned task (#108)."""
+    config_entry.add_to_hass(hass)
+    started, release = asyncio.Event(), asyncio.Event()
+    original = ObservationStorage.start
+
+    async def _blocked(self: ObservationStorage, version: str, now: object) -> None:
+        started.set()
+        await release.wait()
+        await original(self, version, now)
+
+    with patch.object(ObservationStorage, "start", _blocked):
+        assert await async_setup_component(hass, DOMAIN, {})
+        await hass.async_block_till_done()
+        assert config_entry.state is ConfigEntryState.LOADED
+        assert started.is_set()
+        coordinator = config_entry.runtime_data.observations
+        assert not coordinator.status["enabled"]
+        release.set()
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert coordinator.status == {"enabled": True, "pending": 0, "error": None}
+
+
+async def test_unload_during_observation_start_attaches_no_listeners(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """A start still loading storage when the entry unloads finishes without listening."""
+    config_entry.add_to_hass(hass)
+    release = asyncio.Event()
+    original = ObservationStorage.start
+
+    async def _blocked(self: ObservationStorage, version: str, now: object) -> None:
+        await release.wait()
+        await original(self, version, now)
+
+    with patch.object(ObservationStorage, "start", _blocked):
+        assert await async_setup_component(hass, DOMAIN, {})
+        await hass.async_block_till_done()
+        coordinator = config_entry.runtime_data.observations
+        coordinator.async_stop()
+        release.set()
+        await coordinator.async_flush()
+    assert coordinator.status == {"enabled": False, "pending": 0, "error": None}
+
+
+async def test_concurrent_configure_attaches_listeners_once(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    """An options update racing the startup task doesn't register listeners twice."""
+    coordinator = setup_integration.runtime_data.observations
+    coordinator.async_stop()
+    before = hass.bus.async_listeners().get(dr.EVENT_DEVICE_REGISTRY_UPDATED, 0)
+    original = coordinator.storage.start
+
+    async def _yielding(version: str, now: object) -> None:
+        await asyncio.sleep(0)
+        await original(version, now)
+
+    with patch.object(coordinator.storage, "start", _yielding):
+        await asyncio.gather(coordinator.async_configure(), coordinator.async_configure())
+    assert hass.bus.async_listeners()[dr.EVENT_DEVICE_REGISTRY_UPDATED] == before + 1
+    coordinator.async_stop()
+    assert hass.bus.async_listeners().get(dr.EVENT_DEVICE_REGISTRY_UPDATED, 0) == before
