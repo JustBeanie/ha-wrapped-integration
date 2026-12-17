@@ -92,6 +92,19 @@ This avoids installing an unrelated latest frontend and downloading a second whe
 bounded lifecycle check. The explicit frontend setup step has its own download timeout;
 the verifier keeps its existing per-process deadlines.
 
+## Releasing
+
+1. Set the new version in `custom_components/ha_wrapped/manifest.json`, `pyproject.toml`,
+   `frontend/package.json` and `frontend/package-lock.json` (`npm version X.Y.Z --no-git-tag-version`
+   in `frontend/` does both of the last two).
+2. Rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD`, add a fresh empty
+   `## [Unreleased]` above it, and update the link references at the bottom.
+3. Merge that, then tag master: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+The Release workflow checks that every file agrees with the tag and publishes the GitHub release
+with the CHANGELOG section as its notes. `tests/test_release_check.py` also fails any PR where the
+files disagree.
+
 ## Be kind
 
 This project follows the [Code of Conduct](CODE_OF_CONDUCT.md) and the
