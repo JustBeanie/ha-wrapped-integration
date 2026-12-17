@@ -83,13 +83,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
 
     bundle_url = await async_register_static(hass)
     dialect = recorder.dialect_name
+    jobs = JobManager(hass, entry)
+    # Every coordinator exists for the entry's whole lifetime, so no stop or options path
+    # has to handle a half-built runtime. Constructors only attach to `jobs`; nothing starts
+    # until the configure calls below.
     entry.runtime_data = WrappedData(
         entry=entry,
-        jobs=JobManager(hass, entry),
+        jobs=jobs,
         schema_version=schema_version,
         schema_supported=supported,
         dialect=dialect.value if dialect else None,
         bundle_url=bundle_url,
+        rollups=RollupCoordinator(hass, entry, jobs),
+        observations=ObservationCoordinator(hass, entry, jobs),
+        schedule=ScheduleCoordinator(hass, entry, jobs),
+        notifications=NotificationCoordinator(hass, entry, jobs),
     )
     await entry.runtime_data.jobs.privacy.async_load()
     try:
@@ -98,12 +106,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN, translation_key="recovery_not_ready"
         ) from None
-    rollups = RollupCoordinator(hass, entry, entry.runtime_data.jobs)
-    entry.runtime_data.rollups = rollups
-    observations = ObservationCoordinator(hass, entry, entry.runtime_data.jobs)
-    entry.runtime_data.observations = observations
+    runtime = entry.runtime_data
+    rollups, observations = runtime.rollups, runtime.observations
+    notifications, schedule = runtime.notifications, runtime.schedule
     entry.async_on_unload(observations.async_stop)
     entry.async_on_unload(rollups.async_stop)
+    entry.async_on_unload(notifications.async_stop)
+    entry.async_on_unload(schedule.async_stop)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await async_register_frontend(hass, bundle_url)
     # Also runs when a later setup step fails, so a failed entry leaves no panel behind.
@@ -113,15 +122,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
     await observations.async_configure()
     rollups.async_configure()
     entry.async_on_unload(async_at_started(hass, entry.runtime_data.jobs.async_restore))
-    notifications = NotificationCoordinator(hass, entry, entry.runtime_data.jobs)
-    entry.runtime_data.notifications = notifications
-    schedule = ScheduleCoordinator(hass, entry, entry.runtime_data.jobs)
-    entry.runtime_data.schedule = schedule
-    entry.async_on_unload(notifications.async_stop)
-    entry.async_on_unload(schedule.async_stop)
     schedule.async_configure()
     async_check_ai_entity(hass, entry.runtime_data.settings.ai_task_entity)
-    runtime = entry.runtime_data
 
     async def _async_shutdown(_event: Event) -> None:
         await _async_stop_runtime(runtime)
@@ -133,12 +135,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
 async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
     """Refresh connected clients without restarting or losing their running job."""
     entry.runtime_data.jobs.recaps.clear()
-    if entry.runtime_data.rollups is not None:
-        entry.runtime_data.rollups.async_configure()
-    if entry.runtime_data.observations is not None:
-        await entry.runtime_data.observations.async_configure()
-    if entry.runtime_data.schedule is not None:
-        entry.runtime_data.schedule.async_configure()
+    entry.runtime_data.rollups.async_configure()
+    await entry.runtime_data.observations.async_configure()
+    entry.runtime_data.schedule.async_configure()
     async_check_ai_entity(hass, entry.runtime_data.settings.ai_task_entity)
     async_dispatcher_send(hass, SIGNAL_PRIVACY_CHANGED)
 
@@ -154,23 +153,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> 
 
 async def _async_stop_runtime(runtime: WrappedData) -> None:
     runtime.jobs.async_prepare_stop()
-    if runtime.schedule is not None:
-        runtime.schedule.async_stop()
-    if runtime.notifications is not None:
-        runtime.notifications.async_stop()
-    if runtime.rollups is not None:
-        runtime.rollups.async_stop()
-    if runtime.observations is not None:
-        runtime.observations.async_stop()
+    runtime.schedule.async_stop()
+    runtime.notifications.async_stop()
+    runtime.rollups.async_stop()
+    runtime.observations.async_stop()
     await runtime.jobs.async_wait_stopped()
-    if runtime.schedule is not None:
-        await runtime.schedule.async_wait_stopped()
-    if runtime.notifications is not None:
-        await runtime.notifications.async_wait_stopped()
-    if runtime.rollups is not None:
-        await runtime.rollups.async_wait_stopped()
-    if runtime.observations is not None:
-        await runtime.observations.async_flush()
+    await runtime.schedule.async_wait_stopped()
+    await runtime.notifications.async_wait_stopped()
+    await runtime.rollups.async_wait_stopped()
+    await runtime.observations.async_flush()
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> None:

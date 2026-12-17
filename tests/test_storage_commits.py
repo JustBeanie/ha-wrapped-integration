@@ -7,12 +7,13 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 from homeassistant.auth.models import User
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util.file import WriteError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.ha_wrapped import storage_helpers
 from custom_components.ha_wrapped.const import ENGINE_REVISION
 from custom_components.ha_wrapped.models import JobState, RecapKey
 from custom_components.ha_wrapped.observation_storage import ObservationStorage
@@ -163,6 +164,31 @@ async def test_verified_store_compares_json_values_after_normalizing_tuples(
     store = VerifiedStore(hass, 1, "ha_wrapped/json-normalization")
     await store.async_save({"values": (1, 2, 3)})
     assert await Store(hass, 1, store.key).async_load() == {"values": [1, 2, 3]}
+
+
+async def test_verified_store_refuses_a_write_when_shutdown_starts_during_normalization(
+    hass: HomeAssistant,
+) -> None:
+    store = VerifiedStore(hass, 1, "ha_wrapped/shutdown-race")
+    normalized = storage_helpers._normalized
+
+    async def stop() -> None:
+        hass.set_state(CoreState.stopping)
+
+    def shutdown_meanwhile(data: object) -> object:
+        # Shutdown begins on the event loop while the executor normalizes the payload.
+        asyncio.run_coroutine_threadsafe(stop(), hass.loop).result(5)
+        return normalized(data)
+
+    try:
+        with (
+            patch.object(storage_helpers, "_normalized", shutdown_meanwhile),
+            pytest.raises(OSError, match="stopped during shutdown"),
+        ):
+            await store.async_save({"value": 1})
+    finally:
+        hass.set_state(CoreState.running)
+    assert await Store(hass, 1, store.key).async_load() is None
 
 
 async def test_recaps_carry_the_engine_revision(

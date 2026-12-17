@@ -433,9 +433,9 @@ def ws_status(
     }
     if connection.user.is_admin:
         result["recovery"] = data.jobs.recovery_status
-        result["rollups"] = data.rollups.status if data.rollups is not None else None
-        result["observations"] = data.observations.status if data.observations is not None else None
-        result["schedule"] = data.schedule.status if data.schedule is not None else None
+        result["rollups"] = data.rollups.status
+        result["observations"] = data.observations.status
+        result["schedule"] = data.schedule.status
         result["recorder"] = {
             "dialect": data.dialect,
             "schema_version": data.schema_version,
