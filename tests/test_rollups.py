@@ -16,6 +16,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from sqlalchemy import delete
@@ -409,7 +410,9 @@ async def test_opt_out_serializes_against_a_daily_publication(
         patch.object(coordinator.storage, "put", blocked_put),
         patch.object(PrivacyPreferences, "async_set", observe_consent),
     ):
-        capture = hass.async_create_task(coordinator._capture(date(2025, 1, 1), "UTC"))
+        capture = hass.async_create_task(
+            coordinator._capture(date(2025, 1, 1), dt_util.get_default_time_zone())
+        )
         await reached.wait()
         opt_out = hass.async_create_task(jobs.async_set_opt_out(hass_admin_user.id, True))
         await consent_saved.wait()
