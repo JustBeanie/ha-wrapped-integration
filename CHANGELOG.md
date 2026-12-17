@@ -12,6 +12,26 @@ All notable changes to HA Wrapped. The format follows
   cooling. Idle, off and unknown time doesn't count (#125).
 - **Hottest day:** a new card finds the day with the highest mean outdoor temperature from your
   selected outdoor sensors, with how many changes your home recorded that day (#127).
+- **Home Wrapped:** three new cards. **Gatekeeper** ranks lock unlocks and garage-door
+  openings, with the top lock and the top garage door shown separately. **Phantom load** shows
+  the standby power floor: the quietest adjacent recorded hour of grid import, in watts.
+  **Door left open** shows the longest single recorded open interval of a door or window,
+  ending at recording gaps (#142).
+- **Home Wrapped:** a **Weekend house** card compares average changes per observed weekend day
+  with weekdays, and a **Weekend Warrior** home personality appears when weekends run at least
+  1.3 times busier (#143).
+- **My Wrapped:** Door Dash counts the times you came home, your busiest arrival hour and your
+  fastest turnaround, from your own person's presence only (#144).
+- **My Wrapped:** Checklist Champion counts to-dos completed on your selected lists and your
+  longest streak of days with a completion, without titles (#144).
+- **My Wrapped:** "Weekend you" shows your share of actions on weekends versus weekdays, using
+  local dates and only days with recorded actions (#143).
+- **Story:** achievements: deterministic milestone badges (such as 1,000 automation runs, a
+  30-day automation streak or half self-sufficient on energy) shown as a badge row on the summary
+  card. Each rule is listed in `docs/INSIGHTS.md` (#139).
+- **Guess the number:** before the first headline number in the story, guess it with a slider,
+  then reveal it to see how close you were, or skip. Keyboard-friendly, follows reduced motion,
+  pauses playback while you guess, and never appears on wall-tablet or autoplay cards (#138).
 - A `#card=<id>` link (for example `/wrapped#card=top`) opens the story at that card, so
   notifications and dashboard tiles can point at one card; an unknown id opens at card 1 (#119).
 

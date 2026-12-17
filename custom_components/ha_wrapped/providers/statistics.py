@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 import math
 from typing import Any
 
@@ -65,6 +65,24 @@ def statistic_kind(unit: str, device_class: str, statistic_id: str) -> str:
     if unit == "%":
         return "battery" if "battery" in hint else "humidity" if "humidity" in hint else ""
     return "co2" if unit == "ppm" and ("carbon_dioxide" in hint or "co2" in hint) else ""
+
+
+def _reduce_mean(
+    stat: Statistic, mean: float, stamp: datetime, timezone: tzinfo, *, outdoor: bool
+) -> None:
+    """Count battery charges and keep outdoor daily temperature sums from one hourly mean."""
+    if (
+        stat.kind == "battery"
+        and stat.previous_mean is not None
+        and stat.previous_at == stamp - timedelta(hours=1)
+        and mean - stat.previous_mean >= BATTERY_RISE
+    ):
+        stat.battery_rises += 1
+    stat.previous_mean, stat.previous_at = mean, stamp
+    if stat.kind == "temperature" and outdoor:
+        day = stamp.astimezone(timezone).date().isoformat()
+        total, hours = stat.days.get(day, (0.0, 0))
+        stat.days[day] = (total + mean, hours + 1)
 
 
 class StatisticsProvider:
@@ -233,7 +251,7 @@ class StatisticsProvider:
                 stamp = dt_util.utc_from_timestamp(float(row["start"]))
                 summed = _number(row.get("sum"))
                 if stamp < ctx.period.start:
-                    stat.previous_sum = summed
+                    stat.previous_sum, stat.sum_at = summed, stamp
                     continue
                 if stamp >= ctx.period.end or not any(
                     _number(row.get(key)) is not None for key in ("sum", "mean", "min", "max")
@@ -241,7 +259,7 @@ class StatisticsProvider:
                     continue
                 if stat.kind in CUMULATIVE and stat.previous_sum is None:
                     # A single cumulative reading is a baseline, not measured consumption.
-                    stat.previous_sum = summed
+                    stat.previous_sum, stat.sum_at = summed, stamp
                     continue
                 stat.first = stat.first or stamp
                 stat.last = stamp + timedelta(hours=1)
@@ -253,7 +271,11 @@ class StatisticsProvider:
                         stat.total += delta
                         month = stamp.astimezone(timezone).strftime("%Y-%m")
                         stat.months[month] = stat.months.get(month, 0.0) + delta
-                    stat.previous_sum = summed
+                        if stat.sum_at == stamp - timedelta(hours=1) and (
+                            stat.floor is None or delta < stat.floor
+                        ):
+                            stat.floor, stat.floor_at = delta, stamp
+                    stat.previous_sum, stat.sum_at = summed, stamp
                 low, high = _number(row.get("min")), _number(row.get("max"))
                 if low is not None and (stat.minimum is None or low < stat.minimum):
                     stat.minimum, stat.minimum_at = low, stamp
@@ -261,18 +283,5 @@ class StatisticsProvider:
                     stat.maximum, stat.maximum_at = high, stamp
                 mean = _number(row.get("mean"))
                 if mean is not None:
-                    if (
-                        stat.kind == "battery"
-                        and stat.previous_mean is not None
-                        and stat.previous_at == stamp - timedelta(hours=1)
-                        and mean - stat.previous_mean >= BATTERY_RISE
-                    ):
-                        stat.battery_rises += 1
-                    stat.previous_mean, stat.previous_at = mean, stamp
-                    if (
-                        stat.kind == "temperature"
-                        and ctx.inputs.temperature_places.get(sid) == "outdoor"
-                    ):
-                        day = stamp.astimezone(timezone).date().isoformat()
-                        total, hours = stat.days.get(day, (0.0, 0))
-                        stat.days[day] = (total + mean, hours + 1)
+                    outdoor = ctx.inputs.temperature_places.get(sid) == "outdoor"
+                    _reduce_mean(stat, mean, stamp, timezone, outdoor=outdoor)

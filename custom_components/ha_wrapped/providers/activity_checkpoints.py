@@ -13,7 +13,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.checkpoints import CheckpointSession, digest
-from custom_components.ha_wrapped.engine.types import EntityActivity, Inputs, Period, PeriodContext
+from custom_components.ha_wrapped.engine.types import (
+    MAX_OPEN_RUNS,
+    EntityActivity,
+    Inputs,
+    Period,
+    PeriodContext,
+)
 from custom_components.ha_wrapped.work import async_pace, async_recorder, async_worker
 
 from .access import SourcePolicy
@@ -52,6 +58,9 @@ FIELDS = {
     "media_sources",
     "media_incomplete",
     "cleaning_complete",
+    "unlocks",
+    "unlocks_complete",
+    "open_runs",
 }
 
 
@@ -64,6 +73,7 @@ def encode(inputs: Inputs) -> dict[str, Any]:
             entity_id: {
                 **{key: value for key, value in asdict(item).items() if key in FIELDS},
                 "hours": {str(hour): count for hour, count in item.hours.items()},
+                "open_runs": [list(run) for run in item.open_runs],
             }
             for entity_id, item in inputs.activity.items()
         },
@@ -101,7 +111,11 @@ def restore(
     last = (period.end - timedelta(microseconds=1)).astimezone(zone).date().isoformat()
     duration = (period.end - period.start).total_seconds()
     for entity_id, item in raw["entities"].items():
-        if not policy.allows(entity_id) or not _entity(item, first, last, duration):
+        if (
+            not policy.allows(entity_id)
+            or not _entity(item, first, last, duration)
+            or not _runs(item["open_runs"], period)
+        ):
             return None
         result.activity[entity_id] = EntityActivity(
             entity_id,
@@ -116,6 +130,9 @@ def restore(
             media_sources=dict(item["media_sources"]),
             media_incomplete=item["media_incomplete"],
             cleaning_complete=item["cleaning_complete"],
+            unlocks=item["unlocks"],
+            unlocks_complete=item["unlocks_complete"],
+            open_runs=[(start, end) for start, end in item["open_runs"]],
             hours={int(hour): value for hour, value in item["hours"].items()},
         )
     total = sum(item.changes for item in result.activity.values())
@@ -205,9 +222,8 @@ def _entity(item: Any, first: str, last: str, duration: float) -> bool:
     return (
         isinstance(item, dict)
         and set(item) == FIELDS
-        and all(_count(item[key]) for key in ("changes", "opened", "cleaning_starts"))
-        and item["opened"] <= item["changes"]
-        and item["cleaning_starts"] <= item["changes"]
+        and all(_count(item[key]) for key in ("changes", "opened", "cleaning_starts", "unlocks"))
+        and all(item[key] <= item["changes"] for key in ("opened", "cleaning_starts", "unlocks"))
         and _counts(
             item["causes"], lambda cause: cause in {"user", "device", "automation", "unknown"}
         )
@@ -221,7 +237,24 @@ def _entity(item: Any, first: str, last: str, duration: float) -> bool:
         and _seconds(item["media_sources"], duration, media=True)
         and type(item["media_incomplete"]) is bool
         and type(item["cleaning_complete"]) is bool
+        and type(item["unlocks_complete"]) is bool
         and (not item["media_incomplete"] or not item["media_sources"])
+    )
+
+
+def _runs(values: Any, period: Period) -> bool:
+    """At most three ordered open runs, each inside the saved period."""
+    low, high = period.start.timestamp(), period.end.timestamp()
+    return (
+        isinstance(values, list)
+        and len(values) <= MAX_OPEN_RUNS
+        and all(
+            isinstance(run, list)
+            and len(run) == ACTION_BOUNDS
+            and all(_number(stamp, high) for stamp in run)
+            and low <= run[0] < run[1] <= high
+            for run in values
+        )
     )
 
 

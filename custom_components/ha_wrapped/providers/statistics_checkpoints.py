@@ -13,8 +13,8 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.ha_wrapped.engine.types import Period, Statistic
 
-DATES = ("first", "last", "minimum_at", "maximum_at", "previous_at")
-NUMBERS = ("total", "previous_sum", "minimum", "maximum", "previous_mean")
+DATES = ("first", "last", "minimum_at", "maximum_at", "previous_at", "floor_at", "sum_at")
+NUMBERS = ("total", "previous_sum", "minimum", "maximum", "previous_mean", "floor")
 COUNTS = ("samples", "battery_rises")
 MONTHS_IN_YEAR = 12
 MAX_MONTHS = 13

@@ -238,7 +238,10 @@ async def test_personal_facts_and_deterministic_story(
     ctx.inputs.capabilities = set(Capability)
     coverage = ctx.inputs.activity_coverage
     ctx.inputs.calendars["calendar.mine"] = InventoryCount("calendar.mine", "Mine", 2, coverage)
-    ctx.inputs.todos["todo.mine"] = InventoryCount("todo.mine", "Mine", 3, coverage)
+    ctx.inputs.todos["todo.mine"] = InventoryCount(
+        "todo.mine", "Mine", 3, coverage, frozenset({"2025-01-01"})
+    )
+    ctx.inputs.activity["light.kitchen"].days["2025-01-04"] = 1  # A Saturday.
     ctx.inputs.phone_activity["sensor.activity"] = ctx.inputs.presence
     ctx.inputs.manual_share = (3, 6)
     candidates = [

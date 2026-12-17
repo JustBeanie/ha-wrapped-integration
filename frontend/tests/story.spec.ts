@@ -300,6 +300,7 @@ test("turning on reduced motion mid count shows the final metric", async ({
   await page.clock.install();
   await page.goto("/preview.html");
   await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
   const value = page.locator("ha-wrapped-story .metric .value").first();
   await expect(value).toBeVisible();
   await page.clock.runFor(100);
@@ -309,4 +310,100 @@ test("turning on reduced motion mid count shows the final metric", async ({
   const shown = await value.textContent();
   await page.clock.runFor(3000);
   await expect(value).toHaveText(shown ?? "");
+});
+
+test("guess the number: slide, reveal, and see how close it was", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  const story = page.locator("ha-wrapped-story").first();
+  const slider = story.getByRole("slider", { name: "Guess the number first" });
+  await expect(slider).toBeVisible();
+  // The real number stays hidden until the guess is in.
+  await expect(story.locator(".metric")).toHaveCount(0);
+  await expect(slider).toHaveAttribute("max", "20000");
+  await slider.fill("4000");
+  await expect(slider).toHaveAttribute("aria-valuetext", "4,000 kWh");
+  // Arrow keys move the slider, not the story.
+  await slider.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue("4200");
+  await expect(
+    page.getByRole("heading", { name: "Electricity from the grid" }),
+  ).toBeVisible();
+  await story.getByRole("button", { name: "Reveal", exact: true }).click();
+  await expect(story.locator(".metric .value")).toHaveText("4,812");
+  await expect(story.getByRole("status")).toHaveText(
+    /So close! You guessed 4,200\s+kWh\. It was 4,812 kWh\./,
+  );
+  await expect(slider).toHaveCount(0);
+  await expect(story).toBeFocused();
+  // Once answered, it stays answered.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await expect(story.locator(".metric .value")).toHaveText("4,812");
+});
+
+test("Enter reveals the guess at once under reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/preview.html");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  const story = page.locator("ha-wrapped-story").first();
+  const slider = story.getByRole("slider", { name: "Guess the number first" });
+  await slider.fill("12000");
+  await slider.press("Enter");
+  // No count-up: the final number is there straight away.
+  await expect(story.locator(".metric .value")).toHaveText("4,812");
+  await expect(story.getByRole("status")).toContainText("Too high!");
+});
+
+test("skipping the guess shows the number without a verdict", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/preview.html");
+  await page.getByRole("button", { name: "Play story", exact: true }).click();
+  await page.clock.fastForward(6100);
+  const story = page.locator("ha-wrapped-story").first();
+  const skip = story.getByRole("button", { name: "Skip", exact: true });
+  await expect(skip).toBeVisible();
+  // Autoplay waits for the guess.
+  await expect(
+    story.getByRole("button", { name: "Play story", exact: true }),
+  ).toBeVisible();
+  await page.clock.fastForward(12000);
+  await expect(skip).toBeVisible();
+  await skip.click();
+  await expect(story.getByRole("slider")).toHaveCount(0);
+  await expect(story.getByRole("status")).toHaveCount(0);
+  await page.clock.runFor(2000);
+  await expect(story.locator(".metric .value")).toHaveText("4,812");
+  // Playback picks up where it left off.
+  await expect(
+    story.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  await page.clock.fastForward(6100);
+  await expect(
+    page.getByRole("heading", { name: "Your biggest energy users" }),
+  ).toBeVisible();
+});
+
+test("wall-tablet and autoplay cards never ask for a guess", async ({
+  page,
+}) => {
+  for (const mode of ["bare", "autoplay"]) {
+    await page.goto(`/preview.html?card&story&${mode}`);
+    const story = page.locator("ha-wrapped-story").first();
+    await story.getByRole("heading").first().waitFor();
+    await story.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(
+      story.getByRole("heading", { name: "Electricity from the grid" }),
+    ).toBeVisible();
+    await expect(story.getByRole("slider")).toHaveCount(0);
+    await expect(story.locator(".metric .value")).toBeVisible();
+  }
 });

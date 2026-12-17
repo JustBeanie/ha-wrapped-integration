@@ -942,7 +942,7 @@ var Xe = class extends N {
 	update(e, t) {
 		return this.render(...t);
 	}
-}, { I: et } = Ae, tt = (e) => e.strings === void 0, nt = {}, rt = (e, t = nt) => e._$AH = t, it = Qe(class extends $e {
+}, { I: et } = Ae, tt = (e) => e.strings === void 0, nt = {}, rt = (e, t = nt) => e._$AH = t, L = Qe(class extends $e {
 	constructor(e) {
 		if (super(e), e.type !== I.PROPERTY && e.type !== I.ATTRIBUTE && e.type !== I.BOOLEAN_ATTRIBUTE) throw Error("The `live` directive is not allowed on child or event bindings");
 		if (!tt(e)) throw Error("`live` bindings can only contain a single expression");
@@ -960,7 +960,7 @@ var Xe = class extends N {
 		} else if (e.type === I.ATTRIBUTE && n.getAttribute(r) === t + "") return O;
 		return rt(e), t;
 	}
-}), at = class extends N {
+}), it = class extends N {
 	constructor(...e) {
 		super(...e), this.enabled = !0, this.revision = 0, this._data = null, this._loading = !0, this._saving = !1, this._error = "", this._note = "", this._wanted = null, this._retry = null, this._owner = "", this._revision = -1, this._enabled = !0, this._epoch = 0;
 	}
@@ -1091,7 +1091,7 @@ var Xe = class extends N {
       ${r.length ? r.map((e) => E`<label
                   ><input
                     type="checkbox"
-                    .checked=${it(t[n].includes(e.entity_id))}
+                    .checked=${L(t[n].includes(e.entity_id))}
                     @change=${(r) => {
 			let i = r.target.checked;
 			this._save({
@@ -1128,7 +1128,7 @@ var Xe = class extends N {
                   <label
                     ><input
                       type="checkbox"
-                      .checked=${it(e.share_manual_actions)}
+                      .checked=${L(e.share_manual_actions)}
                       ?disabled=${this._saving}
                       aria-describedby="share-explanation"
                       @change=${(t) => {
@@ -1159,9 +1159,9 @@ var Xe = class extends N {
               </button>` : k}`;
 	}
 };
-customElements.define("ha-wrapped-sources", at);
+customElements.define("ha-wrapped-sources", it);
 // src/notifications.ts
-var ot = class extends N {
+var at = class extends N {
 	constructor(...e) {
 		super(...e), this.enabled = !0, this.revision = 0, this._data = null, this._loading = !0, this._saving = !1, this._error = "", this._note = "", this._wanted = null, this._retry = null, this._owner = "", this._revision = -1, this._enabled = !0, this._epoch = 0;
 	}
@@ -1178,7 +1178,7 @@ var ot = class extends N {
 		};
 	}
 	static {
-		this.styles = [at.styles, o`
+		this.styles = [it.styles, o`
       input[aria-disabled="true"] {
         opacity: 0.5;
         cursor: progress;
@@ -1245,7 +1245,7 @@ var ot = class extends N {
                                   @click=${(e) => {
 			this._saving && e.preventDefault();
 		}}
-                                  .checked=${it(e.includes(t.id))}
+                                  .checked=${L(e.includes(t.id))}
                                   @change=${(n) => {
 			let r = n.target.checked;
 			this._save(r ? [...e, t.id] : e.filter((e) => e !== t.id));
@@ -1272,16 +1272,16 @@ var ot = class extends N {
               </button>` : k}`;
 	}
 };
-customElements.get("ha-wrapped-notifications") || customElements.define("ha-wrapped-notifications", ot);
+customElements.get("ha-wrapped-notifications") || customElements.define("ha-wrapped-notifications", at);
 // src/panel.ts
-var st = {
+var ot = {
 	ok: "AI copy accepted for every card",
 	partial: "AI copy accepted for some cards",
 	fallback: "every AI card failed the checks, so the plain copy is shown",
 	timeout: "the AI Task entity timed out, so the plain copy is shown",
 	error: "the AI Task entity returned an error, so the plain copy is shown",
 	unavailable: "the AI Task entity was unavailable, so the plain copy is shown"
-}, ct = class extends N {
+}, st = class extends N {
 	constructor(...e) {
 		super(...e), this.narrow = !1, this._info = null, this._error = "", this._scope = "home", this._year = (/* @__PURE__ */ new Date()).getFullYear(), this._kind = "year", this._month = 1, this._start = "2025-01-01", this._end = "2025-12-31", this._view = "story", this._recap = null, this._status = null, this._preview = null, this._savingPrivacy = !1, this._privacyNote = "", this._retryPrivacy = !1, this._privacyError = "", this._card = Ge(window.location.hash), this._hashChanged = () => {
 			this._card = Ge(window.location.hash);
@@ -1537,7 +1537,7 @@ var st = {
       <label class="consent"
         ><input
           type="checkbox"
-          .checked=${it(this._savingPrivacy ? this._requestedOptOut : e.user_opted_out)}
+          .checked=${L(this._savingPrivacy ? this._requestedOptOut : e.user_opted_out)}
           ?disabled=${this._savingPrivacy}
           @change=${(e) => {
 			this._setOptOut(e);
@@ -1704,7 +1704,7 @@ var st = {
 		let t = this._preview, n = e?.narration;
 		return t?.enabled ? E`${n ? E`<p>
             This version's narration:
-            ${st[n.status]}${n.fallback?.length ? ` (${String(n.fallback.length)} cards kept plain copy)` : ""}.
+            ${ot[n.status]}${n.fallback?.length ? ` (${String(n.fallback.length)} cards kept plain copy)` : ""}.
           </p>` : k}
     ${t.preview ? E`<p>
               Regenerating sends this to
@@ -1823,8 +1823,8 @@ var st = {
                 ${this._view === "status" && e.is_admin ? this._adminStatus() : k}` : E`<p role="status">Loading Wrapped…</p>`}
       </main>`;
 	}
-}, lt = (e) => e ?? k, ut = (e) => !(!e?.narration || e.narration.status !== "ok" && e.narration.status !== "partial" || !e.cards.some((e) => e.ai));
-function dt(e) {
+}, ct = (e) => e ?? k, lt = (e) => !(!e?.narration || e.narration.status !== "ok" && e.narration.status !== "partial" || !e.cards.some((e) => e.ai));
+function ut(e) {
 	let t = e.cards.map((e) => {
 		if (!e.ai) return e;
 		let t = e.ai.subline ?? e.subline;
@@ -1840,7 +1840,7 @@ function dt(e) {
 	return t.map((e) => r.has(e.id) ? i[a++] ?? e : e);
 }
 // node_modules/lit-html/directives/style-map.js
-var ft = "important", pt = " !" + ft, mt = Qe(class extends $e {
+var dt = "important", ft = " !" + dt, pt = Qe(class extends $e {
 	constructor(e) {
 		if (super(e), e.type !== I.ATTRIBUTE || e.name !== "style" || e.strings?.length > 2) throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.");
 	}
@@ -1858,19 +1858,19 @@ var ft = "important", pt = " !" + ft, mt = Qe(class extends $e {
 			let r = t[e];
 			if (r != null) {
 				this.ft.add(e);
-				let t = typeof r == "string" && r.endsWith(pt);
-				e.includes("-") || t ? n.setProperty(e, t ? r.slice(0, -11) : r, t ? ft : "") : n[e] = r;
+				let t = typeof r == "string" && r.endsWith(ft);
+				e.includes("-") || t ? n.setProperty(e, t ? r.slice(0, -11) : r, t ? dt : "") : n[e] = r;
 			}
 		}
 		return O;
 	}
-}), L = (e, t = "en") => new Intl.NumberFormat(t, {
+}), R = (e, t = "en") => new Intl.NumberFormat(t, {
 	maximumFractionDigits: Math.abs(e) >= 100 ? 0 : Math.abs(e) >= 10 ? 1 : 2,
 	notation: Math.abs(e) >= 1e4 ? "compact" : "standard"
-}).format(e), R = (e, t = "en") => e.display_value ?? (e.fact ? L(e.fact.value, t) : ""), z = (e) => e.display_unit ?? (e.fact?.unit === "count" ? "" : e.fact?.unit ?? ""), B = (e) => e.fact?.unit === "minutes after midnight" ? `Home time · ${e.fact.period.timezone}` : "", ht = (e) => Array.isArray(e) ? e.flatMap((e) => typeof e != "object" || !e || !("label" in e) || !("value" in e) || typeof e.label != "string" || typeof e.value != "number" || !Number.isFinite(e.value) ? [] : [{
+}).format(e), z = (e, t = "en") => e.display_value ?? (e.fact ? R(e.fact.value, t) : ""), B = (e) => e.display_unit ?? (e.fact?.unit === "count" ? "" : e.fact?.unit ?? ""), V = (e) => e.fact?.unit === "minutes after midnight" ? `Home time · ${e.fact.period.timezone}` : "", mt = (e) => Array.isArray(e) ? e.flatMap((e) => typeof e != "object" || !e || !("label" in e) || !("value" in e) || typeof e.label != "string" || typeof e.value != "number" || !Number.isFinite(e.value) ? [] : [{
 	label: e.label,
 	value: e.value
-}]) : [], gt = (e, t, n) => E`<details class="data-table">
+}]) : [], ht = (e, t, n) => E`<details class="data-table">
     <summary>Chart values</summary>
     <table>
       <thead>
@@ -1882,13 +1882,13 @@ var ft = "important", pt = " !" + ft, mt = Qe(class extends $e {
       <tbody>
         ${e.map((e) => E`<tr>
               <th>${e.label}</th>
-              <td>${L(e.value, n)} ${t}</td>
+              <td>${R(e.value, n)} ${t}</td>
             </tr>`)}
       </tbody>
     </table>
   </details>`;
-function _t(e, t, n, r) {
-	let i = e.fact, a = z(e), o = ht(e.data ?? i?.details.ranking ?? i?.details.monthly);
+function gt(e, t, n, r) {
+	let i = e.fact, a = B(e), o = mt(e.data ?? i?.details.ranking ?? i?.details.monthly);
 	if (e.visual === "summary_grid") return E`<div class="summary">
       ${t.filter((t) => e.card_ids?.includes(t.id)).map((e) => E`<button
               class="summary-item"
@@ -1898,15 +1898,20 @@ function _t(e, t, n, r) {
             >
               <span>${e.headline}</span>
               <strong
-                >${R(e, n)} ${z(e)}</strong
+                >${z(e, n)} ${B(e)}</strong
               >
-              ${B(e) ? E`<span>${B(e)}</span>` : k}
+              ${V(e) ? E`<span>${V(e)}</span>` : k}
             </button>`)}
-    </div>`;
+    </div>
+    ${e.achievements?.length ? E`<ul class="achievements" aria-label="Achievements">
+            ${e.achievements.map((e) => E`<li title=${e.subline} data-achievement=${e.id}>
+                  ${e.headline}
+                </li>`)}
+          </ul>` : k}`;
 	if (e.visual === "ranked_list" || e.visual === "zone_list") return E`<ol class="ranking">
       ${o.slice(0, e.visual === "ranked_list" ? 5 : o.length).map((e) => E`<li>
               <span>${e.label}</span
-              ><strong>${L(e.value, n)} ${a}</strong>
+              ><strong>${R(e.value, n)} ${a}</strong>
             </li>`)}
     </ol>`;
 	if ([
@@ -1925,7 +1930,7 @@ function _t(e, t, n, r) {
 		})}<text x="120" y="21" text-anchor="middle">00</text><text x="220" y="125" text-anchor="middle">06</text>
         <text x="120" y="230" text-anchor="middle">12</text><text x="20" y="125" text-anchor="middle">18</text></svg>`}
         </div>
-        ${gt(o, a, n)}` : E`${i && e.visual === "monthly_bars" ? E`<p class="chart-total">${L(i.value, n)} ${a}</p>` : k}
+        ${ht(o, a, n)}` : E`${i && e.visual === "monthly_bars" ? E`<p class="chart-total">${R(i.value, n)} ${a}</p>` : k}
       <div
         class="bars ${e.visual === "heat_strip" ? "heat" : ""}"
         aria-hidden="true"
@@ -1933,7 +1938,7 @@ function _t(e, t, n, r) {
         ${o.map((e) => E`<div class="bar-column">
               <div
                 class="bar"
-                style=${mt({
+                style=${pt({
 			"--height": `${String(Math.abs(e.value) / t * 100)}%`,
 			"--strength": String(.15 + Math.abs(e.value) / t * .85)
 		})}
@@ -1943,7 +1948,7 @@ function _t(e, t, n, r) {
               >
             </div>`)}
       </div>
-      ${gt(o, a, n)}`;
+      ${ht(o, a, n)}`;
 	}
 	if (e.visual === "comparison" && i) {
 		let e = i.details.minimum, t = typeof e == "number" ? e : i.comparison;
@@ -1951,27 +1956,27 @@ function _t(e, t, n, r) {
         <div>
           <span>${typeof e == "number" ? "Low" : "Previous period"}</span>
           <strong
-            >${t === null ? "Unavailable" : L(t, n)}
+            >${t === null ? "Unavailable" : R(t, n)}
             ${a}</strong
           >
         </div>
         <div>
           <span>${typeof e == "number" ? "High" : "This period"}</span
-          ><strong>${L(i.value, n)} ${a}</strong>
+          ><strong>${R(i.value, n)} ${a}</strong>
         </div>
       </div>
       ${typeof i.details.maximum_date == "string" && typeof i.details.minimum_date == "string" ? E`<p class="detail">High on ${i.details.maximum_date}; low on ${i.details.minimum_date}.</p>` : k}`;
 	}
 	return i ? E`<p class="metric">
-        <span class="value">${R(e, n)}</span>
+        <span class="value">${z(e, n)}</span>
         <span class="unit">${a}</span>
       </p>
-      ${B(e) ? E`<p class="detail">${B(e)}</p>` : k}` : e.visual === "archetype" ? E`<div class="archetype-mark" aria-hidden="true">
+      ${V(e) ? E`<p class="detail">${V(e)}</p>` : k}` : e.visual === "archetype" ? E`<div class="archetype-mark" aria-hidden="true">
       ${D`<svg viewBox="0 0 80 80"><path d="M40 4 47 33 76 40 47 47 40 76 33 47 4 40 33 33Z" fill="currentColor"/></svg>`}
     </div>` : k;
 }
 // src/tile.ts
-var vt = class extends N {
+var _t = class extends N {
 	constructor(...e) {
 		super(...e), this.scope = "user", this.request = { year: (/* @__PURE__ */ new Date()).getFullYear() }, this.mode = "teaser", this.canGenerate = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this.inCard = !1, this.engine = 0, this._recap = null, this._job = null, this._error = "", this._loading = !0, this._pending = !1, this._jobError = "", this._plain = !1, this._session = 0, this._jobRevision = 0, this._statusEpoch = 0, this._key = "", this._epoch = 0, this._owner = "";
 	}
@@ -2104,9 +2109,9 @@ var vt = class extends N {
     `];
 	}
 	_storyCards(e) {
-		return this._plain || !ut(e) ? e.cards : (this._narrated?.recap !== e && (this._narrated = {
+		return this._plain || !lt(e) ? e.cards : (this._narrated?.recap !== e && (this._narrated = {
 			recap: e,
-			cards: dt(e)
+			cards: ut(e)
 		}), this._narrated.cards);
 	}
 	disconnectedCallback() {
@@ -2207,7 +2212,7 @@ var vt = class extends N {
 	_openLink(e) {
 		return E`<a
       class="open"
-      slot=${lt(e)}
+      slot=${ct(e)}
       href="/wrapped"
       @click=${(e) => {
 			e.preventDefault(), history.pushState(null, "", "/wrapped"), window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: !1 } }));
@@ -2217,7 +2222,7 @@ var vt = class extends N {
 	}
 	_generateButton(e, t) {
 		return E`<button
-      slot=${lt(t)}
+      slot=${ct(t)}
       ?disabled=${e}
       @click=${() => {
 			this._generate();
@@ -2246,7 +2251,7 @@ var vt = class extends N {
                 .autoplay=${this.autoplay}
                 .start=${this.start}
                 .saveMedia=${this._saveMedia()}
-                >${ut(e) ? E`<label slot="menu">
+                >${lt(e) ? E`<label slot="menu">
                         <input
                           type="checkbox"
                           .checked=${!this._plain}
@@ -2265,10 +2270,10 @@ var vt = class extends N {
                 <p>${Je(this.request, this.hass?.language)}</p>
                 ${n ? E`<p>${n.headline}</p>
                         <p class="top">
-                          ${R(n, this.hass?.language)}
-                          ${z(n)}
+                          ${z(n, this.hass?.language)}
+                          ${B(n)}
                         </p>
-                        ${B(n) ? E`<p>${B(n)}</p>` : k}` : E`<p>
+                        ${V(n) ? E`<p>${V(n)}</p>` : k}` : E`<p>
                         ${e ? "No insights have enough recorded data for this period." : "Choose a period and generate your recap when you are ready."}
                       </p>`}
               </section>`}
@@ -2296,7 +2301,7 @@ var vt = class extends N {
               </button>
             </p>` : k}`;
 	}
-}, yt = Qe(class extends $e {
+}, vt = Qe(class extends $e {
 	constructor() {
 		super(...arguments), this.key = k;
 	}
@@ -2306,64 +2311,64 @@ var vt = class extends N {
 	update(e, [t, n]) {
 		return t !== this.key && (rt(e), this.key = t), n;
 	}
-}), V = "#14213d", H = "#fff6e9", U = "#ff6b57", W = "#ffb627", bt = "rgba(20, 33, 61, 0.17)", G = "rgba(255, 246, 233, 0.16)", xt = {
+}), H = "#14213d", U = "#fff6e9", W = "#ff6b57", G = "#ffb627", yt = "rgba(20, 33, 61, 0.17)", K = "rgba(255, 246, 233, 0.16)", bt = {
 	coral: {
-		background: U,
-		text: V,
-		glowA: W,
+		background: W,
+		text: H,
+		glowA: G,
 		glowB: "#7b2cbf",
-		ring: bt
+		ring: yt
 	},
 	sun: {
-		background: W,
-		text: V,
-		glowA: U,
+		background: G,
+		text: H,
+		glowA: W,
 		glowB: "#fff1c7",
-		ring: bt
+		ring: yt
 	},
 	lagoon: {
 		background: "#0b4f57",
-		text: H,
+		text: U,
 		glowA: "#2ec4b6",
 		glowB: "#7ae7c7",
-		ring: G
+		ring: K
 	},
 	grape: {
 		background: "#34195f",
-		text: H,
+		text: U,
 		glowA: "#9d4edd",
-		glowB: U,
-		ring: G
+		glowB: W,
+		ring: K
 	},
 	cherry: {
 		background: "#a3262b",
-		text: H,
-		glowA: W,
+		text: U,
+		glowA: G,
 		glowB: "#ff8fab",
-		ring: G
+		ring: K
 	},
 	sky: {
 		background: "#173f73",
-		text: H,
+		text: U,
 		glowA: "#4cc9f0",
-		glowB: W,
-		ring: G
+		glowB: G,
+		ring: K
 	},
 	lime: {
 		background: "#c8f04a",
-		text: V,
-		glowA: "#2ec4b6",
-		glowB: "#fffbe0",
-		ring: bt
-	},
-	night: {
-		background: V,
 		text: H,
 		glowA: "#2ec4b6",
-		glowB: U,
-		ring: G
+		glowB: "#fffbe0",
+		ring: yt
+	},
+	night: {
+		background: H,
+		text: U,
+		glowA: "#2ec4b6",
+		glowB: W,
+		ring: K
 	}
-}, St = {
+}, xt = {
 	opening: "coral",
 	energy: "sun",
 	comfort: "lagoon",
@@ -2379,7 +2384,7 @@ var vt = class extends N {
 	fun: "lime",
 	archetype: "sun",
 	summary: "night"
-}, Ct = (e) => St[e.visual === "intro" || e.visual === "outro" ? "opening" : e.visual === "archetype" ? "archetype" : e.visual === "summary_grid" ? "summary" : e.category ?? ""] ?? "night", wt = (e) => xt[Ct(e)] ?? xt.night, Tt = (e) => e.visual === "intro" ? e.period?.start.slice(0, 4) ?? "" : "", Et = (e) => e[0]?.headline === "My Wrapped" ? "Your personality" : "Your home's personality", K = 1080, q = 1350, Dt = {
+}, St = (e) => xt[e.visual === "intro" || e.visual === "outro" ? "opening" : e.visual === "archetype" ? "archetype" : e.visual === "summary_grid" ? "summary" : e.category ?? ""] ?? "night", Ct = (e) => bt[St(e)] ?? bt.night, wt = (e) => e.visual === "intro" ? e.period?.start.slice(0, 4) ?? "" : "", Tt = (e) => e[0]?.headline === "My Wrapped" ? "Your personality" : "Your home's personality", q = 1080, J = 1350, Et = {
 	activity: "An activity insight",
 	automation: "An automation insight",
 	chores: "A chores insight",
@@ -2392,19 +2397,19 @@ var vt = class extends N {
 	presence: "A presence insight",
 	social: "A social insight",
 	system: "A system insight"
-}, Ot = (e) => Array.isArray(e) ? e.flatMap((e) => typeof e == "object" && e && "label" in e && "value" in e && typeof e.label == "string" && typeof e.value == "number" && Number.isFinite(e.value) ? [{
+}, Dt = (e) => Array.isArray(e) ? e.flatMap((e) => typeof e == "object" && e && "label" in e && "value" in e && typeof e.label == "string" && typeof e.value == "number" && Number.isFinite(e.value) ? [{
 	label: e.label,
 	value: e.value
 }] : []) : [];
-function kt(e, t, n, r = []) {
-	let i = Ot(e.fact?.details.ranking), a = e.visual === "zone_list", o = a || !e.data && i.length > 0, s = a && i.length ? i : e.data ? Ot(e.data) : o ? i : Ot(e.fact?.details.monthly), c = {
-		value: e.fact ? R(e, n) : "",
-		unit: e.fact ? z(e) : "",
-		context: e.visual === "comparison" && typeof e.fact?.details.minimum == "number" ? `Low ${L(e.fact.details.minimum, n)} ${z(e)} · High ${R(e, n)} ${z(e)}` : B(e),
+function Ot(e, t, n, r = []) {
+	let i = Dt(e.fact?.details.ranking), a = e.visual === "zone_list", o = a || !e.data && i.length > 0, s = a && i.length ? i : e.data ? Dt(e.data) : o ? i : Dt(e.fact?.details.monthly), c = {
+		value: e.fact ? z(e, n) : "",
+		unit: e.fact ? B(e) : "",
+		context: e.visual === "comparison" && typeof e.fact?.details.minimum == "number" ? `Low ${R(e.fact.details.minimum, n)} ${B(e)} · High ${z(e, n)} ${B(e)}` : V(e),
 		ranked: o,
-		world: wt(e),
-		kicker: e.visual === "archetype" ? Et(r) : "",
-		giant: Tt(e),
+		world: Ct(e),
+		kicker: e.visual === "archetype" ? Tt(r) : "",
+		giant: wt(e),
 		fun: e.fun && !e.narrated ? e.fun : "",
 		subline: e.subline && !e.fact ? e.subline : "",
 		traits: e.traits ?? []
@@ -2417,19 +2422,19 @@ function kt(e, t, n, r = []) {
 	let l = e.share;
 	return {
 		...c,
-		headline: l?.headline ?? Dt[e.category ?? ""] ?? "An insight from this year",
+		headline: l?.headline ?? Et[e.category ?? ""] ?? "An insight from this year",
 		rows: o ? s.map((e, t) => ({
 			label: l?.rows[t] ?? `${a ? "Place" : "Item"} ${String(t + 1)}`,
 			value: e.value
 		})) : s
 	};
 }
-var At = "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif", J = At, jt = [
+var kt = "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif", Y = kt, At = [
 	"--ha-font-family-body",
 	"--paper-font-body1_-_font-family",
 	"--primary-font-family"
 ];
-function Mt(e) {
+function jt(e) {
 	if (!e) return !1;
 	try {
 		return document.fonts.check(`16px ${e}`);
@@ -2437,12 +2442,12 @@ function Mt(e) {
 		return !1;
 	}
 }
-function Nt(e) {
-	let t = getComputedStyle(e), n = jt.map((e) => t.getPropertyValue(e).trim()).find(Boolean) ?? "";
-	return J = Mt(n) ? `${n}, ${At}` : At, J;
+function Mt(e) {
+	let t = getComputedStyle(e), n = At.map((e) => t.getPropertyValue(e).trim()).find(Boolean) ?? "";
+	return Y = jt(n) ? `${n}, ${kt}` : kt, Y;
 }
-var Y = 88, Pt = 904;
-function X(e, t) {
+var X = 88, Nt = 904;
+function Z(e, t) {
 	let n = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(e);
 	if (n) {
 		let [e, r, i] = n.slice(1).map((e) => parseInt(e, 16));
@@ -2450,7 +2455,7 @@ function X(e, t) {
 	}
 	return e.replace(/[\d.]+\)$/, `${String(t)})`);
 }
-function Z(e, t, n, r) {
+function Pt(e, t, n, r) {
 	let i = t.split(/\s+/).filter(Boolean), a = [], o = "";
 	for (let t of i) {
 		let i = o ? `${o} ${t}` : t;
@@ -2461,62 +2466,62 @@ function Z(e, t, n, r) {
 	return o && a.length < r && a.push(o), a;
 }
 function Ft(e, t, n) {
-	e.fillStyle = t.background, e.fillRect(0, 0, K, q);
+	e.fillStyle = t.background, e.fillRect(0, 0, q, J);
 	for (let [n, r, i] of [[
 		t.glowA,
-		K * .95,
-		q * .02
+		q * .95,
+		J * .02
 	], [
 		t.glowB,
-		K * .02,
-		q * 1.02
+		q * .02,
+		J * 1.02
 	]]) {
 		let t = e.createRadialGradient(r, i, 0, r, i, 760);
-		t.addColorStop(0, X(n, .6)), t.addColorStop(1, X(n, 0)), e.fillStyle = t, e.fillRect(0, 0, K, q);
+		t.addColorStop(0, Z(n, .6)), t.addColorStop(1, Z(n, 0)), e.fillStyle = t, e.fillRect(0, 0, q, J);
 	}
 	e.strokeStyle = t.ring, e.lineWidth = 72, e.beginPath(), n ? e.arc(60, 120, 330, -.25 * Math.PI, 1.25 * Math.PI, !0) : e.arc(1040, 1200, 330, .75 * Math.PI, 2.25 * Math.PI), e.stroke();
 }
 function It(e, t, n, r) {
-	e.fillStyle = t.text, e.globalAlpha = .85, e.font = `800 32px ${J}`, e.textAlign = "left", e.beginPath(), e.arc(99, 1272, 11, 0, Math.PI * 2), e.fill(), e.fillText(r(n), 124, 1254), e.globalAlpha = 1;
+	e.fillStyle = t.text, e.globalAlpha = .85, e.font = `800 32px ${Y}`, e.textAlign = "left", e.beginPath(), e.arc(99, 1272, 11, 0, Math.PI * 2), e.fill(), e.fillText(r(n), 124, 1254), e.globalAlpha = 1;
 }
 function Lt(e, t, n, r, i = 1) {
-	e.width = K, e.height = q;
+	e.width = q, e.height = J;
 	let a = e.getContext("2d");
 	if (!a) return [];
 	let o = [], s = (e) => (e && o.push(e), e), c = t.world;
-	Ft(a, c, t.ranked), a.textBaseline = "top", t.giant && (a.font = `900 400px ${J}`, a.textAlign = "right", a.strokeStyle = c.ring, a.lineWidth = 4, a.strokeText(t.giant, 1100, 880), a.textAlign = "left");
-	let l = !t.value && !t.rows.length, u = `900 ${l ? "112px" : "80px"} ${J}`, d = l ? 118 : 88;
+	Ft(a, c, t.ranked), a.textBaseline = "top", t.giant && (a.font = `900 400px ${Y}`, a.textAlign = "right", a.strokeStyle = c.ring, a.lineWidth = 4, a.strokeText(t.giant, 1100, 880), a.textAlign = "left");
+	let l = !t.value && !t.rows.length, u = `900 ${l ? "112px" : "80px"} ${Y}`, d = l ? 118 : 88;
 	a.font = u;
-	let f = Z(a, t.headline, Pt, 4), p = [[t.fun, `700 46px ${J}`], [t.subline, `500 40px ${J}`]].flatMap(([e, t]) => (a.font = t, Z(a, e, 844, 3).map((e) => ({
+	let f = Pt(a, t.headline, Nt, 4), p = [[t.fun, `700 46px ${Y}`], [t.subline, `500 40px ${Y}`]].flatMap(([e, t]) => (a.font = t, Pt(a, e, 844, 3).map((e) => ({
 		part: e,
 		font: t
 	})))), m = t.ranked ? t.rows.slice(0, 5) : t.rows.slice(0, 24), h = (t.kicker ? 64 : 0) + f.length * d + 36 + (t.value ? 220 : 0) + (t.context ? 64 : 0) + (m.length ? t.ranked ? m.length * 92 + 20 : 380 : 0) + p.length * 58 + (p.length ? 20 : 0) + (t.traits.length ? 100 : 0), g = Math.max(128, (1190 - h) / 2);
-	a.fillStyle = c.text, t.kicker && (a.font = `800 30px ${J}`, a.globalAlpha = .85, a.fillText(s(t.kicker.toUpperCase()), Y, g), a.globalAlpha = 1, g += 64), a.font = u;
-	for (let e of f) a.fillText(e, Y, g), g += d;
+	a.fillStyle = c.text, t.kicker && (a.font = `800 30px ${Y}`, a.globalAlpha = .85, a.fillText(s(t.kicker.toUpperCase()), X, g), a.globalAlpha = 1, g += 64), a.font = u;
+	for (let e of f) a.fillText(e, X, g), g += d;
 	if (s(t.headline), g += 36, t.value) {
-		a.font = `900 200px ${J}`, a.fillText(s(t.value), 82, g);
+		a.font = `900 200px ${Y}`, a.fillText(s(t.value), 82, g);
 		let e = a.measureText(t.value).width;
-		a.font = `700 60px ${J}`, a.fillText(s(t.unit), Y + e + 18, g + 118), g += 220;
+		a.font = `700 60px ${Y}`, a.fillText(s(t.unit), X + e + 18, g + 118), g += 220;
 	}
-	if (t.context && (a.font = `500 36px ${J}`, a.fillText(s(t.context), Y, g), g += 64), m.length) {
+	if (t.context && (a.font = `500 36px ${Y}`, a.fillText(s(t.context), X, g), g += 64), m.length) {
 		let e = Math.max(...m.map((e) => Math.abs(e.value)), 1);
 		if (t.ranked) m.forEach((e, t) => {
 			let n = t === 0 ? 48 : 40;
-			a.font = `900 ${String(n)}px ${J}`, a.fillText(String(t + 1), Y, g), a.font = `${t === 0 ? "800" : "500"} ${String(n)}px ${J}`;
-			let i = Z(a, s(e.label), 574, 1)[0] ?? "";
-			a.fillText(i, 152, g), a.textAlign = "right", a.font = `800 ${String(n)}px ${J}`, a.fillText(s(L(e.value, r)), 992, g), a.textAlign = "left", a.globalAlpha = .3, a.fillRect(Y, g + 70, Pt, 2), a.globalAlpha = 1, g += 92;
+			a.font = `900 ${String(n)}px ${Y}`, a.fillText(String(t + 1), X, g), a.font = `${t === 0 ? "800" : "500"} ${String(n)}px ${Y}`;
+			let i = Pt(a, s(e.label), 574, 1)[0] ?? "";
+			a.fillText(i, 152, g), a.textAlign = "right", a.font = `800 ${String(n)}px ${Y}`, a.fillText(s(R(e.value, r)), 992, g), a.textAlign = "left", a.globalAlpha = .3, a.fillRect(X, g + 70, Nt, 2), a.globalAlpha = 1, g += 92;
 		}), g += 20;
 		else {
-			let t = m.length > 12 ? 6 : 12, n = (Pt - t * (m.length - 1)) / m.length;
+			let t = m.length > 12 ? 6 : 12, n = (Nt - t * (m.length - 1)) / m.length;
 			m.forEach((r, o) => {
-				let c = Math.max(4, Math.abs(r.value) / e * 320 * i), l = Y + o * (n + t);
+				let c = Math.max(4, Math.abs(r.value) / e * 320 * i), l = X + o * (n + t);
 				if (a.beginPath(), a.roundRect(l, g + 380 - 60 - c, n, c, [
 					Math.min(12, n / 3),
 					Math.min(12, n / 3),
 					3,
 					3
 				]), a.fill(), m.length <= 12) {
-					a.font = `500 26px ${J}`, a.textAlign = "center";
+					a.font = `500 26px ${Y}`, a.textAlign = "center";
 					let e = /^\d{4}-\d{2}$/.test(r.label) ? r.label.slice(-2) : r.label;
 					a.fillText(s(e), l + n / 2, g + 380 - 44), a.textAlign = "left";
 				}
@@ -2524,11 +2529,11 @@ function Lt(e, t, n, r, i = 1) {
 		}
 	}
 	p.length && (g += 20);
-	for (let { part: e, font: t } of p) a.font = t, a.fillText(e, Y, g), g += 58;
+	for (let { part: e, font: t } of p) a.font = t, a.fillText(e, X, g), g += 58;
 	if (s(t.fun), s(t.subline), t.traits.length) {
 		g += 24;
-		let e = Y;
-		a.font = `800 34px ${J}`, a.lineWidth = 4, a.strokeStyle = c.text;
+		let e = X;
+		a.font = `800 34px ${Y}`, a.lineWidth = 4, a.strokeStyle = c.text;
 		for (let n of t.traits) {
 			let t = s(`Also: ${n}`), r = a.measureText(t).width + 52;
 			if (e + r > 992) break;
@@ -2538,19 +2543,19 @@ function Lt(e, t, n, r, i = 1) {
 	return It(a, c, n, s), o;
 }
 function Rt(e, t, n, r) {
-	e.width = K, e.height = q;
+	e.width = q, e.height = J;
 	let i = e.getContext("2d");
 	if (!i) return [];
-	let a = [], o = (e) => (e && a.push(e), e), s = xt.night;
-	Ft(i, s, !1), i.textBaseline = "top", i.fillStyle = s.text, i.font = `900 72px ${J}`, i.fillText(o(t), Y, 96);
+	let a = [], o = (e) => (e && a.push(e), e), s = bt.night;
+	Ft(i, s, !1), i.textBaseline = "top", i.fillStyle = s.text, i.font = `900 72px ${Y}`, i.fillText(o(t), X, 96);
 	let c = n.slice(0, 14), l = Math.max(1, Math.ceil(c.length / 2)), u = Math.min(220, (960 - 16 * (l - 1)) / l);
 	return c.forEach((e, t) => {
-		let n = Y + t % 2 * 460, r = 220 + Math.floor(t / 2) * (u + 16);
-		i.fillStyle = X(e.world.background, .92), i.beginPath(), i.roundRect(n, r, 444, u, 24), i.fill(), e.world.background === s.background && (i.fillStyle = "rgba(255, 255, 255, 0.08)", i.fill(), i.strokeStyle = X(e.world.text, .28), i.lineWidth = 2, i.stroke()), i.fillStyle = e.world.text;
+		let n = X + t % 2 * 460, r = 220 + Math.floor(t / 2) * (u + 16);
+		i.fillStyle = Z(e.world.background, .92), i.beginPath(), i.roundRect(n, r, 444, u, 24), i.fill(), e.world.background === s.background && (i.fillStyle = "rgba(255, 255, 255, 0.08)", i.fill(), i.strokeStyle = Z(e.world.text, .28), i.lineWidth = 2, i.stroke()), i.fillStyle = e.world.text;
 		let a = Math.min(24, u * .14);
-		i.font = `500 ${String(Math.min(28, u * .2))}px ${J}`, Z(i, o(e.headline), 444 - a * 2, 2).forEach((e, t) => {
+		i.font = `500 ${String(Math.min(28, u * .2))}px ${Y}`, Pt(i, o(e.headline), 444 - a * 2, 2).forEach((e, t) => {
 			i.fillText(e, n + a, r + a + t * Math.min(34, u * .24));
-		}), i.font = `900 ${String(Math.min(52, u * .34))}px ${J}`, i.textBaseline = "bottom", i.fillText(o(`${e.value} ${e.unit}`.trim()), n + a, r + u - a), i.textBaseline = "top";
+		}), i.font = `900 ${String(Math.min(52, u * .34))}px ${Y}`, i.textBaseline = "bottom", i.fillText(o(`${e.value} ${e.unit}`.trim()), n + a, r + u - a), i.textBaseline = "top";
 	}), It(i, s, r, o), a;
 }
 var zt = (e) => new Promise((t, n) => {
@@ -2649,13 +2654,13 @@ var zt = (e) => new Promise((t, n) => {
 		let t = ++this._drawing;
 		this._error = "";
 		let n = document.createElement("canvas");
-		Nt(this), this._saved = "";
+		Mt(this), this._saved = "";
 		let r;
 		if (this._grid) {
-			let e = this._summary, t = e?.card_ids ?? [], i = this.cards.filter((e) => t.includes(e.id)).map((e) => kt(e, this._names, this.language, this.cards));
+			let e = this._summary, t = e?.card_ids ?? [], i = this.cards.filter((e) => t.includes(e.id)).map((e) => Ot(e, this._names, this.language, this.cards));
 			this._title = e?.headline ?? "My year at a glance", r = Rt(n, this._title, i, this.footer);
 		} else {
-			let t = kt(e, this._names, this.language, this.cards);
+			let t = Ot(e, this._names, this.language, this.cards);
 			this._title = t.headline, r = Lt(n, t, this.footer, this.language);
 		}
 		let i;
@@ -2771,7 +2776,7 @@ var zt = (e) => new Promise((t, n) => {
       </div>
     </dialog>`;
 	}
-}, Ht = K, Ut = 1920, Wt = 30, Gt = 15e5, Kt = .45, qt = .9, Jt = .3, Yt = 80, Xt = [
+}, Ht = q, Ut = 1920, Wt = 30, Gt = 15e5, Kt = .45, qt = .9, Jt = .3, Yt = 80, Xt = [
 	"video/webm;codecs=vp9",
 	"video/webm;codecs=vp8",
 	"video/webm",
@@ -2804,7 +2809,7 @@ function tn(e, t, n, r) {
 		value: en(u.value, m, a)
 	}, i, a, m), e.globalAlpha = 1, e.fillStyle = u.world.background, e.fillRect(0, 0, Ht, Ut), e.globalAlpha = Math.min(c ? f : $t(f), p);
 	let h = c ? 0 : (1 - $t(f)) * Yt;
-	e.drawImage(t, 0, (Ut - q) / 2 + h), e.globalAlpha = 1;
+	e.drawImage(t, 0, (Ut - J) / 2 + h), e.globalAlpha = 1;
 }
 async function nn(e, t) {
 	let n = Zt();
@@ -2915,8 +2920,8 @@ var rn = class e extends N {
 		this.renderRoot.querySelector("dialog")?.close(), this._reset();
 	}
 	async _record() {
-		this._reset(), Nt(this);
-		let t = this._cards.map((e) => kt(e, this._names, this.language, this.cards)), n = document.createElement("canvas");
+		this._reset(), Mt(this);
+		let t = this._cards.map((e) => Ot(e, this._names, this.language, this.cards)), n = document.createElement("canvas");
 		this._transcript = t.map((e) => Lt(n, e, this.footer, this.language).join(" · ")).join(" / ");
 		let r = new AbortController();
 		this._abort = r, this._stage = "recording";
@@ -3059,9 +3064,24 @@ var rn = class e extends N {
 	play: "M8 5v14l11-7z",
 	pause: "M7 5h4v14H7zm6 0h4v14h-4z",
 	more: "M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"
-}, cn = class extends N {
+};
+function cn(e) {
+	let t = Math.max(e * 3, 1), n = 10 ** Math.floor(Math.log10(t)), r = ([
+		1,
+		2,
+		2.5,
+		5,
+		10
+	].find((e) => e * n >= t) ?? 10) * n, i = r >= 100 ? r / 100 : r / 50;
+	return {
+		max: r,
+		step: i,
+		start: Math.round(r / 2 / i) * i
+	};
+}
+var ln = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1) }).format(e), un = class extends N {
 	constructor(...e) {
-		super(...e), this.cards = [], this.language = "en", this.reducedMotion = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this._index = 0, this._playing = !1, this._systemReduced = !1, this._menu = !1, this._direction = 1, this._shown = -1, this._count = 0, this._held = !1, this._resume = !1, this._motionChanged = (e) => {
+		super(...e), this.cards = [], this.language = "en", this.reducedMotion = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this._index = 0, this._playing = !1, this._systemReduced = !1, this._menu = !1, this._guess = "pending", this._guessed = 0, this._guessResume = !1, this._direction = 1, this._shown = -1, this._count = 0, this._held = !1, this._resume = !1, this._motionChanged = (e) => {
 			this._systemReduced = e.matches;
 		}, this._outside = (e) => {
 			this._menu && !e.composedPath().includes(this) && (this._menu = !1);
@@ -3089,7 +3109,9 @@ var rn = class e extends N {
 			_index: { state: !0 },
 			_playing: { state: !0 },
 			_systemReduced: { state: !0 },
-			_menu: { state: !0 }
+			_menu: { state: !0 },
+			_guess: { state: !0 },
+			_guessed: { state: !0 }
 		};
 	}
 	static {
@@ -3286,12 +3308,83 @@ var rn = class e extends N {
         padding: 0;
         margin: 22px 0 0;
       }
+      .achievements {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        list-style: none;
+        padding: 0;
+        margin: 14px 0 0;
+      }
+      .achievements li {
+        border: 2px solid currentColor;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 13px;
+        font-weight: 800;
+      }
+      .achievements li::before {
+        content: "★ ";
+      }
       .traits li {
         border: 2px solid currentColor;
         border-radius: 999px;
         padding: 6px 14px;
         font-size: 15px;
         font-weight: 800;
+      }
+      /* Guess the number: a slider stands in for the headline until revealed. */
+      .guess {
+        margin: 4px 0 18px;
+        max-width: 30rem;
+      }
+      .guess label {
+        display: block;
+        font-size: 17px;
+        font-weight: 700;
+        margin-bottom: 10px;
+      }
+      .guess .guess-value {
+        margin: 0;
+        font-size: clamp(36px, 7vw, 64px);
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+      }
+      .guess input[type="range"] {
+        width: 100%;
+        height: 44px;
+        margin: 6px 0;
+        accent-color: currentColor;
+      }
+      .guess .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 8px;
+      }
+      .guess button {
+        font: inherit;
+        font-weight: 800;
+        min-height: 44px;
+        padding: 10px 22px;
+        border-radius: 999px;
+        cursor: pointer;
+        border: 2px solid currentColor;
+        background: transparent;
+        color: inherit;
+      }
+      .guess button.reveal {
+        background: var(--fg);
+        color: var(--bg);
+        border-color: var(--fg);
+      }
+      .guess-result {
+        font-size: 17px;
+        font-weight: 700;
+        line-height: 1.45;
+        margin: 0 0 6px;
       }
       .coverage {
         margin-top: 28px;
@@ -3723,13 +3816,17 @@ var rn = class e extends N {
 		super.disconnectedCallback(), this.removeEventListener("keydown", this._key), document.removeEventListener("pointerdown", this._outside), this._media?.removeEventListener("change", this._motionChanged), clearTimeout(this._timer), clearTimeout(this._hold), cancelAnimationFrame(this._count), this._playing = !1;
 	}
 	willUpdate(e) {
-		e.has("cards") ? (this._index = this._startIndex(), this._playing = this.autoplay, this._shown = -1) : (e.has("autoplay") && (this._playing = this.autoplay), e.has("start") && this.start !== void 0 && this._go(this._startIndex()));
+		if (e.has("cards")) {
+			this._index = this._startIndex(), this._playing = this.autoplay, this._shown = -1, this._guess = "pending", this._guessResume = !1;
+			let e = this._guessCard();
+			e && (this._guessed = cn(e.fact?.value ?? 0).start);
+		} else e.has("autoplay") && (this._playing = this.autoplay), e.has("start") && this.start !== void 0 && this._go(this._startIndex());
 	}
 	_startIndex() {
 		return Math.max(0, this.cards.findIndex((e) => e.id === this.start));
 	}
 	updated() {
-		clearTimeout(this._timer), (this._still || this.suspended || this._menu) && (this._playing = !1), this._playing && this._index < this.cards.length - 1 ? this._timer = setTimeout(() => {
+		clearTimeout(this._timer), (this._still || this.suspended || this._menu) && (this._playing = !1), this._playing && this._guessing(this.cards[this._index]) && (this._playing = !1, this._guessResume = !0), this._playing && this._index < this.cards.length - 1 ? this._timer = setTimeout(() => {
 			this._advance(1);
 		}, an) : this._playing && this.autoplay && this.cards.length > 1 && (this._timer = setTimeout(() => {
 			this._direction = 1, this._index = 0;
@@ -3756,6 +3853,65 @@ var rn = class e extends N {
 		};
 		this._count = requestAnimationFrame(c);
 	}
+	_guessCard() {
+		if (!(this.autoplay || this.controls === "none")) return this.cards.find((e) => e.visual === "big_number" && e.display_value === void 0 && typeof e.fact?.value == "number" && Number.isFinite(e.fact.value) && e.fact.value >= 2);
+	}
+	_guessing(e) {
+		return e !== void 0 && this._guess === "pending" && this._guessCard()?.id === e.id;
+	}
+	_answer(e) {
+		this._guess = e, this._guessResume && !this._still && (this._playing = !0), this._guessResume = !1, this.updateComplete.then(() => {
+			this.focus(), this._countUp();
+		});
+	}
+	_guessPanel(e) {
+		let t = cn(e.fact?.value ?? 0), n = B(e), r = `${ln(this._guessed, this.language, t.step)} ${n}`;
+		return E`<div class="guess">
+      <label for="guess">Guess the number first</label>
+      <p class="guess-value" aria-hidden="true">${r}</p>
+      <input
+        id="guess"
+        type="range"
+        min="0"
+        max=${t.max}
+        step=${t.step}
+        .value=${String(this._guessed)}
+        aria-valuetext=${r}
+        @input=${(e) => {
+			this._guessed = Number(e.target.value);
+		}}
+        @keydown=${(e) => {
+			e.key === "Enter" && (e.preventDefault(), this._answer("revealed"));
+		}}
+      />
+      <div class="actions">
+        <button
+          class="reveal"
+          @click=${() => {
+			this._answer("revealed");
+		}}
+        >
+          Reveal
+        </button>
+        <button
+          class="skip"
+          @click=${() => {
+			this._answer("skipped");
+		}}
+        >
+          Skip
+        </button>
+      </div>
+    </div>`;
+	}
+	_guessResult(e) {
+		if (this._guess !== "revealed" || this._guessCard()?.id !== e.id) return k;
+		let t = e.fact?.value ?? 0, n = cn(t).step, r = Math.abs(this._guessed - t) / t, i = r <= .1 ? "Spot on!" : r <= .3 ? "So close!" : this._guessed > t ? "Too high!" : "Too low!", a = B(e);
+		return E`<p class="guess-result" role="status">
+      ${i} You guessed ${ln(this._guessed, this.language, n)}
+      ${a}. It was ${z(e, this.language)} ${a}.
+    </p>`;
+	}
 	_go(e) {
 		let t = Math.max(0, Math.min(this.cards.length - 1, e));
 		t !== this._index && (this._direction = t > this._index ? 1 : -1, this._index = t, this._index === this.cards.length - 1 && !this.autoplay && (this._playing = !1));
@@ -3777,7 +3933,11 @@ var rn = class e extends N {
 		});
 	}
 	_pointerDown(e) {
-		e.composedPath().some((e) => e instanceof HTMLElement && ["BUTTON", "SUMMARY"].includes(e.tagName)) || (this._down = {
+		e.composedPath().some((e) => e instanceof HTMLElement && [
+			"BUTTON",
+			"SUMMARY",
+			"INPUT"
+		].includes(e.tagName)) || (this._down = {
 			x: e.clientX,
 			y: e.clientY
 		}, this._held = !1, this._resume = this._playing, this._hold = setTimeout(() => {
@@ -3800,16 +3960,16 @@ var rn = class e extends N {
 		this._advance(r && e.clientX - r.left < r.width / 3 ? -1 : 1);
 	}
 	_surface(e) {
-		let t = e.fact?.coverage.fraction, n = e.visual === "archetype" ? Et(this.cards) : "", r = Tt(e), i = wt(e);
+		let t = e.fact?.coverage.fraction, n = e.visual === "archetype" ? Tt(this.cards) : "", r = wt(e), i = Ct(e);
 		return E`<article
-      style=${mt({
+      style=${pt({
 			"--bg": i.background,
 			"--fg": i.text,
 			"--glow-a": i.glowA,
 			"--glow-b": i.glowB,
 			"--ring": i.ring
 		})}
-      data-world=${Ct(e)}
+      data-world=${St(e)}
       class="surface ${this._shown === -1 && this._index === 0 ? "" : "enter"} ${this._direction < 0 ? "back" : ""} ${this._index % 2 ? "odd" : ""} ${e.visual === "archetype" ? "archetype" : ""} ${e.visual === "intro" || e.visual === "outro" ? "opening" : ""}"
       @pointerdown=${(e) => {
 			this._pointerDown(e);
@@ -3827,9 +3987,10 @@ var rn = class e extends N {
       ${r ? E`<div class="giant" aria-hidden="true">${r}</div>` : k}
       ${n ? E`<p class="kicker">${n}</p>` : k}
       <h2>${e.headline}</h2>
-      ${_t(e, this.cards, this.language, (e) => {
+      ${this._guessing(e) ? this._guessPanel(e) : gt(e, this.cards, this.language, (e) => {
 			this._go(this.cards.findIndex((t) => t.id === e));
 		})}
+      ${this._guessResult(e)}
       ${e.fun && !e.narrated ? E`<p class="fun">${e.fun}</p>` : k}
       ${e.subline && (!e.fact || e.narrated) ? E`<p class="copy">${e.subline}</p>` : k}
       ${e.traits?.length ? E`<ul class="traits" aria-label="Also">
@@ -3856,7 +4017,7 @@ var rn = class e extends N {
           aria-label=${`Card ${String(this._index + 1)} of ${String(this.cards.length)}`}
           style=${`--advance: ${String(an)}ms`}
         >
-          ${this.cards.map((e, t) => yt(`${String(t)}-${String(t === this._index && this._playing)}`, E`<i
+          ${this.cards.map((e, t) => vt(`${String(t)}-${String(t === this._index && this._playing)}`, E`<i
                 class=${t < this._index ? "done" : t === this._index ? this._playing ? "run" : "done" : ""}
               ></i>`))}
         </div>
@@ -3866,7 +4027,7 @@ var rn = class e extends N {
           ></span
         >
       </div>
-      ${yt(this._index, this._surface(e))}
+      ${vt(this._index, this._surface(e))}
       ${this.controls === "none" ? k : this._controls(e, t)}
       <ha-wrapped-video
         .cards=${this.cards}
@@ -3959,7 +4120,7 @@ var rn = class e extends N {
       </div>
     </nav>`;
 	}
-}, ln = class extends N {
+}, dn = class extends N {
 	constructor(...e) {
 		super(...e), this.job = null, this.canStop = !1, this._pending = !1, this._accepted = !1, this._stale = !1, this._error = "", this._key = "", this._epoch = 0;
 	}
@@ -4083,7 +4244,7 @@ var rn = class e extends N {
 }, $ = (e, t) => {
 	customElements.get(e) || customElements.define(e, t);
 };
-$("ha-wrapped-tile", vt), $("ha-wrapped-panel", ct), $("ha-wrapped-card", Xe), $("ha-wrapped-card-editor", Ze), $("ha-wrapped-story", cn), $("ha-wrapped-job-controls", ln), $("ha-wrapped-share", Vt), $("ha-wrapped-video", rn), window.customCards ??= [], window.customCards.some((e) => e.type === "ha-wrapped-card") || window.customCards.push({
+$("ha-wrapped-tile", _t), $("ha-wrapped-panel", st), $("ha-wrapped-card", Xe), $("ha-wrapped-card-editor", Ze), $("ha-wrapped-story", un), $("ha-wrapped-job-controls", dn), $("ha-wrapped-share", Vt), $("ha-wrapped-video", rn), window.customCards ??= [], window.customCards.some((e) => e.type === "ha-wrapped-card") || window.customCards.push({
 	type: "ha-wrapped-card",
 	name: "HA Wrapped",
 	description: "Your Wrapped recap, with a link to the full story.",
