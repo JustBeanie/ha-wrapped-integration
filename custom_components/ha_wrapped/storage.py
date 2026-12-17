@@ -12,9 +12,12 @@ from .const import DOMAIN
 from .models import Recap, RecapKey
 from .storage_helpers import VerifiedStore as Store
 
+# Regenerating a period appends a full card set; older versions are only history, so keep a few.
+MAX_RECAP_VERSIONS = 3
+
 
 class RecapStorage:
-    """Keep every committed version, loading only requested years."""
+    """Keep the newest committed versions of each recap, loading only requested years."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         """Use entry-specific storage so remove/re-add cannot mix users or versions."""
@@ -41,12 +44,7 @@ class RecapStorage:
 
     async def _get(self, key: RecapKey) -> Recap | None:
         items = await self._load_year(key.year)
-        matching = [
-            item
-            for item in items
-            if all(item.get(k) == v for k, v in key.as_dict().items())
-            and all(item.get(k) == getattr(key, k) for k in ("month", "start", "end"))
-        ]
+        matching = [item for item in items if _matches(item, key)]
         if not matching:
             return None
         item = max(matching, key=lambda value: int(value["version"]))
@@ -76,7 +74,10 @@ class RecapStorage:
         years = await self._index.async_load() or []
         if recap.key.year not in years:
             await self._index.async_save(sorted([*years, recap.key.year]))
-        updated = [*items, {**recap.as_dict(), "_privacy_token": recap.privacy_token}]
+        updated = [
+            *_pruned(items, recap.key),
+            {**recap.as_dict(), "_privacy_token": recap.privacy_token},
+        ]
         await self._stores[recap.key.year].async_save(updated)
         self._years[recap.key.year] = updated
 
@@ -100,6 +101,20 @@ class RecapStorage:
             await self._load_year(year)
             await self._stores[year].async_remove()
         await self._index.async_remove()
+
+
+def _matches(item: dict[str, Any], key: RecapKey) -> bool:
+    """Return whether a stored version belongs to this exact scope, period and owner."""
+    return all(item.get(k) == v for k, v in key.as_dict().items()) and all(
+        item.get(k) == getattr(key, k) for k in ("month", "start", "end")
+    )
+
+
+def _pruned(items: list[dict[str, Any]], key: RecapKey) -> list[dict[str, Any]]:
+    """Drop this key's oldest versions so a new one keeps it at MAX_RECAP_VERSIONS."""
+    versions = sorted(int(item["version"]) for item in items if _matches(item, key))
+    stale = set(versions[: max(len(versions) - MAX_RECAP_VERSIONS + 1, 0)])
+    return [item for item in items if not (_matches(item, key) and int(item["version"]) in stale)]
 
 
 def _without_user(items: list[dict[str, Any]], user_id: str) -> list[dict[str, Any]] | None:

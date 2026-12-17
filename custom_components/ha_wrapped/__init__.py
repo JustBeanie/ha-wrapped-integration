@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from functools import partial
 import logging
 
@@ -81,23 +82,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
             },
         )
 
-    bundle_url = await async_register_static(hass)
+    jobs = JobManager(hass, entry)
+    # Independent startup reads run together; the bundle is hashed once per HA run.
+    bundle_url, *loaded = await asyncio.gather(
+        async_register_static(hass),
+        jobs.privacy.async_load(),
+        _async_load_recovery(jobs),
+        return_exceptions=True,
+    )
+    for result in loaded:
+        if isinstance(result, BaseException):
+            raise result
+    if isinstance(bundle_url, BaseException):
+        raise bundle_url
     dialect = recorder.dialect_name
     entry.runtime_data = WrappedData(
         entry=entry,
-        jobs=JobManager(hass, entry),
+        jobs=jobs,
         schema_version=schema_version,
         schema_supported=supported,
         dialect=dialect.value if dialect else None,
         bundle_url=bundle_url,
     )
-    await entry.runtime_data.jobs.privacy.async_load()
-    try:
-        await entry.runtime_data.jobs.async_load_recovery()
-    except (OSError, HomeAssistantError):
-        raise ConfigEntryNotReady(
-            translation_domain=DOMAIN, translation_key="recovery_not_ready"
-        ) from None
     rollups = RollupCoordinator(hass, entry, entry.runtime_data.jobs)
     entry.runtime_data.rollups = rollups
     observations = ObservationCoordinator(hass, entry, entry.runtime_data.jobs)
@@ -110,7 +116,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
     entry.async_on_unload(partial(async_unregister_frontend, hass, bundle_url))
     async_register_views(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    await observations.async_configure()
+    # Loading the journal and scanning every device must not hold up setup (#108).
+    observations.async_start()
     rollups.async_configure()
     entry.async_on_unload(async_at_started(hass, entry.runtime_data.jobs.async_restore))
     notifications = NotificationCoordinator(hass, entry, entry.runtime_data.jobs)
@@ -128,6 +135,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: WrappedConfigEntry) -> b
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _async_shutdown))
     return True
+
+
+async def _async_load_recovery(jobs: JobManager) -> None:
+    """Retry setup later when interrupted-generation metadata can't be read yet."""
+    try:
+        await jobs.async_load_recovery()
+    except (OSError, HomeAssistantError):
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN, translation_key="recovery_not_ready"
+        ) from None
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: WrappedConfigEntry) -> None:
