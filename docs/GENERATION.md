@@ -253,10 +253,11 @@ returns. This verifies the real failure boundary rather than only making `async_
 
 ## Native generation entities
 
-The diagnostic enum status sensor mirrors the runner's push notifications. Its only operational
-attributes are fractional `progress` and `last_generated`; it restores the completion timestamp,
-never an in-flight job state. The generate button delegates to `ha_wrapped.generate` with the
-original HA context, retaining active-user/admin checks and the normal busy error.
+The diagnostic enum status sensor mirrors the runner's push notifications and has no extra
+attributes; it never restores an in-flight job state. Separate diagnostic sensors carry the last
+successful completion timestamp (restored across restarts) and the current progress in percent
+(disabled by default). The generate button and the `ha_wrapped.generate` action share one helper
+that uses the original HA context, retaining active-user/admin checks and the normal busy error.
 
 The event entity emits `recap_ready` once per newly completed attempt, only after verified recap
 publication and runner finalization. It includes scope and the exact UTC period bounds plus home

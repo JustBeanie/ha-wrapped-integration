@@ -107,6 +107,12 @@ export class WrappedShare extends LitElement {
     await this._draw();
   }
 
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    // Drops any draw in flight and revokes the image URL.
+    this._close();
+  }
+
   private _close(): void {
     this.renderRoot.querySelector("dialog")?.close();
     this._drawing += 1;

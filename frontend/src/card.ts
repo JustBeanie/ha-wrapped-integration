@@ -34,10 +34,16 @@ export class WrappedCard extends LitElement {
   private _info: WrappedInfo | null = null;
   private _error = "";
   private _unsubscribe: Promise<() => Promise<void>> | undefined;
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Moving between views reconnects without a new hass; subscribe again.
+    if (!this._connection) this.requestUpdate();
+  }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     void this._unsubscribe?.then((stop) => stop()).catch(() => undefined);
     this._unsubscribe = undefined;
+    this._owner = "";
     this._connection = undefined;
   }
   private _owner = "";
