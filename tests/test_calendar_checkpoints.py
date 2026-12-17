@@ -95,10 +95,11 @@ async def test_live_month_is_read_again(hass: HomeAssistant) -> None:
     entity = entity_with_events(hass)
     now = dt_util.utcnow()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    ctx = context(month_start, month_start + timedelta(days=10))
-    await collect(hass, session(storage), ctx)
+    # End the period after now so the month is still live on any day of the month.
+    end = now + timedelta(days=1)
+    await collect(hass, session(storage), context(month_start, end))
     calls = len(entity.windows)
-    await collect(hass, session(storage), context(month_start, month_start + timedelta(days=10)))
+    await collect(hass, session(storage), context(month_start, end))
     assert len(entity.windows) == 2 * calls
     assert await session(storage).get("S11", month_start.strftime("%Y-%m")) == {}
 
