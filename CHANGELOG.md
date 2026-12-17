@@ -36,6 +36,9 @@ All notable changes to HA Wrapped. The format follows
 - **Skip reasons:** the status view now says why some insights were skipped, such as a configured
   grid import meter with no energy statistics, or no automation triggering on 7 days, instead of
   the generic "Insufficient matching data" (#121).
+- **Skip reasons:** Gatekeeper, Phantom load, Door left open, Weekend house, Weekend you, Door
+  Dash and Checklist Champion now say why they were skipped, such as several grid import meters,
+  saved days from before unlocks or arrivals were tracked, or too few observed weekend days.
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate
   diagnostic sensors: **Last generated** (a timestamp, kept across restarts) and **Progress**
   (percent, disabled by default). Automations reading the old attributes need updating.
