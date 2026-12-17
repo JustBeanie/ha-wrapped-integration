@@ -6,6 +6,12 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Grid import, export and solar totals are compared with the same window last year when both
+  years have at least 90% statistics coverage, so the **Energy Saver** personality can now be
+  awarded. Without a full prior year the comparison is skipped with a reason (#120).
+
 ## [1.1.0] - 2026-12-04
 
 Story videos, recaps in the Media panel, and fixes found on real homes.

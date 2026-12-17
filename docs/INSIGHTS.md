@@ -7,7 +7,7 @@ of a whole year. Personal insights and daily retained evidence are described bel
 
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
-| `energy_totals` | Differences in HA's normalised cumulative sum, in kWh; grid import/export and solar use configured meter groups | S1, S6 when configured | Without Energy preferences, each energy meter gets its own labelled fact; meters are never added together into a guessed household total |
+| `energy_totals` | Differences in HA's normalised cumulative sum, in kWh; grid import/export and solar use configured meter groups. Configured groups are also compared with the same local window one year earlier (see [Year-over-year energy](#year-over-year-energy)) | S1, S6 when configured | Without Energy preferences, each energy meter gets its own labelled fact; meters are never added together into a guessed household total, and per-meter facts are not compared |
 | `self_sufficiency` | `100 × (consumption − grid import) / consumption`, where consumption is import + solar + battery discharge − export − battery charge | S1, S6 | Requires complete configured flows, positive consumption and matching observed windows on every input; reports energy covered without grid imports during this period, without tracing the original source of stored charge |
 | `top_consumer` | Highest recorded kWh among configured individual-device meters; includes the top five. A meter measured inside another (Energy dashboard `included_in_stat`, such as a PC behind a UPS) is subtracted from its parent, and a parent with nothing left over is not ranked | S1, S6 | Wh/kWh/MWh are normalised; unconfigured devices are not guessed |
 | `temperature_extremes` | Highest maximum and lowest minimum, with sensor names and local dates | S1 | C/F/K converted to °C; unclassified fallback when no eligible placement selections exist; selected placements replace this mixed card |
@@ -39,6 +39,23 @@ available energy total. Ties use a stable hash seeded by period and scope. It se
 14 insight cards; fewer available facts produce a shorter story. No facts produces a clear empty
 state. The story has an intro, ranked insights, a supported archetype when available, a summary
 and an outro. The archetype rules are listed below.
+
+### Year-over-year energy
+
+For each configured grid import, export and solar group, S1 also reduces the same meters over
+the matching window one year earlier, shifted on the home's local calendar (29 February maps to
+28 February). It reads only those configured meters, with the same weekly chunks, per-read
+execution budget and month checkpoints as the current period, so the extra recorder work is
+bounded by the handful of configured meters rather than every statistic.
+
+`comparison` holds the prior window's kWh and `details.comparison_valid` is `true` only when every
+meter in the group has prior-year statistics and both windows reach at least 90% hourly coverage
+(the same threshold the archetypes use). The fact then also carries `comparison_period` and
+`comparison_coverage`. Otherwise `comparison` stays `null`, `comparison_valid` is `false` and
+`comparison_reason` says why: no statistics for every meter last year, or coverage below 90% in
+either window. Missing prior-year meters are also listed under `unavailable` as `S1.prior_year`.
+The current-year total is still shown; nothing is estimated or extrapolated. Energy Saver is
+awarded only from a valid grid-import comparison where this year's import is lower.
 
 ## Retained recorder detail (M4 foundation)
 

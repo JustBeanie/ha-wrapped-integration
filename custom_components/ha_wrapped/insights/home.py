@@ -9,6 +9,7 @@ import math
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
+from custom_components.ha_wrapped.engine.archetypes import MIN_COMPARISON_COVERAGE
 from custom_components.ha_wrapped.engine.fun import quip
 from custom_components.ha_wrapped.engine.redact import share
 from custom_components.ha_wrapped.engine.types import (
@@ -123,8 +124,13 @@ def _monthly(stats: list[Statistic]) -> list[dict[str, Any]]:
 
 
 def energy_totals(ctx: PeriodContext) -> list[Fact]:
-    """Compute grid/solar totals, or label individual meters without preferences."""
+    """Compute grid/solar totals, or label individual meters without preferences.
+
+    A configured group is compared with the same window one year earlier only when every
+    meter has prior-year statistics and both windows reach the comparison coverage.
+    """
     facts = []
+    prior_period = ctx.inputs.prior_period
     for group, label in (
         ("import", "Grid electricity imported"),
         ("export", "Electricity exported"),
@@ -141,6 +147,33 @@ def energy_totals(ctx: PeriodContext) -> list[Fact]:
                 group=group,
                 monthly=_monthly(stats),
             )
+            prior = [
+                ctx.inputs.prior_statistics[item.statistic_id]
+                for item in stats
+                if item.statistic_id in ctx.inputs.prior_statistics
+            ]
+            comparison: float | None = None
+            details = {**fact.details, "comparison_valid": False}
+            if prior_period is None or len(prior) != len(stats):
+                details["comparison_reason"] = (
+                    "No statistics for every meter in the same window last year."
+                )
+            else:
+                prior_coverage = statistics_coverage(
+                    PeriodContext(prior_period, ctx.inputs), prior
+                ).fraction
+                details["comparison_period"] = prior_period.as_dict()
+                details["comparison_coverage"] = round(prior_coverage or 0.0, 6)
+                if (fact.coverage.fraction or 0.0) < MIN_COMPARISON_COVERAGE or (
+                    prior_coverage or 0.0
+                ) < MIN_COMPARISON_COVERAGE:
+                    details["comparison_reason"] = (
+                        f"This year or last year has less than {MIN_COMPARISON_COVERAGE:.0%} "
+                        "statistics coverage."
+                    )
+                else:
+                    comparison = round(_kwh(prior), 6)
+                    details["comparison_valid"] = True
             facts.append(
                 Fact(
                     fact.insight_id,
@@ -151,7 +184,8 @@ def energy_totals(ctx: PeriodContext) -> list[Fact]:
                     fact.period,
                     ("S1", "S6"),
                     fact.coverage,
-                    fact.details,
+                    details,
+                    comparison,
                 )
             )
     if not ctx.inputs.energy:

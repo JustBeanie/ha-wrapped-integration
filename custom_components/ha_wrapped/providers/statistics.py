@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import math
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -15,7 +15,13 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import AreaConverter, PowerConverter, VolumeConverter
 
 from custom_components.ha_wrapped.checkpoints import CheckpointSession, digest
-from custom_components.ha_wrapped.engine.types import Capability, PeriodContext, Statistic
+from custom_components.ha_wrapped.engine.types import (
+    Capability,
+    Inputs,
+    Period,
+    PeriodContext,
+    Statistic,
+)
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.work import async_pace, async_recorder, work_checkpoint
 
@@ -27,6 +33,9 @@ BATCH_SIZE = 32
 CHUNK_DAYS = 7
 BATTERY_RISE = 40
 CUMULATIVE = frozenset({"energy", "steps", "volume", "area", "vacuum_area"})
+# Energy groups compared with the same window a year earlier (`energy_totals`).
+COMPARED_GROUPS = ("import", "export", "solar")
+FEBRUARY, LEAP_DAY = 2, 29
 CANONICAL_UNITS = {"energy": "kWh", "temperature": "°C", "power": "W", "volume": "m³", "area": "m²"}
 
 
@@ -66,6 +75,18 @@ def statistic_kind(unit: str, device_class: str, statistic_id: str) -> str:
     if unit == "%":
         return "battery" if "battery" in hint else "humidity" if "humidity" in hint else ""
     return "co2" if unit == "ppm" and ("carbon_dioxide" in hint or "co2" in hint) else ""
+
+
+def prior_year(period: Period) -> Period:
+    """Shift a window back one year on the home's local calendar (29 February -> 28th)."""
+    zone = ZoneInfo(period.timezone)
+
+    def back(moment: datetime) -> datetime:
+        local = moment.astimezone(zone)
+        day = 28 if (local.month, local.day) == (FEBRUARY, LEAP_DAY) else local.day
+        return local.replace(year=local.year - 1, day=day).astimezone(UTC)
+
+    return Period(back(period.start), back(period.end), period.timezone)
 
 
 class StatisticsProvider:
@@ -154,6 +175,39 @@ class StatisticsProvider:
             ctx.inputs.capabilities.add(Capability.STATISTICS)
         else:
             ctx.inputs.unavailable[self.id] = "No supported statistics in this period."
+        await self._collect_prior(ctx, fingerprints)
+
+    async def _collect_prior(self, ctx: PeriodContext, fingerprints: dict[str, object]) -> None:
+        """Reduce only configured grid/solar meters over last year's matching window.
+
+        The same chunked, budgeted reads and checkpoints as the current period are used,
+        so the extra cost is bounded by a handful of meters rather than every statistic.
+        """
+        ids = sorted(
+            {
+                sid
+                for group in COMPARED_GROUPS
+                for sid in ctx.inputs.energy.get(group, ())
+                if sid in ctx.inputs.statistics
+            }
+        )
+        if ctx.scope != "home" or not ids:
+            return
+        prior = PeriodContext(prior_year(ctx.period), Inputs(), ctx.scope, ctx.user_id)
+        current = ctx.inputs.statistics
+        selected = {
+            sid: Statistic(sid, current[sid].name, current[sid].unit, current[sid].kind)
+            for sid in ids
+        }
+        await self._collect(prior, selected, fingerprints)
+        ctx.inputs.prior_period = prior.period
+        ctx.inputs.prior_statistics = {sid: item for sid, item in selected.items() if item.samples}
+        ctx.inputs.unavailable.update(prior.inputs.unavailable)
+        if len(ctx.inputs.prior_statistics) < len(ids):
+            ctx.inputs.unavailable["S1.prior_year"] = (
+                "Some configured energy meters have no statistics for the same window last "
+                "year, so their totals are not compared year over year."
+            )
 
     async def _collect(
         self, ctx: PeriodContext, selected: dict[str, Statistic], fingerprints: dict[str, object]
