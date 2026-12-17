@@ -22,7 +22,7 @@ from custom_components.ha_wrapped.const import CONF_EXCLUDED_ENTITIES
 from custom_components.ha_wrapped.engine.runner import year_period
 from custom_components.ha_wrapped.engine.types import Inputs, PeriodContext
 from custom_components.ha_wrapped.insights.home import self_sufficiency
-from custom_components.ha_wrapped.models import JobManager, JobState, Recap, RecapKey
+from custom_components.ha_wrapped.models import JobManager, JobState, Recap, RecapKey, Settings
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.privacy import PrivacyPreferences
 from custom_components.ha_wrapped.providers.access import SourcePolicy
@@ -317,3 +317,18 @@ async def test_preferences_require_loaded_integration_and_eligible_user(
     await hass.config_entries.async_unload(setup_integration.entry_id)
     result = await call(client, type="ha_wrapped/privacy/set", opted_out=True)
     assert result["error"]["code"] == "not_loaded"
+
+
+def test_source_exclusions_carry_every_exclusion() -> None:
+    settings = Settings(
+        home_visible_to_everyone=True,
+        admins_can_view_user_wrapped=False,
+        excluded_users=frozenset({"user"}),
+        excluded_entities=("light.private",),
+        excluded_areas=frozenset({"bedroom"}),
+    )
+    assert settings.source_exclusions == {
+        "excluded_users": frozenset({"user"}),
+        "excluded_entities": ("light.private",),
+        "excluded_areas": frozenset({"bedroom"}),
+    }

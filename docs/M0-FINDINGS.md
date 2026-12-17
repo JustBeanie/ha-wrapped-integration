@@ -228,14 +228,14 @@ History helpers stay a fallback for an unknown schema.
 
 **Limits of this run:** the history is synthetic. It produced 17 cards from 6 insight types, so the
 activity, presence and personal paths were not fully exercised. The SPEC's 5 GB size wasn't reached
-either. #33 stays open for a run on a real, larger instance, and to decide whether GC pauses need work
-(fewer long-lived allocations during the insight pass) or count as Core's own cost.
+either. #33 closes on these results: the GC pauses count as Core's own cost (SPEC §9). A run on a
+real 5 GB instance is welcome as a regression check but no longer blocks the budgets.
 
 ## Still open
 
 | Item | Why | Where it moves |
 |---|---|---|
 | Fresh default install | Done (§7) | — |
-| History helpers vs aggregate; loop stalls; memory; recorder commit delay | Done on synthetic data (§8) | A real 5 GB instance, and the GC pauses, stay with #33 |
+| History helpers vs aggregate; loop stalls; memory; recorder commit delay | Done on synthetic data (§8) | Closed with #33: GC pauses are recorded as Core's cost in SPEC §9 |
 | `logbook/get_events` comparison | Done (§7) | — |
 | Counting automation runs per automation cheaply | Two candidate paths | M2 |

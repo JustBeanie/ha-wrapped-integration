@@ -153,9 +153,9 @@ Vacuum cleaning area appears when a cumulative area meter belongs to an eligible
 Last-clean area readings are not added together. The total is cleaned area across passes, which
 can cover the same floor repeatedly.
 
-With **Keep nightly rollups** enabled, Wrapped saves each completed local day at 00:05. Setup
-backfills the recorder history that still exists; starting after downtime catches up on retained
-missed days. A day is replaced on retry, so running twice cannot double its counts. Yesterday is
+With **Keep nightly rollups** enabled, Wrapped saves each completed local day at 00:05. Once Home
+Assistant has finished starting, Wrapped backfills the recorder history that still exists;
+starting after downtime catches up on retained missed days. A day is replaced on retry, so running twice cannot double its counts. Yesterday is
 refreshed for delayed recorder commits. Current-day data continues to use the recorder directly.
 
 Saved daily counts include state changes by cause, attributed user actions, binary-like state
@@ -345,7 +345,8 @@ them, so they can generate any recap except for excluded users.
 
 Nothing polls. A recap is built only when someone presses the button, calls the action, or (in a
 later release) when the schedule fires. A finished recap never changes. Generating again makes a
-new version.
+new version. Only the newest 3 versions of each recap are kept; older ones are deleted when a new
+version is saved, so storage does not grow with every regeneration.
 
 After an interrupted generation, requesting the same period can reuse completed historical
 statistics reductions, including after a reload. A successful recap's next regeneration reads

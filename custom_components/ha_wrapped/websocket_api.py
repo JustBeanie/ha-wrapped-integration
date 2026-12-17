@@ -191,14 +191,7 @@ async def _personal_policy(
     hass: HomeAssistant, entry: WrappedConfigEntry, user_id: str
 ) -> SourcePolicy:
     settings = entry.runtime_data.settings
-    policy = await async_source_policy(
-        hass,
-        "user",
-        user_id,
-        excluded_users=settings.excluded_users,
-        excluded_entities=settings.excluded_entities,
-        excluded_areas=settings.excluded_areas,
-    )
+    policy = await async_source_policy(hass, "user", user_id, **settings.source_exclusions)
     if settings != entry.runtime_data.settings:
         raise PermissionDeniedError("privacy_changed")
     return policy

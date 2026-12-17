@@ -21,6 +21,7 @@ from .const import (
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 DATA_STATIC_REGISTERED = f"{DOMAIN}_static_registered"
+DATA_BUNDLE_URL = f"{DOMAIN}_bundle_url"
 
 
 def _bundle_hash() -> str:
@@ -29,14 +30,20 @@ def _bundle_hash() -> str:
 
 
 async def async_register_static(hass: HomeAssistant) -> str:
-    """Serve the frontend folder once per run and return the bundle URL."""
+    """Serve the frontend folder and hash the bundle once per run; return the bundle URL."""
+    if url := hass.data.get(DATA_BUNDLE_URL):
+        return str(url)
     if not hass.data.get(DATA_STATIC_REGISTERED):
+        # Registered before hashing, so a setup retried after a failed bundle read doesn't
+        # register the same static path twice.
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=True)]
         )
         hass.data[DATA_STATIC_REGISTERED] = True
     digest = await hass.async_add_executor_job(_bundle_hash)
-    return f"{STATIC_URL}/{BUNDLE_FILE}?v={digest}"
+    url = f"{STATIC_URL}/{BUNDLE_FILE}?v={digest}"
+    hass.data[DATA_BUNDLE_URL] = url
+    return url
 
 
 async def async_register_frontend(hass: HomeAssistant, bundle_url: str) -> None:

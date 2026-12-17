@@ -39,6 +39,7 @@ export class WrappedStory extends LitElement {
     controls: { type: String },
     autoplay: { type: Boolean },
     saveMedia: { attribute: false },
+    start: { attribute: false },
     _index: { state: true },
     _playing: { state: true },
     _systemReduced: { state: true },
@@ -674,6 +675,8 @@ export class WrappedStory extends LitElement {
   autoplay = false;
   /** Offered in the share dialog when the recap can be saved to the Media panel. */
   saveMedia: SaveToMedia | undefined;
+  /** The id of the card to open at, from a `#card=<id>` link; unknown ids open at card 1. */
+  start: string | undefined;
   private _index = 0;
   private _playing = false;
   private _systemReduced = false;
@@ -719,10 +722,20 @@ export class WrappedStory extends LitElement {
   }
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("cards")) {
-      this._index = 0;
+      this._index = this._startIndex();
       this._playing = this.autoplay;
       this._shown = -1;
-    } else if (changed.has("autoplay")) this._playing = this.autoplay;
+    } else {
+      if (changed.has("autoplay")) this._playing = this.autoplay;
+      if (changed.has("start") && this.start !== undefined)
+        this._go(this._startIndex());
+    }
+  }
+  private _startIndex(): number {
+    return Math.max(
+      0,
+      this.cards.findIndex((card) => card.id === this.start),
+    );
   }
   protected override updated(): void {
     clearTimeout(this._timer);

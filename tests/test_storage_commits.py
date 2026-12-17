@@ -19,7 +19,7 @@ from custom_components.ha_wrapped.models import JobState, RecapKey
 from custom_components.ha_wrapped.observation_storage import ObservationStorage
 from custom_components.ha_wrapped.privacy import PrivacyPreferences
 from custom_components.ha_wrapped.rollup_storage import RollupStorage
-from custom_components.ha_wrapped.storage import RecapStorage
+from custom_components.ha_wrapped.storage import MAX_RECAP_VERSIONS, RecapStorage
 from custom_components.ha_wrapped.storage_helpers import VerifiedStore
 
 
@@ -205,3 +205,22 @@ async def test_recaps_carry_the_engine_revision(
     for item in await storage._load_year(2025):
         item.pop("engine", None)
     assert (await storage._get(key)).engine == 0
+
+
+async def test_regenerating_keeps_only_the_newest_versions(
+    hass: HomeAssistant, setup_integration: MockConfigEntry
+) -> None:
+    """Each regeneration appends a version; older ones beyond the limit are pruned."""
+    jobs = setup_integration.runtime_data.jobs
+    key, other = RecapKey("home", 2025), RecapKey("home", 2025, month=3)
+    jobs.async_start(other)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    for _ in range(MAX_RECAP_VERSIONS + 2):
+        jobs.async_start(key)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    storage = RecapStorage(hass, setup_integration.entry_id)
+    items = await storage._load_year(2025)
+    kept = sorted(item["version"] for item in items if "month" not in item)
+    assert kept == list(range(3, MAX_RECAP_VERSIONS + 3))
+    assert [item["version"] for item in items if item.get("month") == 3] == [1]
+    assert (await storage.get(key)).version == MAX_RECAP_VERSIONS + 2
