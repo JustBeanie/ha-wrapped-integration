@@ -396,6 +396,15 @@ MariaDB instance, so a full year of chunks is about 5 minutes. Inside Core, on a
 insight. One or two whole-process garbage collections (~230 ms each) still land during a generation
 ([M0-FINDINGS §8](M0-FINDINGS.md#8-in-core-benchmark-5-33)).
 
+**Garbage collection is Core's cost, not a budget breach.** Python's generation-2 collection walks
+the whole Home Assistant heap. Its pause scales with everything Core and every other integration
+keep alive, not with what generation allocates, and the same pause happens whenever any part of
+Core allocates enough to trigger one. The event-loop budget applies to code that HA Wrapped runs on
+the loop; a collection that generation only happens to trigger does not count against it. Calling
+`gc.freeze()`, disabling collection, or tuning thresholds would change process-wide behaviour that
+belongs to Core, so the integration does none of these. If a later measurement shows generation
+itself keeping large object graphs alive, the fix is fewer long-lived allocations in the insight pass.
+
 ## 10. Privacy and security
 
 - Reads Home Assistant data; writes only its own storage, its own entities and optional notifications.
