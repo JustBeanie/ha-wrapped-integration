@@ -147,9 +147,11 @@ Kept deliberately small:
 
 | Entity | Purpose |
 |---|---|
-| `sensor.ha_wrapped_status` | `idle` / `generating` / `ready` / `error`, with progress and last-generated attributes |
+| `sensor.ha_wrapped_status` | `idle` / `generating` / `ready` / `error` |
+| `sensor.ha_wrapped_last_generated` | Timestamp of the last successful generation (diagnostic) |
+| `sensor.ha_wrapped_progress` | Current generation progress in % (diagnostic, disabled by default) |
 | `button.ha_wrapped_generate` | Starts a Home Wrapped generation for the default period (admin) |
-| `event.ha_wrapped` | Fires `recap_ready` with period and scope, for user automations ("tell me when it's ready") |
+| `event.ha_wrapped_recap` | Fires `recap_ready` with period and scope, for user automations ("tell me when it's ready") |
 
 Plus a service `ha_wrapped.generate` (`period`, `scope`, `user_id`) for automations and scripts.
 
@@ -372,9 +374,9 @@ sources and a test fixture.
 1. Triggered by the schedule (`auto_generate`), the panel, the button entity, the
    `ha_wrapped.generate` action, or the first open of a missing recap.
 2. **One job at a time**, cancellable, with progress pushed to subscribers and mirrored on
-   `sensor.ha_wrapped_status`.
+   `sensor.ha_wrapped_status` and `sensor.ha_wrapped_progress`.
 3. Provider probes → insight computation (bounded concurrency, chunked) → ranking → optional AI pass
-   → recap written atomically → `event.ha_wrapped` fires `recap_ready`.
+   → recap written atomically → `event.ha_wrapped_recap` fires `recap_ready`.
 4. Optional per-user notification; the tap URL opens the panel.
 5. A recap is immutable once written; "regenerate" writes a new version and keeps the previous one.
 6. Jobs survive nothing: if HA restarts mid-job, the job restarts from cached chunks on next start.

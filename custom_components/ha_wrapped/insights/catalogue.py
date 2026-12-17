@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import date, time
 import heapq
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext
 
@@ -18,7 +17,7 @@ def _partial_days(ctx: PeriodContext) -> set[str]:
     coverage = ctx.inputs.activity_coverage
     if coverage is None:
         return set()
-    zone = ZoneInfo(ctx.period.timezone)
+    zone = ctx.period.zone
     edges: set[str] = set()
     for moment in (coverage.start, coverage.end):
         if moment is not None and (local := moment.astimezone(zone)).time() != time(0):
@@ -247,7 +246,7 @@ def peak_power(ctx: PeriodContext) -> list[Fact]:
             item.unit,
             f"Biggest power spike: {item.name}",
             [item],
-            hour=item.maximum_at.astimezone(ZoneInfo(ctx.period.timezone)).isoformat(),
+            hour=item.maximum_at.astimezone(ctx.period.zone).isoformat(),
             method="Maximum recorded within this hour; statistics do not retain the exact instant.",
         )
         for item in ctx.inputs.statistics.values()
@@ -299,12 +298,8 @@ def room_temperature_extremes(ctx: PeriodContext) -> list[Fact]:
             [item],
             minimum=item.minimum,
             maximum=item.maximum,
-            minimum_date=item.minimum_at.astimezone(ZoneInfo(ctx.period.timezone))
-            .date()
-            .isoformat(),
-            maximum_date=item.maximum_at.astimezone(ZoneInfo(ctx.period.timezone))
-            .date()
-            .isoformat(),
+            minimum_date=item.minimum_at.astimezone(ctx.period.zone).date().isoformat(),
+            maximum_date=item.maximum_at.astimezone(ctx.period.zone).date().isoformat(),
             method="Current area temperature sensor; indoor/outdoor placement is not inferred.",
         )
         for sid, area in ctx.inputs.area_temperatures.items()

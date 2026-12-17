@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 import json
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from homeassistant.auth.models import User
 from homeassistant.components.recorder import Recorder
@@ -318,7 +319,9 @@ def test_dst_day_chunks() -> None:
         (datetime(2025, 3, 9, 7, tzinfo=UTC), 23),
         (datetime(2025, 11, 2, 6, tzinfo=UTC), 25),
     ):
-        assert (day_end(start, "America/Denver") - start).total_seconds() == expected_hours * 3600
+        assert (
+            day_end(start, ZoneInfo("America/Denver")) - start
+        ).total_seconds() == expected_hours * 3600
 
 
 async def test_detail_insights_use_observed_numbers(

@@ -10,6 +10,7 @@ import json
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.auth.models import User
@@ -129,7 +130,7 @@ async def test_sparse_month_restart_keeps_counter_baselines_and_adjacent_battery
 async def test_cancel_reload_and_resume_through_production_generation(
     hass: HomeAssistant, recorder_mock: Recorder, setup_integration: MockConfigEntry
 ) -> None:
-    hass.config.time_zone = "UTC"
+    await hass.config.async_set_time_zone("UTC")
     await recorder_mock.async_add_executor_job(
         partial(seed_database, recorder_mock.engine, days=60)
     )
@@ -327,7 +328,7 @@ def test_corrupt_statistic_is_rejected_atomically(field: str, value) -> None:
 def test_month_windows_preserve_local_dst_and_partial_periods() -> None:
     start = dt_util.parse_datetime("2025-02-14T07:00:00+00:00")
     end = dt_util.parse_datetime("2025-04-03T06:00:00+00:00")
-    period = Period(start, end, "America/Denver")
+    period = Period(start, end, ZoneInfo("America/Denver"))
     spans = list(months(period))
     assert [month for month, _, _ in spans] == ["2025-02", "2025-03", "2025-04"]
     assert spans[0][1] == start

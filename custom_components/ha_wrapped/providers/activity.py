@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from functools import partial
-from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import get_instance
 from homeassistant.core import HomeAssistant, State
@@ -42,9 +41,9 @@ MAX_CONTEXTS = 4096
 MAX_MEDIA_SOURCES = 128
 
 
-def day_end(start: datetime, timezone: str) -> datetime:
+def day_end(start: datetime, zone: tzinfo) -> datetime:
     """Next local midnight, including 23- and 25-hour days."""
-    local = start.astimezone(ZoneInfo(timezone))
+    local = start.astimezone(zone)
     return (
         (local + timedelta(days=1))
         .replace(hour=0, minute=0, second=0, microsecond=0)
@@ -208,7 +207,7 @@ class ActivityProvider:
     ) -> None:
         cursor = start
         while cursor < end:
-            stop = min(day_end(cursor, ctx.period.timezone), end)
+            stop = min(day_end(cursor, ctx.period.zone), end)
             await self._collect_day(ctx, ids, cursor, stop, use_sql=use_sql)
             await asyncio.sleep(0)
             cursor = stop
@@ -354,7 +353,7 @@ class ActivityProvider:
                 "More than 4096 attributed contexts within one second; "
                 "excess contexts remain unknown."
             )
-        offset = start.astimezone(ZoneInfo(ctx.period.timezone)).utcoffset()
+        offset = start.astimezone(ctx.period.zone).utcoffset()
         statement = changes_statement(
             start, end, offset.total_seconds() % 3600 if offset else 0
         ).where(StatesMeta.entity_id.in_(ids))
@@ -399,7 +398,7 @@ class ActivityProvider:
                 cleaning = int(row.cleaning_starts)
                 first, last = float(row.first), float(row.last)
                 local = dt_util.utc_from_timestamp(float(row.hour) * 3600).astimezone(
-                    ZoneInfo(ctx.period.timezone)
+                    ctx.period.zone
                 )
                 self._entity(ctx, row.entity_id).add(
                     attribution.cause, changes, local.hour, local.date().isoformat(), opened
@@ -614,7 +613,7 @@ class ActivityProvider:
                     direct_user=user.hex() if user else None,
                     attribution=attribution,
                     count=int(count),
-                    day=start.astimezone(ZoneInfo(ctx.period.timezone)).date().isoformat(),
+                    day=start.astimezone(ctx.period.zone).date().isoformat(),
                 )
 
     async def _collect_helpers(
@@ -678,7 +677,7 @@ class ActivityProvider:
                     and self.policy.scope == "home"
                     and not self.policy.has_user_exclusions
                 ):
-                    local = value.last_updated.astimezone(ZoneInfo(ctx.period.timezone))
+                    local = value.last_updated.astimezone(ctx.period.zone)
                     self._entity(ctx, entity_id).add(
                         "unknown", 1, local.hour, local.date().isoformat(), int(value.state == "on")
                     )
@@ -775,8 +774,5 @@ class ActivityProvider:
                 if user
                 else UNKNOWN,
                 count=1,
-                day=dt_util.utc_from_timestamp(when)
-                .astimezone(ZoneInfo(ctx.period.timezone))
-                .date()
-                .isoformat(),
+                day=dt_util.utc_from_timestamp(when).astimezone(ctx.period.zone).date().isoformat(),
             )
