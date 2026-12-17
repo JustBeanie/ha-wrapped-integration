@@ -114,7 +114,7 @@ export const storyStyles = [
     .surface.enter.back {
       animation-name: enter-back;
     }
-    .surface.enter > :not(.glow, .ring, .giant) {
+    .surface.enter > :not(.glow, .ring, .giant, .confetti, .tease) {
       animation: rise 620ms var(--ease-out) both;
     }
     .surface.enter > h2 {
@@ -129,6 +129,54 @@ export const storyStyles = [
     }
     .surface.enter > .metric {
       animation: pop 700ms var(--ease-out) 160ms both;
+    }
+
+    /* Personality teaser: the card waits, blurred, under a short kicker. */
+    .surface > :not(.glow, .ring, .giant, .confetti, .tease) {
+      transition:
+        filter 450ms var(--ease-out),
+        opacity 450ms var(--ease-out);
+    }
+    .surface.teasing > :not(.glow, .ring, .giant, .confetti, .tease) {
+      filter: blur(18px);
+      opacity: 0.45;
+    }
+    .tease {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      padding: inherit;
+      text-align: center;
+      font-size: clamp(24px, 4vw, 40px);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      pointer-events: none;
+      animation: tease-in 400ms var(--ease-out) both;
+    }
+    /* Closing burst on the summary: flat brand colours, no layout of its own. */
+    .confetti {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .confetti i {
+      position: absolute;
+      left: 50%;
+      top: 40%;
+      width: var(--w);
+      height: var(--h);
+      border-radius: 2px;
+      background: var(--c);
+      opacity: 0;
+      animation: burst 1300ms cubic-bezier(0.15, 0.75, 0.3, 1) var(--delay)
+        both;
+    }
+    .confetti i.round {
+      border-radius: 50%;
     }
 
     .kicker {
@@ -576,6 +624,26 @@ export const storyStyles = [
         transform: translate(20%, -14%) scale(0.9);
       }
     }
+    @keyframes tease-in {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+    }
+    @keyframes burst {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.3);
+      }
+      75% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)))
+          rotate(var(--r));
+      }
+    }
     @keyframes spin {
       to {
         transform: rotate(360deg);
@@ -599,6 +667,9 @@ export const storyStyles = [
     }
     /* High contrast: background-only shapes vanish, so outline them in system colors. */
     @media (forced-colors: active) {
+      .confetti {
+        display: none;
+      }
       .segments i {
         height: 7px;
         border: 1px solid CanvasText;

@@ -10,13 +10,37 @@ import { storyStyles } from "./story-styles.js";
 import type { WrappedStoryControls } from "./story-controls.js";
 import { displayUnit, displayValue, visual } from "./visuals.js";
 import type { SaveToMedia, StoryCard } from "./types.js";
-import { archetypeKicker, introYear, worldName, worldOf } from "./worlds.js";
+import {
+  archetypeKicker,
+  confettiColors,
+  introYear,
+  worldName,
+  worldOf,
+} from "./worlds.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { WrappedShare } from "./share-dialog.js";
 import type { WrappedVideo } from "./video-dialog.js";
 import { loadShareDialog, loadVideoDialog } from "./dialogs.js";
 
 const ADVANCE_MS = 6000;
+/** How long the personality card holds its blurred teaser before the reveal. */
+const TEASE_MS = 1300;
+/** The closing confetti burst: one shot, then the pieces are removed. */
+const BURST_MS = 1500;
+/** Fixed spread for the burst pieces, so every run looks the same and stays cheap. */
+const CONFETTI = Array.from({ length: 28 }, (_, i) => {
+  const angle = (i / 28) * Math.PI * 2 + (i % 3) * 0.35;
+  const reach = 150 + ((i * 47) % 130);
+  return {
+    x: Math.round(Math.cos(angle) * reach * 1.4),
+    y: Math.round(Math.sin(angle) * reach + 70),
+    r: ((i * 137) % 540) - 270,
+    w: 6 + (i % 3) * 3,
+    h: i % 4 === 0 ? 6 + (i % 3) * 3 : 14,
+    round: i % 4 === 0,
+    delay: (i % 5) * 30,
+  };
+});
 const READ_ALOUD_KEY = "ha-wrapped-read-aloud";
 
 /** The browser's own speech engine; nothing leaves the device and no HA service is called. */
@@ -65,6 +89,8 @@ export class WrappedStory extends LitElement {
     saveMedia: { attribute: false },
     start: { attribute: false },
     _index: { state: true },
+    _teasing: { state: true },
+    _burst: { state: true },
     _playing: { state: true },
     _systemReduced: { state: true },
     _menu: { state: true },
@@ -100,6 +126,12 @@ export class WrappedStory extends LitElement {
   private _afterSpeech: (() => void) | undefined;
   private _direction = 1;
   private _shown = -1;
+  /** The card whose entrance effects (teaser, burst) were last set up. */
+  private _staged = -1;
+  private _teasing = false;
+  private _burst = false;
+  private _teaseTimer: ReturnType<typeof setTimeout> | undefined;
+  private _burstTimer: ReturnType<typeof setTimeout> | undefined;
   private _timer: ReturnType<typeof setTimeout> | undefined;
   private _hold: ReturnType<typeof setTimeout> | undefined;
   private _count = 0;
@@ -167,6 +199,7 @@ export class WrappedStory extends LitElement {
     clearTimeout(this._hold);
     cancelAnimationFrame(this._count);
     this._playing = false;
+    this._stopEffects();
   }
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("cards")) {
@@ -182,6 +215,57 @@ export class WrappedStory extends LitElement {
       if (changed.has("start") && this.start !== undefined)
         this._go(this._startIndex());
     }
+    if (changed.has("cards")) this._staged = -1;
+    if (this._still) this._stopEffects();
+    else if (this._staged !== this._index && this.isConnected) {
+      this._staged = this._index;
+      this._startEffects();
+    }
+  }
+  /**
+   * Entrance effects for the card just shown: a blurred teaser before the personality
+   * reveal and a one-shot burst on the closing summary. Both are motion only, so Reduced
+   * motion skips them; the teaser also runs in autoplay, since it ends by itself and only
+   * holds the advance timer for its own length.
+   */
+  private _startEffects(): void {
+    this._stopEffects();
+    const card = this.cards[this._index];
+    if (!card) return;
+    if (card.visual === "archetype") {
+      this._teasing = true;
+      this._teaseTimer = setTimeout(() => {
+        this._teasing = false;
+      }, TEASE_MS);
+    }
+    if (
+      this._index === this._lastSummary() &&
+      !document.hidden &&
+      !matchMedia("(forced-colors: active)").matches
+    ) {
+      this._burst = true;
+      this._burstTimer = setTimeout(() => {
+        this._burst = false;
+      }, BURST_MS);
+    }
+  }
+  private _stopEffects(): void {
+    clearTimeout(this._teaseTimer);
+    clearTimeout(this._burstTimer);
+    this._teasing = false;
+    this._burst = false;
+  }
+  private _lastSummary(): number {
+    for (let i = this.cards.length - 1; i >= 0; i -= 1)
+      if (this.cards[i]?.visual === "summary_grid") return i;
+    return -1;
+  }
+  /** Skip the teaser straight to the reveal; true when there was one to skip. */
+  private _reveal(): boolean {
+    if (!this._teasing) return false;
+    clearTimeout(this._teaseTimer);
+    this._teasing = false;
+    return true;
   }
   private _startIndex(): number {
     return Math.max(
@@ -229,6 +313,7 @@ export class WrappedStory extends LitElement {
       !this.suspended &&
       this.isConnected &&
       !document.hidden &&
+      !this._teasing &&
       card !== undefined;
     const key = on
       ? `${String(this._index)}:${String(this._guessing(card))}`
@@ -278,7 +363,8 @@ export class WrappedStory extends LitElement {
       this._guessResume = true;
     }
     // Out of sight the story holds its place and carries on when seen again.
-    const running = this._playing && !this._away;
+    // The personality teaser holds the timer; the card gets its full time after the reveal.
+    const running = this._playing && !this._away && !this._teasing;
     if (running && this._index < this.cards.length - 1)
       this._timer = setTimeout(() => {
         this._whenRead(() => {
@@ -471,6 +557,14 @@ export class WrappedStory extends LitElement {
       event.preventDefault();
       this._advance(-1);
     }
+    if (
+      (event.key === " " || event.key === "Enter") &&
+      !(origin instanceof HTMLButtonElement) &&
+      this._reveal()
+    ) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === " " && !(origin instanceof HTMLButtonElement)) {
       event.preventDefault();
       this._toggle();
@@ -538,6 +632,8 @@ export class WrappedStory extends LitElement {
       this._advance(dx < 0 ? 1 : -1);
       return;
     }
+    // A tap during the personality teaser reveals the card instead of moving on.
+    if (this._reveal()) return;
     const bounds =
       event.currentTarget instanceof HTMLElement
         ? event.currentTarget.getBoundingClientRect()
@@ -570,7 +666,7 @@ export class WrappedStory extends LitElement {
         ? "archetype"
         : ""} ${card.visual === "intro" || card.visual === "outro"
         ? "opening"
-        : ""}"
+        : ""} ${this._teasing ? "teasing" : ""}"
       @pointerdown=${(e: PointerEvent) => {
         this._pointerDown(e);
       }}
@@ -619,7 +715,31 @@ export class WrappedStory extends LitElement {
               : nothing}
           </footer>`
         : nothing}
+      ${this._teasing
+        ? html`<p class="tease" aria-hidden="true">${kicker} is…</p>`
+        : nothing}
+      ${this._burst ? this._confetti(card) : nothing}
     </article>`;
+  }
+  private _confetti(card: StoryCard): TemplateResult {
+    const colors = confettiColors(card);
+    return html`<div class="confetti" aria-hidden="true">
+      ${CONFETTI.map(
+        (piece, i) =>
+          html`<i
+            class=${piece.round ? "round" : ""}
+            style=${styleMap({
+              "--x": `${String(piece.x)}px`,
+              "--y": `${String(piece.y)}px`,
+              "--r": `${String(piece.r)}deg`,
+              "--w": `${String(piece.w)}px`,
+              "--h": `${String(piece.h)}px`,
+              "--c": colors[i % colors.length] ?? "currentColor",
+              "--delay": `${String(piece.delay)}ms`,
+            })}
+          ></i>`,
+      )}
+    </div>`;
   }
   protected override render(): TemplateResult {
     const card = this.cards[this._index];
@@ -637,14 +757,16 @@ export class WrappedStory extends LitElement {
         >
           ${this.cards.map((_, index) =>
             keyed(
-              `${String(index)}-${String(index === this._index && this._playing)}-${String(this._sighted)}`,
+              `${String(index)}-${String(index === this._index && this._playing && !this._teasing)}-${String(this._sighted)}`,
               html`<i
                 class=${index < this._index
                   ? "done"
                   : index === this._index
-                    ? this._playing
-                      ? "run"
-                      : "done"
+                    ? this._teasing
+                      ? ""
+                      : this._playing
+                        ? "run"
+                        : "done"
                     : ""}
               ></i>`,
             ),
