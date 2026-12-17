@@ -17,7 +17,7 @@ BUNDLE_FILE: Final = "ha-wrapped.js"
 
 # Bump when cards gain copy or fields that saved recaps lack (fun lines, grouping…), so
 # the frontend can suggest regenerating an older recap. Recaps without it are revision 0.
-ENGINE_REVISION: Final = 2
+ENGINE_REVISION: Final = 3
 
 # Recorder schema versions this release has been tested against (docs/M0-FINDINGS.md §6).
 SUPPORTED_SCHEMA_VERSIONS: Final = frozenset({53})
