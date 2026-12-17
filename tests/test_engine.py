@@ -116,6 +116,7 @@ async def test_ten_insight_calculations_and_story() -> None:
     assert cards == assemble(ctx, list(reversed(candidates)))
     assert cards[0]["id"] == "intro"
     assert [card["id"] for card in cards[-3:]] == ["archetype", "summary", "outro"]
+    assert [badge["id"] for badge in cards[-2]["achievements"]] == ["self_sufficient_50"]
     assert cards[1]["insight_id"] == "energy_totals"
     for card in cards:
         if "fact" in card:

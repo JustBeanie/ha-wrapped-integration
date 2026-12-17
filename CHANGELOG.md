@@ -22,6 +22,9 @@ All notable changes to HA Wrapped. The format follows
   longest streak of days with a completion, without titles (#144).
 - **My Wrapped:** "Weekend you" shows your share of actions on weekends versus weekdays, using
   local dates and only days with recorded actions (#143).
+- **Story:** achievements: deterministic milestone badges (such as 1,000 automation runs, a
+  30-day automation streak or half self-sufficient on energy) shown as a badge row on the summary
+  card. Each rule is listed in `docs/INSIGHTS.md` (#139).
 
 ### Changed
 

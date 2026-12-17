@@ -239,6 +239,24 @@ export class WrappedStory extends LitElement {
         padding: 0;
         margin: 22px 0 0;
       }
+      .achievements {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        list-style: none;
+        padding: 0;
+        margin: 14px 0 0;
+      }
+      .achievements li {
+        border: 2px solid currentColor;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 13px;
+        font-weight: 800;
+      }
+      .achievements li::before {
+        content: "★ ";
+      }
       .traits li {
         border: 2px solid currentColor;
         border-radius: 999px;

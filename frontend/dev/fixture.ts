@@ -152,6 +152,18 @@ const cards: StoryCard[] = [
     visual: "summary_grid",
     headline: "Your home at a glance",
     card_ids: ["energy", "top", "comparison"],
+    achievements: [
+      {
+        id: "automations_1000",
+        headline: "1,000 Automations",
+        subline: "Automations triggered 1,000 times.",
+      },
+      {
+        id: "backups_12",
+        headline: "Backed Up",
+        subline: "At least 12 backups taken: one a month.",
+      },
+    ],
   },
   {
     id: "outro",
