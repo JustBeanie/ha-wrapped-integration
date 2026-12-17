@@ -377,3 +377,35 @@ def test_snapshot_day_at_exclusive_month_end_is_rejected() -> None:
         recording_verified=True,
     )
     assert restore(data, encode(data), Period(START, FEBRUARY)) is None
+
+
+def _snapshot(**changes) -> dict:
+    data = Presence("person.owner", {}, recording_verified=True)
+    return {**encode(data), **changes}
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        None,
+        [],
+        {key: value for key, value in _snapshot().items() if key != "seconds"},
+        {**_snapshot(), "extra": 1},
+        _snapshot(home_days="2025-01-31"),
+        _snapshot(away_days=["2025-01-31", "2025-02-01", "2025-02-01"]),
+        # Time cannot be attributed to labels without knowing how far history was read.
+        _snapshot(seconds={"home": 60}, observed_until=None),
+    ],
+)
+def test_malformed_presence_snapshot_shapes_are_rejected(raw) -> None:
+    template = Presence("person.owner", {}, recording_verified=True)
+    assert restore(template, raw, Period(START, END)) is None
+
+
+def test_empty_snapshot_without_an_observation_boundary_restores() -> None:
+    template = Presence("person.owner", {}, recording_verified=True)
+    restored = restore(template, _snapshot(home_days=["2025-02-01"]), Period(START, END))
+    assert restored is not None
+    assert restored.observed_until is None
+    assert restored.seconds == {}
+    assert restored.home_days == {"2025-02-01"}

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 from pathlib import Path
 
@@ -34,17 +33,14 @@ async def async_register_static(hass: HomeAssistant) -> str:
     """Serve the frontend folder and hash the bundle once per run; return the bundle URL."""
     if url := hass.data.get(DATA_BUNDLE_URL):
         return str(url)
-    if hass.data.get(DATA_STATIC_REGISTERED):
-        digest = await hass.async_add_executor_job(_bundle_hash)
-    else:
-        # Register the static path while the executor reads and hashes the bundle.
-        digest, _ = await asyncio.gather(
-            hass.async_add_executor_job(_bundle_hash),
-            hass.http.async_register_static_paths(
-                [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=True)]
-            ),
+    if not hass.data.get(DATA_STATIC_REGISTERED):
+        # Registered before hashing, so a setup retried after a failed bundle read doesn't
+        # register the same static path twice.
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=True)]
         )
         hass.data[DATA_STATIC_REGISTERED] = True
+    digest = await hass.async_add_executor_job(_bundle_hash)
     url = f"{STATIC_URL}/{BUNDLE_FILE}?v={digest}"
     hass.data[DATA_BUNDLE_URL] = url
     return url

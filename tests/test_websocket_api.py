@@ -8,12 +8,14 @@ from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.auth.models import User
+from homeassistant.components.websocket_api import ERR_UNAUTHORIZED
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
+from custom_components.ha_wrapped import websocket_api
 from custom_components.ha_wrapped.const import (
     CONF_ADMINS_VIEW_USERS,
     CONF_AUTO_GENERATE,
@@ -332,6 +334,73 @@ async def test_not_loaded(
         {"type": "ha_wrapped/recap/get", "scope": "home"},
         {"type": "ha_wrapped/generate", "scope": "home"},
         {"type": "ha_wrapped/cancel", "scope": "home", "job_id": "old-attempt"},
+        {"type": "ha_wrapped/sources/get"},
+        {
+            "type": "ha_wrapped/sources/set",
+            "calendars": [],
+            "todos": [],
+            "share_manual_actions": False,
+        },
+        {"type": "ha_wrapped/narration/preview", "scope": "home"},
     ):
         resp = await _call(client, **msg)
         assert resp["error"]["code"] == "not_loaded"
+
+
+SOURCES_SET = {
+    "type": "ha_wrapped/sources/set",
+    "calendars": [],
+    "todos": [],
+    "share_manual_actions": True,
+}
+
+
+async def test_system_user_has_no_personal_sources(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """A system-generated caller can neither list nor save personal sources."""
+    system = await hass.auth.async_create_system_user("bot")
+    token = hass.auth.async_create_access_token(await hass.auth.async_create_refresh_token(system))
+    client = await hass_ws_client(hass, token)
+    for msg in ({"type": "ha_wrapped/sources/get"}, SOURCES_SET):
+        resp = await _call(client, **msg)
+        assert resp["error"]["code"] == ERR_UNAUTHORIZED
+        assert resp["error"]["message"] == websocket_api.MESSAGES["unknown_user"]
+
+
+@pytest.mark.parametrize("msg", [{"type": "ha_wrapped/sources/get"}, SOURCES_SET])
+async def test_privacy_change_during_source_policy_is_refused(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    setup_integration: MockConfigEntry,
+    msg: dict[str, Any],
+) -> None:
+    """A policy built under superseded options is never used, and subscribers are told."""
+    client = await hass_ws_client(hass)
+    subscribed = await _call(client, type="ha_wrapped/subscribe")
+    assert subscribed["success"]
+    original = websocket_api.async_source_policy
+
+    async def options_change_meanwhile(*args: Any, **kwargs: Any) -> Any:
+        policy = await original(*args, **kwargs)
+        hass.config_entries.async_update_entry(
+            setup_integration,
+            options={**setup_integration.options, CONF_HOME_VISIBILITY: "everyone"},
+        )
+        await hass.async_block_till_done()
+        return policy
+
+    with patch.object(websocket_api, "async_source_policy", options_change_meanwhile):
+        await client.send_json_auto_id(msg)
+        received = [await client.receive_json() for _ in range(2)]
+    event = next(item for item in received if item["type"] == "event")
+    result = next(item for item in received if item["type"] == "result")
+    assert event == {
+        "id": subscribed["id"],
+        "type": "event",
+        "event": {"privacy_changed": True},
+    }
+    assert result["error"]["code"] == ERR_UNAUTHORIZED
+    assert result["error"]["message"] == websocket_api.MESSAGES["privacy_changed"]
+    jobs = setup_integration.runtime_data.jobs
+    assert not jobs.privacy.sources
