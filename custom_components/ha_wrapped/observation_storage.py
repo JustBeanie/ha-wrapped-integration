@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from datetime import datetime
 from typing import Any
 
@@ -10,7 +9,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
 from .providers.access import SourcePolicy
-from .storage_helpers import VerifiedStore as Store
+from .storage_helpers import PeriodStorage, VerifiedStore as Store
 
 MAX_YEAR_EVENTS = 2048
 
@@ -74,16 +73,20 @@ def _checked_year(data: object) -> dict[str, Any] | None:
     return data
 
 
-class ObservationStorage:
+class ObservationStorage(PeriodStorage[int, dict[str, Any], dict[str, Any]]):
     """Load only requested years; never infer past changes from a present-day registry."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         """Keep the year index and one pending baseline transition in a small root file."""
-        self.hass, self.entry_id = hass, entry_id
-        self._lock = asyncio.Lock()
-        self._index: Store[dict[str, Any]] = Store(
-            hass, 1, f"{DOMAIN}/{entry_id}/observations/index"
-        )
+        super().__init__(hass, entry_id, Store(hass, 1, f"{DOMAIN}/{entry_id}/observations/index"))
+
+    async def _periods(self) -> list[int]:
+        root = await self._index.async_load() or {"years": []}
+        years: list[int] = root["years"]
+        return years
+
+    def _store(self, year: int) -> Store[dict[str, Any]]:
+        return self._year(year)
 
     def _year(self, year: int) -> Store[dict[str, Any]]:
         return Store(self.hass, 1, f"{DOMAIN}/{self.entry_id}/observations/{year}")
@@ -176,24 +179,7 @@ class ObservationStorage:
                         result.append(data)
             return root["started"], result
 
-    async def purge_user(self, user_id: str) -> None:
-        """Delete observed removals containing an opted-out person's ownership metadata."""
-        async with self._lock:
-            root = await self._index.async_load() or {"years": []}
-            for year in root["years"]:
-                store = self._year(year)
-                data = await store.async_load()
-                if data is not None:
-                    kept = [
-                        item for item in data["removals"] if user_id not in item["source"]["owners"]
-                    ]
-                    if len(kept) != len(data["removals"]):
-                        await store.async_save({**data, "removals": kept})
-
-    async def remove(self) -> None:
-        """Delete only this entry's indexed yearly observations and baseline."""
-        async with self._lock:
-            root = await self._index.async_load() or {"years": []}
-            for year in root["years"]:
-                await self._year(year).async_remove()
-            await self._index.async_remove()
+    async def _without_user(self, data: dict[str, Any], user_id: str) -> dict[str, Any] | None:
+        """Drop observed removals containing an opted-out person's ownership metadata."""
+        kept = [item for item in data["removals"] if user_id not in item["source"]["owners"]]
+        return {**data, "removals": kept} if len(kept) != len(data["removals"]) else None
