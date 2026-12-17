@@ -24,6 +24,8 @@ All notable changes to HA Wrapped. The format follows
 - The generate button now starts the job directly instead of calling its own action; permission
   checks and errors are unchanged.
 - A failed setup no longer leaves the sidebar panel and card loader registered.
+- Only the newest 3 versions of each recap are kept; regenerating no longer grows storage without
+  limit (#110).
 
 ### Fixed
 
