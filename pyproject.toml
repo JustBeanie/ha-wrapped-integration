@@ -37,9 +37,9 @@ extend-exclude = ["brand", "docs", "*.md"]
 
 [tool.ruff.lint]
 select = [
-    "A", "ASYNC", "B", "BLE", "C4", "D", "DTZ", "E", "F", "FLY", "G", "I", "ICN", "ISC", "LOG",
-    "N", "PERF", "PGH", "PIE", "PL", "PT", "PYI", "RET", "RSE", "RUF", "S", "SIM", "SLF", "T20",
-    "TID", "TRY", "UP", "W",
+    "A", "ASYNC", "B", "BLE", "C4", "C90", "D", "DTZ", "E", "F", "FLY", "FURB", "G", "I", "ICN",
+    "INP", "ISC", "LOG", "N", "PERF", "PGH", "PIE", "PL", "PT", "PYI", "Q", "RET", "RSE", "RUF",
+    "S", "SIM", "SLF", "SLOT", "T100", "T20", "TID", "TRY", "UP", "W",
 ]
 ignore = [
     "D202", "D203", "D212", "D213",  # docstring layout, as in Home Assistant
@@ -52,6 +52,9 @@ ignore = [
 # One-off measurement scripts run by hand on a throwaway instance: they print
 # reports and seed fake history, so docstrings and crypto-grade randomness don't apply.
 "tools/bench/**" = ["D102", "D103", "D107", "T201", "S311", "PLR0912", "PLR0915", "PLR2004", "ASYNC110"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 25  # as in Home Assistant Core
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true

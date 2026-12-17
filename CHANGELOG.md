@@ -24,6 +24,12 @@ sensors, and every module at 95 % test coverage or more.
 
 ### Fixed
 
+- A Wrapped card that Home Assistant moves between views or edit mode keeps getting live
+  updates instead of going quiet until a reload (#135).
+- Closing the story while a video export or share image is being made now stops the recording
+  and frees its memory (#135).
+- Screen readers hear each card's headline as the story moves on, the ⋯ menu moves focus into
+  itself when opened, and count-up numbers stop at once if reduced motion turns on (#116).
 - Time zones no longer load from disk on the event loop. Each recap now resolves its zone from
   Home Assistant's already-loaded default zone and passes the `tzinfo` object down, so building a
   recap, the nightly rollups and the season schedule never construct `ZoneInfo` from a name
