@@ -137,6 +137,10 @@ class Inputs:
     capabilities: set[Capability] = field(default_factory=set)
     statistics: dict[str, Statistic] = field(default_factory=dict)
     energy: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # Configured grid/solar meters reduced over the same window one year earlier, for the
+    # year-over-year comparison on `energy_totals`. Empty when that window has no data.
+    prior_period: Period | None = None
+    prior_statistics: dict[str, Statistic] = field(default_factory=dict)
     incomplete_energy: set[str] = field(default_factory=set)
     # Device meters measured inside another device meter (Energy dashboard
     # `included_in_stat`): child statistic -> parent statistic.

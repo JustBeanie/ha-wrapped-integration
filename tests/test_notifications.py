@@ -330,3 +330,136 @@ def test_notification_links_exclude_owner_and_keep_exact_custom_period() -> None
     assert panel_url(
         RecapKey("user", 2025, "private-owner", start="2025-02-03", end="2025-03-04")
     ) == ("/wrapped?scope=user&year=2025&start=2025-02-03&end=2025-03-04")
+
+
+async def test_notification_commands_need_a_loaded_entry_and_an_eligible_caller(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    device = phone(hass, hass_admin_user.id, [])
+    client = await hass_ws_client(hass)
+    hass_admin_user.is_active = False
+    await client.send_json({"id": 1, "type": "ha_wrapped/notifications/get"})
+    assert (await client.receive_json())["error"]["code"] == "unauthorized"
+    await client.send_json(
+        {"id": 2, "type": "ha_wrapped/notifications/set", "targets": [device.entry_id]}
+    )
+    assert (await client.receive_json())["error"]["code"] == "unauthorized"
+    hass_admin_user.is_active = True
+    await hass.config_entries.async_unload(setup_integration.entry_id)
+    await client.send_json({"id": 3, "type": "ha_wrapped/notifications/get"})
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
+    await client.send_json({"id": 4, "type": "ha_wrapped/notifications/set", "targets": []})
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
+
+
+async def test_notification_commands_report_storage_errors_and_opted_out_state(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    device = phone(hass, hass_admin_user.id, [])
+    jobs = setup_integration.runtime_data.jobs
+    prefs = jobs.notification_preferences
+    client = await hass_ws_client(hass)
+    with patch.object(prefs._store, "async_save", side_effect=OSError("unwritable")):
+        await client.send_json(
+            {"id": 1, "type": "ha_wrapped/notifications/set", "targets": [device.entry_id]}
+        )
+        response = await client.receive_json()
+    assert response["error"]["code"] == "storage_error"
+    assert "unwritable" not in response["error"]["message"]
+    await prefs._store.async_save({hass_admin_user.id: "not a target list"})
+    await client.send_json({"id": 2, "type": "ha_wrapped/notifications/get"})
+    assert (await client.receive_json())["error"]["code"] == "storage_error"
+    await prefs.remove()
+    await client.send_json(
+        {"id": 3, "type": "ha_wrapped/notifications/set", "targets": [device.entry_id] * 2}
+    )
+    assert (await client.receive_json())["result"] == {"targets": [device.entry_id]}
+    await jobs.async_set_opt_out(hass_admin_user.id, True)
+    await client.send_json({"id": 4, "type": "ha_wrapped/notifications/get"})
+    assert (await client.receive_json())["result"] == {
+        "enabled": False,
+        "targets": [],
+        "candidates": [],
+    }
+
+
+async def test_preferences_reject_oversized_selections_and_malformed_registrations(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_admin_user: User
+) -> None:
+    prefs = setup_integration.runtime_data.jobs.notification_preferences
+    with pytest.raises(ValueError, match="Too many"):
+        await prefs.set(hass_admin_user.id, tuple(f"t{n}" for n in range(11)))
+    assert not await prefs.get(hass_admin_user.id)
+    phone(hass, hass_admin_user.id, [])
+    hass.data["mobile_app"]["notify"] = SimpleNamespace(registered_targets=["not a mapping"])
+    assert owned_targets(hass, hass_admin_user.id) == {}
+
+
+async def test_preference_read_failure_during_delivery_is_logged_without_sending(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    calls = []
+    device = phone(hass, hass_admin_user.id, calls)
+    jobs = setup_integration.runtime_data.jobs
+    await jobs.async_set_notifications(hass_admin_user.id, (device.entry_id,))
+    with patch.object(jobs.notification_preferences, "get", side_effect=ValueError("corrupt")):
+        job = await finish(setup_integration, RecapKey("user", 2025, hass_admin_user.id))
+    assert job.state is JobState.READY
+    assert not calls
+    assert "Wrapped ready notification unavailable (ValueError)" in caplog.text
+
+
+@pytest.mark.parametrize("change", ["deactivated", "excluded", "deselected", "stopped"])
+async def test_changes_after_recipients_are_listed_suppress_the_message(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
+    change: str,
+) -> None:
+    calls = []
+    device = phone(hass, hass_admin_user.id, calls)
+    second = phone(hass, hass_admin_user.id, [], name="Tablet", service="mobile_app_tablet")
+    jobs = setup_integration.runtime_data.jobs
+    coordinator = setup_integration.runtime_data.notifications
+    await jobs.async_set_notifications(hass_admin_user.id, (device.entry_id,))
+    waiting, release = asyncio.Event(), asyncio.Event()
+    original = hass.auth.async_get_user
+    held = False
+
+    async def hold_once(user_id):
+        # Pause the delivery after its recipient list was read, before the final checks.
+        nonlocal held
+        if not held:
+            held = True
+            waiting.set()
+            await release.wait()
+        return await original(user_id)
+
+    with (
+        patch.object(hass.auth, "async_get_user", hold_once),
+        patch.object(JobManager, "_async_build", build([])),
+    ):
+        jobs.async_start(RecapKey("home", 2025))
+        await jobs.async_wait_stopped()
+        await waiting.wait()
+        if change == "deactivated":
+            hass_admin_user.is_active = False
+        elif change == "excluded":
+            await jobs.async_set_opt_out(hass_admin_user.id, True)
+        elif change == "deselected":
+            await jobs.notification_preferences.set(hass_admin_user.id, (second.entry_id,))
+        else:
+            coordinator.async_stop()
+        release.set()
+        await coordinator.async_wait_stopped()
+    hass_admin_user.is_active = True
+    assert not calls
