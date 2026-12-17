@@ -6,6 +6,11 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The single-instance abort message now uses Home Assistant's current wording. A test now
+  fails CI when `translations/en.json` drifts from `strings.json`.
+
 ## [1.1.0] - 2026-12-04
 
 Story videos, recaps in the Media panel, and fixes found on real homes.
