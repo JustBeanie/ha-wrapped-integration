@@ -102,7 +102,7 @@ async def async_get_config_entry_diagnostics(
         "generation": _generation_summary(entry),
         "recap_count": len(data.jobs.recaps),
         "recovery": data.jobs.recovery_status,
-        "rollups": data.rollups.status if data.rollups is not None else None,
-        "observations": data.observations.status if data.observations is not None else None,
-        "schedule": data.schedule.status if data.schedule is not None else None,
+        "rollups": data.rollups.status,
+        "observations": data.observations.status,
+        "schedule": data.schedule.status,
     }

@@ -11,6 +11,17 @@ All notable changes to HA Wrapped. The format follows
 - **Monthly recaps:** a new option, **Generate a monthly Home Wrapped automatically** (off by
   default), makes Home Wrapped for the previous month on the 1st of each month at 00:10 and
   catches up after a restart (#140).
+
+## [1.2.0] - 2026-12-17
+
+Ready for the HACS default review: no blocking time-zone loads, status details as their own
+sensors, and every module at 95 % test coverage or more.
+
+### Added
+
+- Grid import, export and solar totals are compared with the same window last year when both
+  years have at least 90% statistics coverage, so the **Energy Saver** personality can now be
+  awarded. Without a full prior year the comparison is skipped with a reason (#120).
 - **Home Wrapped:** three new cards. **Gatekeeper** ranks lock unlocks and garage-door
   openings, with the top lock and the top garage door shown separately. **Phantom load** shows
   the standby power floor: the quietest adjacent recorded hour of grid import, in watts.
@@ -65,15 +76,14 @@ All notable changes to HA Wrapped. The format follows
   and frees its memory (#135).
 - Screen readers hear each card's headline as the story moves on, the ⋯ menu moves focus into
   itself when opened, and count-up numbers stop at once if reduced motion turns on (#116).
-
-## [1.1.1] - 2026-12-14
-
-### Fixed
-
 - Time zones no longer load from disk on the event loop. Each recap now resolves its zone from
   Home Assistant's already-loaded default zone and passes the `tzinfo` object down, so building a
   recap, the nightly rollups and the season schedule never construct `ZoneInfo` from a name
   ([hacs/default#15625](https://github.com/hacs/default/pull/15625)).
+- Saved media is no longer cached by the browser, so revoked access applies at once, and uploads
+  without a length are capped while they are read.
+- Unreadable recaps return a storage error over the WebSocket API instead of an unhandled one.
+- Storage verification and per-user purges run off the event loop.
 
 ## [1.1.0] - 2026-12-04
 
@@ -210,8 +220,8 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.1...HEAD
-[1.1.1]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...v1.1.1
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v1.0.0
 [0.6.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v0.6.0

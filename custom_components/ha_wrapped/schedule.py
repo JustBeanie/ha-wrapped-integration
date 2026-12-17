@@ -31,6 +31,8 @@ _LOGGER = logging.getLogger(__name__)
 DECEMBER = 12
 MAX_PHASES = 12
 MAX_TARGETS = 4096
+# Only the monthly schedule runs on other first days, and it queues one Home Wrapped.
+MAX_MONTHLY_TARGETS = 1
 
 
 def due_phase(now: datetime, zone: tzinfo) -> tuple[date, int, datetime] | None:
@@ -53,6 +55,22 @@ def due_month(now: datetime, zone: tzinfo) -> tuple[date, RecapKey, datetime] | 
         return None
     last = day - timedelta(days=1)
     return day, RecapKey("home", last.year, month=last.month), boundary
+
+
+def _seasonal(day: str) -> bool:
+    """Validate a phase date: seasonal first days, or other first days for monthly work."""
+    try:
+        parsed = date.fromisoformat(day)
+    except ValueError:
+        raise ValueError("Invalid schedule receipt date") from None
+    if parsed.isoformat() != day or parsed.day != 1:
+        raise ValueError("Invalid schedule receipt date")
+    return parsed.month in (1, DECEMBER)
+
+
+def _receipt_limit(day: str) -> int:
+    """Seasonal first days hold every recipient; other first days are monthly-only."""
+    return MAX_TARGETS if _seasonal(day) else MAX_MONTHLY_TARGETS
 
 
 class ScheduleStorage:
@@ -80,13 +98,9 @@ class ScheduleStorage:
             )
         ):
             raise ValueError("Invalid schedule receipts")
-        for day in data:
-            try:
-                parsed = date.fromisoformat(day)
-            except ValueError:
-                raise ValueError("Invalid schedule receipt date") from None
-            if parsed.isoformat() != day or parsed.day != 1:
-                raise ValueError("Invalid schedule receipt date")
+        for day, keys in data.items():
+            if len(keys) > _receipt_limit(day):
+                raise ValueError("Invalid schedule receipts")
         return data
 
     async def contains(self, day: str, key: str) -> bool:
@@ -94,10 +108,14 @@ class ScheduleStorage:
         return key in (await self._load()).get(day, ())
 
     async def mark(self, day: str, key: str) -> None:
-        """Record a verified completion; retain only the twelve newest phase dates."""
+        """Record a verified completion; retain only the twelve newest phase dates.
+
+        A monthly-only day keeps just its newest receipt, so a time zone change replaces it.
+        """
         data = await self._load()
-        data[day] = sorted(set(data.get(day, ())) | {key})
-        if len(data[day]) > MAX_TARGETS:
+        seasonal = _seasonal(day)
+        data[day] = sorted(set(data.get(day, ())) | {key}) if seasonal else [key]
+        if len(data[day]) > _receipt_limit(day):
             raise ValueError("Schedule receipt bound exceeded")
         await self._store.async_save({item: data[item] for item in sorted(data)[-MAX_PHASES:]})
 

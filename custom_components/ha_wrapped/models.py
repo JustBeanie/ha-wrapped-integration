@@ -852,10 +852,10 @@ class WrappedData:
     schema_supported: bool
     dialect: str | None
     bundle_url: str
-    rollups: RollupCoordinator | None = None
-    observations: ObservationCoordinator | None = None
-    schedule: ScheduleCoordinator | None = None
-    notifications: NotificationCoordinator | None = None
+    rollups: RollupCoordinator
+    observations: ObservationCoordinator
+    schedule: ScheduleCoordinator
+    notifications: NotificationCoordinator
 
     @property
     def settings(self) -> Settings:

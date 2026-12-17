@@ -9,7 +9,8 @@ from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.auth.models import User
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -389,3 +390,202 @@ async def test_thin_monthly_recap_publishes_with_cards_skipped(
     assert recap is not None
     assert recap.skipped
     assert not setup_integration.runtime_data.schedule.error
+
+
+@pytest.mark.parametrize(
+    ("day", "keys", "match"),
+    [
+        ("not-a-date", ["a" * 64], "receipt date"),
+        ("2025-12-02", ["a" * 64], "receipt date"),
+        ("2025-6-01", ["a" * 64], "receipt date"),
+        # Other first days belong to the monthly schedule, which queues one Home Wrapped.
+        ("2025-06-01", ["a" * 64, "b" * 64], "Invalid schedule receipts"),
+    ],
+)
+async def test_schedule_receipts_only_accept_first_days_within_their_schedule(
+    hass: HomeAssistant, day: str, keys: list[str], match: str
+) -> None:
+    storage = ScheduleStorage(hass, "receipt-dates")
+    await storage._store.async_save({day: keys})
+    with pytest.raises(ValueError, match=match):
+        await storage.contains(day, "a" * 64)
+    with pytest.raises(ValueError, match="receipt date"):
+        await ScheduleStorage(hass, "receipt-marks").mark("2025-06-02", "a" * 64)
+
+
+async def test_monthly_only_days_keep_just_the_newest_receipt(hass: HomeAssistant) -> None:
+    storage = ScheduleStorage(hass, "receipt-monthly")
+    await storage._store.async_save({"2025-06-01": ["a" * 64]})
+    assert await storage.contains("2025-06-01", "a" * 64)
+    # A time zone change writes a new receipt for the same month and replaces the old one.
+    await storage.mark("2025-06-01", "b" * 64)
+    await storage.mark("2025-12-01", "a" * 64)
+    await storage.mark("2025-12-01", "b" * 64)
+    assert await storage._store.async_load() == {
+        "2025-06-01": ["b" * 64],
+        "2025-12-01": ["a" * 64, "b" * 64],
+    }
+
+
+async def test_schedule_receipt_count_per_phase_is_bounded(hass: HomeAssistant) -> None:
+    storage = ScheduleStorage(hass, "receipt-count")
+    with patch("custom_components.ha_wrapped.schedule.MAX_TARGETS", 1):
+        await storage.mark("2025-12-01", "a" * 64)
+        await storage.mark("2025-12-01", "a" * 64)
+        with pytest.raises(ValueError, match="bound exceeded"):
+            await storage.mark("2025-12-01", "b" * 64)
+    assert await storage.contains("2025-12-01", "a" * 64)
+    assert not await storage.contains("2025-12-01", "b" * 64)
+
+
+async def test_schedule_waits_for_startup_and_stop_cancels_the_pending_start(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2025-12-02T12:00:00Z")
+    schedule = setup_integration.runtime_data.schedule
+    calls = []
+    with patch.object(JobManager, "_async_build", build(calls)):
+        hass.set_state(CoreState.not_running)
+        await enable(hass, setup_integration)
+        assert not calls
+        assert schedule._remove_start is not None
+        schedule.async_configure()  # A repeated option update keeps the same triggers.
+        schedule.async_stop()
+        assert schedule._remove_start is None
+        schedule.async_configure()
+        assert schedule._remove_start is not None
+        hass.set_state(CoreState.running)
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+        await hass.async_block_till_done()
+        await schedule.async_wait_stopped()
+    assert RecapKey("home", 2025) in calls
+    assert schedule._remove_start is None
+
+
+async def test_nothing_runs_before_the_first_boundary_or_while_stopped(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    assert hass.config.time_zone == "US/Pacific"
+    freezer.move_to("2025-12-01T08:05:00Z")
+    schedule = setup_integration.runtime_data.schedule
+    calls = []
+    with patch.object(JobManager, "_async_build", build(calls)):
+        await enable(hass, setup_integration)
+        # An unrelated core configuration change does not restart the queue.
+        await hass.config.async_update(location_name="Fixture home")
+        await hass.async_block_till_done()
+        await schedule.async_wait_stopped()
+        assert not calls
+        hass.config_entries.async_update_entry(
+            setup_integration, options={**setup_integration.options, CONF_AUTO_GENERATE: False}
+        )
+        await hass.async_block_till_done()
+        freezer.move_to("2025-12-02T12:00:00Z")
+        schedule.async_request()
+        assert not schedule.status["running"]
+        await schedule.async_wait_stopped()
+    assert not calls
+
+
+async def test_a_request_during_a_run_is_coalesced_into_one_follow_up(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2025-12-02T12:00:00Z")
+    begun, release = asyncio.Event(), asyncio.Event()
+
+    async def held(_self, job):
+        begun.set()
+        await release.wait()
+        return Recap(job.key, dt_util.utcnow(), job.target_version)
+
+    schedule = setup_integration.runtime_data.schedule
+    with (
+        patch.object(JobManager, "_async_build", held),
+        patch("custom_components.ha_wrapped.schedule.due_phase", wraps=due_phase) as phases,
+    ):
+        hass.config_entries.async_update_entry(
+            setup_integration, options={**setup_integration.options, CONF_AUTO_GENERATE: True}
+        )
+        await begun.wait()
+        schedule.async_request()
+        schedule.async_request()
+        release.set()
+        await hass.async_block_till_done()
+        await schedule.async_wait_stopped()
+    assert phases.call_count == 2
+    assert not schedule.status["running"]
+
+
+@pytest.mark.parametrize("disable", [False, True])
+async def test_a_manual_job_started_mid_queue_is_awaited_not_replaced(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
+    freezer: FrozenDateTimeFactory,
+    disable: bool,
+) -> None:
+    freezer.move_to("2025-12-02T12:00:00Z")
+    entry = setup_integration
+    jobs = entry.runtime_data.jobs
+    original = jobs.async_get_recap
+    manual = RecapKey("home", 2024)
+    started = []
+    calls = []
+
+    async def interleave(key):
+        if not started and key == RecapKey("home", 2025):
+            if disable:
+                hass.config_entries.async_update_entry(
+                    entry, options={**entry.options, CONF_AUTO_GENERATE: False}
+                )
+            else:
+                started.append(jobs.async_start(manual))
+        return await original(key)
+
+    with (
+        patch.object(JobManager, "_async_build", build(calls)),
+        patch.object(jobs, "async_get_recap", interleave),
+    ):
+        await enable(hass, entry)
+        await jobs.async_wait_stopped()
+    if disable:
+        # The rest of the queue, including the user's recap, is not generated.
+        assert not calls
+        assert not entry.runtime_data.schedule.status["running"]
+    else:
+        assert calls[:2] == [manual, RecapKey("home", 2025)]
+        assert started[0].state is JobState.READY
+
+
+async def test_opt_out_during_the_queue_skips_that_user_without_an_error(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2025-12-02T12:00:00Z")
+    jobs = setup_integration.runtime_data.jobs
+    original = jobs.async_get_recap
+    target = RecapKey("user", 2025, hass_admin_user.id)
+
+    async def opt_out_first(key):
+        if key == target and hass_admin_user.id not in jobs.privacy.opted_out:
+            await jobs.async_set_opt_out(hass_admin_user.id, True)
+        return await original(key)
+
+    calls = []
+    with (
+        patch.object(JobManager, "_async_build", build(calls)),
+        patch.object(jobs, "async_get_recap", opt_out_first),
+    ):
+        await enable(hass, setup_integration)
+    schedule = setup_integration.runtime_data.schedule
+    assert RecapKey("home", 2025) in calls
+    assert target not in calls
+    assert schedule.error is None
