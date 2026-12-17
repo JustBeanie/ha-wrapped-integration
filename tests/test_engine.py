@@ -22,11 +22,13 @@ from sqlalchemy import create_engine
 from custom_components.ha_wrapped.engine.runner import generate, year_period
 from custom_components.ha_wrapped.engine.story import Candidate, assemble
 from custom_components.ha_wrapped.engine.types import (
+    SKIP_REASONS,
     Capability,
     Fact,
     Inputs,
     Period,
     PeriodContext,
+    Skip,
     Statistic,
 )
 from custom_components.ha_wrapped.insights.home import INSIGHTS, statistics_coverage
@@ -484,3 +486,25 @@ async def test_insights_yield_to_the_loop_between_each_other(hass: HomeAssistant
     ]
     await generate(hass, "home", 2025, lambda _: None, providers=[], insights=insights)
     assert order == ["first", "loop", "second"]
+
+
+async def test_insights_report_specific_skip_reasons(hass: HomeAssistant) -> None:
+    """A typed Skip names its reason; empty results and unknown keys keep the generic one."""
+
+    def missing_meter(ctx: PeriodContext) -> list[Fact]:
+        raise Skip("import_meters_missing")
+
+    def unknown(ctx: PeriodContext) -> list[Fact]:
+        raise Skip("not_a_reason")
+
+    insights = [
+        replace(INSIGHTS[0], id="meter", requires=frozenset(), build=missing_meter),
+        replace(INSIGHTS[0], id="unknown", requires=frozenset(), build=unknown),
+        replace(INSIGHTS[0], id="empty", requires=frozenset(), build=lambda ctx: []),
+    ]
+    story = await generate(hass, "home", 2025, lambda _: None, providers=[], insights=insights)
+    assert story.skipped == {
+        "meter": SKIP_REASONS["import_meters_missing"],
+        "unknown": SKIP_REASONS["insufficient_data"],
+        "empty": SKIP_REASONS["insufficient_data"],
+    }

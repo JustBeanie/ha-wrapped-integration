@@ -6,6 +6,12 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Skip reasons:** the status view now says why some insights were skipped, such as a configured
+  grid import meter with no energy statistics, or no automation triggering on 7 days, instead of
+  the generic "Insufficient matching data" (#121).
+
 ## [1.1.0] - 2026-12-04
 
 Story videos, recaps in the Media panel, and fixes found on real homes.

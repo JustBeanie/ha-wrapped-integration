@@ -47,7 +47,7 @@ from custom_components.ha_wrapped.providers.statistics import StatisticsProvider
 from custom_components.ha_wrapped.work import async_worker
 
 from .story import Candidate, assemble
-from .types import Inputs, Insight, Period, PeriodContext, Provider
+from .types import SKIP_REASONS, Inputs, Insight, Period, PeriodContext, Provider, Skip
 
 if TYPE_CHECKING:
     from custom_components.ha_wrapped.checkpoints import CheckpointSession
@@ -189,10 +189,16 @@ async def generate(
         missing = insight.requires - ctx.inputs.capabilities
         if missing:
             skipped[insight.id] = "Missing capabilities: " + ", ".join(sorted(missing))
-        elif facts := await insight.compute(ctx):
-            candidates.extend(Candidate(insight, fact) for fact in facts)
         else:
-            skipped[insight.id] = "Insufficient matching data or coverage for this period."
+            try:
+                facts = await insight.compute(ctx)
+            except Skip as skip:
+                skipped[insight.id] = skip.message
+            else:
+                if facts:
+                    candidates.extend(Candidate(insight, fact) for fact in facts)
+                else:
+                    skipped[insight.id] = SKIP_REASONS["insufficient_data"]
         progress(0.6 + 0.3 * (index + 1) / max(1, len(insights)))
         # Insights compute synchronously; yield so a year of them is many short
         # loop steps rather than one long one (SPEC §9: no call over 50 ms).
