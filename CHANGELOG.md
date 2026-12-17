@@ -24,6 +24,9 @@ All notable changes to HA Wrapped. The format follows
   cooling. Idle, off and unknown time doesn't count (#125).
 - **Hottest day:** a new card finds the day with the highest mean outdoor temperature from your
   selected outdoor sensors, with how many changes your home recorded that day (#127).
+- **Monthly recaps:** a new option, **Generate a monthly Home Wrapped automatically** (off by
+  default), makes Home Wrapped for the previous month on the 1st of each month at 00:10 and
+  catches up after a restart (#140).
 
 ### Fixed
 

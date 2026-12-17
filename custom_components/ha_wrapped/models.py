@@ -27,6 +27,7 @@ from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_AI_TONE,
     CONF_AUTO_GENERATE,
+    CONF_AUTO_GENERATE_MONTHLY,
     CONF_EXCLUDED_AREAS,
     CONF_EXCLUDED_ENTITIES,
     CONF_EXCLUDED_PATTERNS,
@@ -79,6 +80,7 @@ class Settings:
     indoor_temperatures: tuple[str, ...] = ()
     outdoor_temperatures: tuple[str, ...] = ()
     auto_generate: bool = True
+    auto_generate_monthly: bool = False
     ai_task_entity: str | None = None
     ai_tone: str = "friendly"
     ai_include_names: bool = False
@@ -99,6 +101,7 @@ class Settings:
             indoor_temperatures=tuple(sorted(set(merged[CONF_INDOOR_TEMPERATURES]))),
             outdoor_temperatures=tuple(sorted(set(merged[CONF_OUTDOOR_TEMPERATURES]))),
             auto_generate=bool(merged[CONF_AUTO_GENERATE]),
+            auto_generate_monthly=bool(merged[CONF_AUTO_GENERATE_MONTHLY]),
             ai_task_entity=merged.get(CONF_AI_TASK_ENTITY) or None,
             ai_tone=str(merged[CONF_AI_TONE]),
             ai_include_names=bool(merged[CONF_AI_INCLUDE_NAMES]),

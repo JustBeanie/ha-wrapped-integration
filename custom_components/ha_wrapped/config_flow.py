@@ -29,6 +29,7 @@ from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_AI_TONE,
     CONF_AUTO_GENERATE,
+    CONF_AUTO_GENERATE_MONTHLY,
     CONF_EXCLUDED_AREAS,
     CONF_EXCLUDED_ENTITIES,
     CONF_EXCLUDED_PATTERNS,
@@ -120,6 +121,9 @@ class WrappedOptionsFlow(OptionsFlow):
                 vol.Required(CONF_ROLLUPS, default=current[CONF_ROLLUPS]): BooleanSelector(),
                 vol.Required(
                     CONF_AUTO_GENERATE, default=current[CONF_AUTO_GENERATE]
+                ): BooleanSelector(),
+                vol.Required(
+                    CONF_AUTO_GENERATE_MONTHLY, default=current[CONF_AUTO_GENERATE_MONTHLY]
                 ): BooleanSelector(),
                 vol.Optional(
                     CONF_INDOOR_TEMPERATURES, default=current[CONF_INDOOR_TEMPERATURES]

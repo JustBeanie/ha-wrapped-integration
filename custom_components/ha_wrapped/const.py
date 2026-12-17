@@ -31,6 +31,7 @@ CONF_EXCLUDED_AREAS: Final = "excluded_areas"
 CONF_EXCLUDED_PATTERNS: Final = "excluded_entity_patterns"
 CONF_ROLLUPS: Final = "rollups"
 CONF_AUTO_GENERATE: Final = "auto_generate"
+CONF_AUTO_GENERATE_MONTHLY: Final = "auto_generate_monthly"
 CONF_INDOOR_TEMPERATURES: Final = "indoor_temperature_sensors"
 CONF_OUTDOOR_TEMPERATURES: Final = "outdoor_temperature_sensors"
 # Absent (not None) when narration is off: the entity selector rejects None.
@@ -52,6 +53,7 @@ DEFAULT_OPTIONS: Final[dict[str, object]] = {
     CONF_EXCLUDED_PATTERNS: [],
     CONF_ROLLUPS: True,
     CONF_AUTO_GENERATE: True,
+    CONF_AUTO_GENERATE_MONTHLY: False,
     CONF_INDOOR_TEMPERATURES: [],
     CONF_OUTDOOR_TEMPERATURES: [],
     CONF_AI_TONE: "friendly",
