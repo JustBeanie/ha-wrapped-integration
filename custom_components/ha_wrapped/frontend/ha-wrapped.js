@@ -3081,7 +3081,10 @@ function cn(e) {
 }
 var ln = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1) }).format(e), un = class extends N {
 	constructor(...e) {
-		super(...e), this.cards = [], this.language = "en", this.reducedMotion = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this._index = 0, this._playing = !1, this._systemReduced = !1, this._menu = !1, this._guess = "pending", this._guessed = 0, this._guessResume = !1, this._direction = 1, this._shown = -1, this._count = 0, this._held = !1, this._resume = !1, this._motionChanged = (e) => {
+		super(...e), this.cards = [], this.language = "en", this.reducedMotion = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this._index = 0, this._playing = !1, this._systemReduced = !1, this._menu = !1, this._guess = "pending", this._guessed = 0, this._guessResume = !1, this._direction = 1, this._shown = -1, this._count = 0, this._held = !1, this._resume = !1, this._away = !1, this._offscreen = !1, this._sighted = 0, this._sight = () => {
+			let e = document.hidden || this._offscreen;
+			e !== this._away && (e || (this._sighted += 1), this._away = e);
+		}, this._motionChanged = (e) => {
 			this._systemReduced = e.matches;
 		}, this._outside = (e) => {
 			this._menu && !e.composedPath().includes(this) && (this._menu = !1);
@@ -3110,6 +3113,7 @@ var ln = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 			_playing: { state: !0 },
 			_systemReduced: { state: !0 },
 			_menu: { state: !0 },
+			_away: { state: !0 },
 			_guess: { state: !0 },
 			_guessed: { state: !0 }
 		};
@@ -3441,6 +3445,9 @@ var ln = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
       }
       .segments i.run::after {
         animation: fill var(--advance) linear both;
+      }
+      .segments.away i.run::after {
+        animation-play-state: paused;
       }
 
       /* Playback controls: previous, play, next, and a menu for the rest. */
@@ -3810,10 +3817,13 @@ var ln = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 		return this.reducedMotion || this._systemReduced;
 	}
 	connectedCallback() {
-		super.connectedCallback(), this.setAttribute("tabindex", "0"), this.setAttribute("role", "region"), this.setAttribute("aria-label", "Wrapped story"), this.addEventListener("keydown", this._key), document.addEventListener("pointerdown", this._outside), this._media = matchMedia("(prefers-reduced-motion: reduce)"), this._systemReduced = this._media.matches, this._media.addEventListener("change", this._motionChanged);
+		super.connectedCallback(), this.setAttribute("tabindex", "0"), this.setAttribute("role", "region"), this.setAttribute("aria-label", "Wrapped story"), this.addEventListener("keydown", this._key), document.addEventListener("pointerdown", this._outside), this._media = matchMedia("(prefers-reduced-motion: reduce)"), this._systemReduced = this._media.matches, this._media.addEventListener("change", this._motionChanged), document.addEventListener("visibilitychange", this._sight), typeof IntersectionObserver == "function" && (this._observer = new IntersectionObserver((e) => {
+			let t = e[e.length - 1];
+			t && (this._offscreen = !t.isIntersecting, this._sight());
+		}), this._observer.observe(this)), this._sight();
 	}
 	disconnectedCallback() {
-		super.disconnectedCallback(), this.removeEventListener("keydown", this._key), document.removeEventListener("pointerdown", this._outside), this._media?.removeEventListener("change", this._motionChanged), clearTimeout(this._timer), clearTimeout(this._hold), cancelAnimationFrame(this._count), this._playing = !1;
+		super.disconnectedCallback(), this.removeEventListener("keydown", this._key), document.removeEventListener("pointerdown", this._outside), this._media?.removeEventListener("change", this._motionChanged), document.removeEventListener("visibilitychange", this._sight), this._observer?.disconnect(), this._observer = void 0, this._offscreen = !1, clearTimeout(this._timer), clearTimeout(this._hold), cancelAnimationFrame(this._count), this._playing = !1;
 	}
 	willUpdate(e) {
 		if (e.has("cards")) {
@@ -3826,9 +3836,11 @@ var ln = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 		return Math.max(0, this.cards.findIndex((e) => e.id === this.start));
 	}
 	updated() {
-		clearTimeout(this._timer), (this._still || this.suspended || this._menu) && (this._playing = !1), this._playing && this._guessing(this.cards[this._index]) && (this._playing = !1, this._guessResume = !0), this._playing && this._index < this.cards.length - 1 ? this._timer = setTimeout(() => {
+		clearTimeout(this._timer), (this._still || this.suspended || this._menu) && (this._playing = !1), this._playing && this._guessing(this.cards[this._index]) && (this._playing = !1, this._guessResume = !0);
+		let e = this._playing && !this._away;
+		e && this._index < this.cards.length - 1 ? this._timer = setTimeout(() => {
 			this._advance(1);
-		}, an) : this._playing && this.autoplay && this.cards.length > 1 && (this._timer = setTimeout(() => {
+		}, an) : e && this.autoplay && this.cards.length > 1 && (this._timer = setTimeout(() => {
 			this._direction = 1, this._index = 0;
 		}, an)), this._shown !== this._index && (this._shown = this._index, this._countUp());
 	}
@@ -4012,12 +4024,12 @@ var ln = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 		return E`<div class="stage ${this._still ? "still" : ""}">
       <div class="position">
         <div
-          class="segments"
+          class="segments ${this._away ? "away" : ""}"
           role="img"
           aria-label=${`Card ${String(this._index + 1)} of ${String(this.cards.length)}`}
           style=${`--advance: ${String(an)}ms`}
         >
-          ${this.cards.map((e, t) => vt(`${String(t)}-${String(t === this._index && this._playing)}`, E`<i
+          ${this.cards.map((e, t) => vt(`${String(t)}-${String(t === this._index && this._playing)}-${String(this._sighted)}`, E`<i
                 class=${t < this._index ? "done" : t === this._index ? this._playing ? "run" : "done" : ""}
               ></i>`))}
         </div>

@@ -29,6 +29,7 @@ class Capability(StrEnum):
     SYSTEM_HISTORY = "system_history"
     HOUSEHOLD_PRESENCE = "household_presence"
     OBSERVATIONS = "observations"
+    UPDATES = "updates"
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +185,9 @@ class Inputs:
     household: HouseholdPresence | None = None
     removed_devices: int = 0
     version_changes: tuple[dict[str, str], ...] = ()
+    # Installed updates per `update.*` entity within retained history (S9), and that window.
+    updates_installed: dict[str, int] = field(default_factory=dict)
+    updates_coverage: Coverage | None = None
     observations_coverage: Coverage | None = None
     rollup_changes: dict[tuple[str, str, str | None], ActorActivity] = field(default_factory=dict)
     rollup_events: dict[tuple[str, str, str | None, str | None, str], int] = field(

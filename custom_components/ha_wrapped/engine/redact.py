@@ -34,6 +34,8 @@ SAFE_HEADLINES = frozenset(
         "automation_noisiest",
         "utility_totals",
         "areas_created",
+        "home_firsts",
+        "updates_installed",
         "recording_time",
         "vacuum_runs",
         "doorbell_rings",
@@ -99,6 +101,7 @@ SAFE_ROWS = frozenset(
         "my_phone_activity",
         "core_version_changes",
         "heating_cooling_hours",
+        "home_firsts",
     }
 )
 
@@ -116,6 +119,7 @@ NOUNS = {
     "script": "Script",
     "sensor": "Sensor",
     "switch": "Switch",
+    "update": "Update",
     "vacuum": "Vacuum",
 }
 
