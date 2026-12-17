@@ -8,6 +8,9 @@ All notable changes to HA Wrapped. The format follows
 
 ### Added
 
+- **Story:** a short blurred *Your home's personality is…* teaser before the personality card (a tap,
+  Enter or Space reveals it at once) and a one-shot confetti burst in the story colours on the closing
+  summary; both are skipped with Reduced motion and left out of share images and videos (#128).
 - **Read aloud:** an optional, off-by-default ⋯ More options toggle that narrates each card with the
   browser's own speech engine (no TTS entities or HA services), following next, previous, pause and
   auto-advance (#141).

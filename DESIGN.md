@@ -200,6 +200,12 @@ Play story/Pause and Next follow it; end controls disable at the corresponding b
 Playback advances every six seconds and stops at the final story. Keyboard arrows, tap and
 horizontal swipe advance the story; holding pauses temporarily. Reduced motion disables
 playback, including when the operating system preference is active. Navigation remains usable.
+The personality card opens with a 1.3 s blurred teaser under a *…personality is…* kicker; a tap,
+Enter or Space reveals it at once without advancing, and auto-advance and read aloud wait for the
+reveal. The teaser also runs in autoplay, where it ends by itself. The closing summary card plays a
+one-shot, 1.5 s burst of flat brand-colour confetti (`aria-hidden`, `pointer-events: none`, absolutely
+positioned so nothing shifts), skipped in forced colors or a hidden tab. Reduced motion turns both
+off. Share images and videos are drawn separately and never include them.
 
 ### Stories and teasers
 
