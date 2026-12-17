@@ -13,9 +13,18 @@ All notable changes to HA Wrapped. The format follows
 - **Insights:** *Updates installed* counts `update.*` entities turning off with a changed
   installed version, so skipped updates don't count. It reads retained recorder history only and
   skips with a reason outside the purge window (#126).
+- **Lights-on hours by room:** a card ranking rooms by how long their lights were on, counting
+  only recorded time and leaving out unassigned and excluded lights (#122).
+- **Longest automation streak:** the most consecutive days an automation triggered at least once,
+  shown once a streak reaches a week (#123).
 - **Monthly recaps:** a new option, **Generate a monthly Home Wrapped automatically** (off by
   default), makes Home Wrapped for the previous month on the 1st of each month at 00:10 and
   catches up after a restart (#140).
+
+### Fixed
+
+- The single-instance abort message now uses Home Assistant's current wording. A test now
+  fails CI when `translations/en.json` drifts from `strings.json`.
 
 ## [1.2.0] - 2026-12-17
 
