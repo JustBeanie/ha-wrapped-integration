@@ -130,7 +130,7 @@ async def test_sparse_month_restart_keeps_counter_baselines_and_adjacent_battery
 async def test_cancel_reload_and_resume_through_production_generation(
     hass: HomeAssistant, recorder_mock: Recorder, setup_integration: MockConfigEntry
 ) -> None:
-    hass.config.time_zone = "UTC"
+    await hass.config.async_set_time_zone("UTC")
     await recorder_mock.async_add_executor_job(
         partial(seed_database, recorder_mock.engine, days=60)
     )
