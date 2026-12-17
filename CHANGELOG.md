@@ -6,6 +6,11 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A `#card=<id>` link (for example `/wrapped#card=top`) opens the story at that card, so
+  notifications and dashboard tiles can point at one card; an unknown id opens at card 1 (#119).
+
 ### Changed
 
 - **Entities:** the status sensor's `last_generated` and `progress` attributes are now separate
