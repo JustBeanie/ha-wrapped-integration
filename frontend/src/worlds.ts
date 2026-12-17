@@ -117,3 +117,9 @@ export const archetypeKicker = (cards: StoryCard[]): string =>
   cards[0]?.headline === "My Wrapped"
     ? "Your personality"
     : "Your home's personality";
+
+/** Closing burst colours: the card's own glows plus the brand ribbon, gold and cream. */
+export const confettiColors = (card: StoryCard): string[] => {
+  const world = worldOf(card);
+  return [...new Set([RIBBON, GOLD, CREAM, world.glowA, world.glowB])];
+};
