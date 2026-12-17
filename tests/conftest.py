@@ -68,7 +68,8 @@ async def setup_integration(hass: HomeAssistant, config_entry: MockConfigEntry) 
     """Set up the integration with a running recorder."""
     config_entry.add_to_hass(hass)
     assert await async_setup_component(hass, DOMAIN, {})
-    await hass.async_block_till_done()
+    # Live observations start in a background task after setup returns (#108).
+    await hass.async_block_till_done(wait_background_tasks=True)
     return config_entry
 
 

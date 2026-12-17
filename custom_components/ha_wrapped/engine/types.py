@@ -307,6 +307,29 @@ class EntityActivity:
         self.days[day] = self.days.get(day, 0) + count
 
 
+SKIP_REASONS: dict[str, str] = {
+    "insufficient_data": "Insufficient matching data or coverage for this period.",
+    "import_meters_missing": "A configured grid import meter has no energy statistics "
+    "for this period.",
+    "automation_too_few_days": "No automation triggered on at least 7 observed days.",
+}
+"""Diagnostic text for each skip reason key; unknown keys fall back to `insufficient_data`."""
+
+
+class Skip(Exception):  # noqa: N818 -- a result, not an error
+    """Raised by an insight to say why it has nothing to show; `reason` is a SKIP_REASONS key."""
+
+    def __init__(self, reason: str) -> None:
+        """Store the reason key."""
+        super().__init__(reason)
+        self.reason = reason
+
+    @property
+    def message(self) -> str:
+        """Return the diagnostic text, or the generic reason for an unknown key."""
+        return SKIP_REASONS.get(self.reason, SKIP_REASONS["insufficient_data"])
+
+
 class Provider(Protocol):
     """A source probes capabilities and collects only available inputs."""
 
@@ -346,7 +369,7 @@ class Insight(Protocol):
         ...
 
     async def compute(self, ctx: PeriodContext) -> list[Fact]:
-        """Return facts whose sources exist for this period."""
+        """Return facts whose sources exist for this period, or raise Skip with a reason."""
         ...
 
     def score(self, fact: Fact, ctx: PeriodContext) -> float:
