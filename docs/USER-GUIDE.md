@@ -225,6 +225,14 @@ new card copy, fun lines and fixes. Reduced motion turns off automatic playback,
 transitions, number count-ups and the drifting background, and it is on automatically when the
 operating system asks for reduced motion.
 
+**Read aloud** (also in ⋯ More options, off by default and remembered on this device) narrates
+each card with your browser's built-in speech: the headline, the number and the playful line, or
+the AI narration when that is shown. It follows the playback controls: Next, Previous, swipes and
+arrow keys read the new card, Pause pauses the voice, and automatic playback waits for a card to
+finish being read. A "Guess the number" card's number is only read once revealed. Nothing is sent
+to Home Assistant or a TTS service. The option is hidden when the browser has no speech support
+and in bare/autoplay cards.
+
 Each topic has its own colour world (energy in gold, comfort in teal, activity in purple and so
 on). Some cards add a playful line that restates their own number, such as "About 13 kWh a day",
 and the personality card can show up to two runner-up traits as badges. Summary items jump back
