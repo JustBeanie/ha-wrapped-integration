@@ -167,7 +167,10 @@ jobs:
       - name: Lint, type-check, build
         run: npm run check
       - name: Committed bundle matches the source
-        run: git diff --exit-code -- ../custom_components/ha_wrapped/frontend/
+        # Intent-to-add so new, uncommitted chunk files fail the check too.
+        run: |
+          git add --intent-to-add ../custom_components/ha_wrapped/frontend/
+          git diff --exit-code -- ../custom_components/ha_wrapped/frontend/
       - name: Install browser engines
         run: npx playwright install --with-deps chromium webkit
       - name: Story, card and responsive browser tests

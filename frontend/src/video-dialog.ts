@@ -2,7 +2,8 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import type { SaveToMedia, StoryCard } from "./types.js";
 import { drawCard, shareCopy, useThemeFont } from "./share.js";
 import { dialogStyles } from "./share-dialog.js";
-import { SECONDS_PER_CARD, recordVideo, videoType } from "./video.js";
+import { SECONDS_PER_CARD, recordVideo } from "./video.js";
+import { videoType } from "./video-support.js";
 
 type Stage = "idle" | "recording" | "done";
 

@@ -70,4 +70,12 @@ export const tile = css`
     outline: 3px solid var(--wrapped-gold);
     outline-offset: 2px;
   }
+  @media (forced-colors: active) {
+    button {
+      border: 1px solid ButtonText;
+    }
+    button:focus-visible {
+      outline-color: Highlight;
+    }
+  }
 `;

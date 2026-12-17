@@ -7,7 +7,7 @@ import type {
   StoryCard,
   PersonalSources,
 } from "../src/types.js";
-import { WrappedCard, WrappedCardEditor } from "../src/card.js";
+import { WrappedCard } from "../src/card.js";
 import { WrappedPanel } from "../src/panel.js";
 import { samePeriod } from "../src/api.js";
 
@@ -573,9 +573,10 @@ const hass: HomeAssistant = {
 };
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) throw new Error("Fixture root missing");
-let element: WrappedPanel | WrappedCard | WrappedCardEditor;
+let element: WrappedPanel | WrappedCard | HTMLElement;
 if (params.has("editor")) {
-  const editor = new WrappedCardEditor();
+  // The same lazy path the dashboard editor takes.
+  const editor = await WrappedCard.getConfigElement();
   editor.classList.add("editor");
   element = editor;
 } else if (params.has("card")) {

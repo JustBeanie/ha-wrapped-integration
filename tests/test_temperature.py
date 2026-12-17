@@ -6,6 +6,8 @@ from dataclasses import replace
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
+from homeassistant.components.recorder import Recorder
+from homeassistant.components.recorder.db_schema import Statistics, StatisticsMeta
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 import pytest
@@ -17,12 +19,28 @@ from custom_components.ha_wrapped.const import (
     DEFAULT_OPTIONS,
 )
 from custom_components.ha_wrapped.diagnostics import async_get_config_entry_diagnostics
-from custom_components.ha_wrapped.engine.types import Statistic
+from custom_components.ha_wrapped.engine.fun import quip
+from custom_components.ha_wrapped.engine.redact import share
+from custom_components.ha_wrapped.engine.types import (
+    Capability,
+    EntityActivity,
+    Inputs,
+    Period,
+    PeriodContext,
+    Statistic,
+)
 from custom_components.ha_wrapped.insights.home import temperature_extremes
-from custom_components.ha_wrapped.insights.temperature import indoor_extremes, outdoor_extremes
+from custom_components.ha_wrapped.insights.temperature import (
+    TEMPERATURE_INSIGHTS,
+    hottest_day,
+    indoor_extremes,
+    outdoor_extremes,
+)
 from custom_components.ha_wrapped.models import RecapKey, Settings
 from custom_components.ha_wrapped.providers.access import SourcePolicy, async_source_policy
 from custom_components.ha_wrapped.providers.home import RegistryProvider
+from custom_components.ha_wrapped.providers.statistics import StatisticsProvider
+from custom_components.ha_wrapped.providers.statistics_checkpoints import encode, restore
 
 from .test_activity import START, activity_context
 
@@ -179,3 +197,151 @@ def test_missing_extrema_dates_and_non_temperature_sources_do_not_prove_location
     }
     assert not indoor_extremes(ctx)
     assert not outdoor_extremes(ctx)
+
+
+def outdoor(sid: str, unit: str, days: dict[str, tuple[float, int]]) -> Statistic:
+    """Build a plausible selected sensor whose daily means are already reduced."""
+    return Statistic(
+        sid,
+        sid,
+        unit,
+        "temperature",
+        START,
+        START + timedelta(days=3),
+        72,
+        minimum=-5,
+        maximum=40,
+        minimum_at=START,
+        maximum_at=START,
+        days=days,
+    )
+
+
+def test_hottest_day_averages_outdoor_sensors_and_pairs_the_days_changes() -> None:
+    ctx = activity_context()
+    ctx.inputs.temperature_places = {
+        "sensor.patio": "outdoor",
+        "sensor.garden": "outdoor",
+        "sensor.glitch": "outdoor",
+        "sensor.lounge": "indoor",
+    }
+    ctx.inputs.statistics = {
+        "sensor.patio": outdoor(
+            "sensor.patio",
+            "°C",
+            {
+                "2025-01-01": (24 * 30.0, 24),
+                "2025-01-02": (24 * 31.0, 24),
+                "2025-01-03": (10 * 45.0, 10),  # Partial day: never the hottest.
+            },
+        ),
+        "sensor.garden": outdoor(
+            "sensor.garden", "°F", {"2025-01-01": (24 * 86.0, 24), "2025-01-02": (24 * 86.0, 24)}
+        ),
+        "sensor.glitch": replace(
+            outdoor("sensor.glitch", "°C", {"2025-01-01": (24 * 90.0, 24)}), maximum=500
+        ),
+        "sensor.lounge": outdoor("sensor.lounge", "°C", {"2025-01-01": (24 * 50.0, 24)}),
+    }
+    fact = hottest_day(ctx)[0]
+    assert fact.value == pytest.approx(30.5)  # (31 °C + 86 °F) / 2 on January 2.
+    assert fact.unit == "°C"
+    assert fact.label == "Your hottest day: Thursday, January 2"
+    assert fact.details["date"] == "2025-01-02"
+    assert fact.details["sensors"] == 2
+    assert fact.details["statistic_ids"] == ["sensor.garden", "sensor.patio"]
+    assert "changes" not in fact.details
+    assert "minimum" not in fact.details  # A big number, not the extremes comparison.
+    assert fact.sources == ("S1", "S5")
+    assert quip(fact) is None
+    assert share(fact, "comfort")["headline"] == fact.label
+    ctx.inputs.capabilities.add(Capability.ACTIVITY)
+    ctx.inputs.activity_sources = ("S3",)
+    ctx.inputs.activity = {
+        "light.kitchen": EntityActivity(
+            "light.kitchen", "Kitchen", days={"2025-01-02": 1200, "2025-01-01": 5}
+        ),
+        "switch.fan": EntityActivity("switch.fan", "Fan", days={"2025-01-02": 34}),
+    }
+    paired = hottest_day(ctx)[0]
+    assert paired.details["changes"] == 1234
+    assert paired.sources == ("S1", "S5", "S3")
+    assert quip(paired) == "A Thursday at 30.5 °C, and 1,234 changes at home."
+    ctx.inputs.activity = {
+        "switch.fan": EntityActivity("switch.fan", "Fan", days={"2025-01-02": 1}),
+    }
+    assert quip(hottest_day(ctx)[0]) == "A Thursday at 30.5 °C, and 1 change at home."
+
+
+def test_hottest_day_ties_choose_the_earlier_date_and_skip_without_outdoor_sensors() -> None:
+    ctx = activity_context()
+    ctx.inputs.statistics = {
+        "sensor.patio": outdoor(
+            "sensor.patio", "°C", {"2025-01-02": (24 * 20.0, 24), "2025-01-01": (24 * 20.0, 24)}
+        )
+    }
+    assert not hottest_day(ctx)  # No outdoor placement selected: nothing is guessed.
+    ctx.inputs.temperature_places = {"sensor.patio": "indoor"}
+    assert not hottest_day(ctx)
+    ctx.inputs.temperature_places = {"sensor.patio": "outdoor"}
+    assert hottest_day(ctx)[0].details["date"] == "2025-01-01"
+    ctx.inputs.statistics["sensor.patio"].days = {"2025-01-01": (17 * 20.0, 17)}
+    assert not hottest_day(ctx)
+    assert TEMPERATURE_INSIGHTS[-1].id == "hottest_day"
+
+
+async def test_statistics_reduce_outdoor_daily_means_on_local_dates(
+    hass: HomeAssistant, recorder_mock: Recorder
+) -> None:
+    zone = ZoneInfo("America/Denver")  # UTC-7: 07:00 UTC is local midnight.
+
+    def seed_statistics() -> None:
+        assert recorder_mock.engine is not None
+        with recorder_mock.engine.begin() as conn:
+            for index, (sid, unit) in enumerate(
+                (("sensor.patio", "°F"), ("sensor.lounge", "°C")), 9850
+            ):
+                meta = {
+                    "id": index,
+                    "statistic_id": sid,
+                    "source": "recorder",
+                    "unit_of_measurement": unit,
+                    "has_sum": False,
+                    "has_mean": True,
+                }
+                if "mean_type" in StatisticsMeta.__table__.columns:
+                    meta["mean_type"] = 1
+                conn.execute(StatisticsMeta.__table__.insert(), meta)
+                conn.execute(
+                    Statistics.__table__.insert(),
+                    [
+                        {
+                            "metadata_id": index,
+                            "start_ts": (START + timedelta(hours=hour)).timestamp(),
+                            # 50 °F (10 °C) before local midnight on Jan 1, 68 °F (20 °C) after.
+                            "mean": 50 if hour < 7 else 68,
+                            "min": 50 if hour < 7 else 68,
+                            "max": 50 if hour < 7 else 68,
+                        }
+                        for hour in range(31)
+                    ],
+                )
+
+    await recorder_mock.async_add_executor_job(seed_statistics)
+    ctx = PeriodContext(Period(START, START + timedelta(days=2), zone), Inputs())
+    ctx.inputs.temperature_places = {"sensor.patio": "outdoor", "sensor.lounge": "indoor"}
+    await StatisticsProvider(hass).collect(ctx)
+    patio = ctx.inputs.statistics["sensor.patio"]
+    assert patio.days == {
+        "2024-12-31": (pytest.approx(70.0), 7),
+        "2025-01-01": (pytest.approx(480.0), 24),
+    }
+    assert not ctx.inputs.statistics["sensor.lounge"].days  # Indoor sensors keep no days.
+    fact = hottest_day(ctx)[0]
+    assert fact.details["date"] == "2025-01-01"
+    assert fact.value == pytest.approx(20.0)
+    raw = encode(patio)
+    assert raw["days"]["2025-01-01"] == [pytest.approx(480.0), 24]
+    restored = restore(patio, raw)
+    assert restored is not None
+    assert restored.days == patio.days

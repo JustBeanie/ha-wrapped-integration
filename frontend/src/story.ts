@@ -14,8 +14,25 @@ import { archetypeKicker, introYear, worldName, worldOf } from "./worlds.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { WrappedShare } from "./share-dialog.js";
 import type { WrappedVideo } from "./video-dialog.js";
+import { loadShareDialog, loadVideoDialog } from "./dialogs.js";
 
 const ADVANCE_MS = 6000;
+const READ_ALOUD_KEY = "ha-wrapped-read-aloud";
+
+/** The browser's own speech engine; nothing leaves the device and no HA service is called. */
+const speech = (): SpeechSynthesis | undefined =>
+  typeof speechSynthesis !== "undefined" &&
+  typeof SpeechSynthesisUtterance !== "undefined"
+    ? speechSynthesis
+    : undefined;
+
+const storedReadAloud = (): boolean => {
+  try {
+    return localStorage.getItem(READ_ALOUD_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
 const COUNT_MS = 900;
 
 /** A slider from zero to roughly three times the real value, on a round scale. */
@@ -54,6 +71,7 @@ export class WrappedStory extends LitElement {
     _away: { state: true },
     _guess: { state: true },
     _guessed: { state: true },
+    _reading: { state: true },
   };
   static override styles = storyStyles;
   cards: StoryCard[] = [];
@@ -74,6 +92,12 @@ export class WrappedStory extends LitElement {
   private _guess: "pending" | "revealed" | "skipped" = "pending";
   private _guessed = 0;
   private _guessResume = false;
+  /** Read aloud: off by default, remembered on this device. */
+  private _reading = storedReadAloud();
+  private _spoken = "";
+  private _utterance: SpeechSynthesisUtterance | undefined;
+  /** Auto-advance that came due while a card was still being read. */
+  private _afterSpeech: (() => void) | undefined;
   private _direction = 1;
   private _shown = -1;
   private _timer: ReturnType<typeof setTimeout> | undefined;
@@ -114,6 +138,7 @@ export class WrappedStory extends LitElement {
     this._media = matchMedia("(prefers-reduced-motion: reduce)");
     this._systemReduced = this._media.matches;
     this._media.addEventListener("change", this._motionChanged);
+    document.addEventListener("visibilitychange", this._visibility);
     document.addEventListener("visibilitychange", this._sight);
     if (typeof IntersectionObserver === "function") {
       this._observer = new IntersectionObserver((entries) => {
@@ -131,6 +156,9 @@ export class WrappedStory extends LitElement {
     this.removeEventListener("keydown", this._key);
     document.removeEventListener("pointerdown", this._outside);
     this._media?.removeEventListener("change", this._motionChanged);
+    document.removeEventListener("visibilitychange", this._visibility);
+    this._afterSpeech = undefined;
+    this._silence();
     document.removeEventListener("visibilitychange", this._sight);
     this._observer?.disconnect();
     this._observer = undefined;
@@ -161,8 +189,88 @@ export class WrappedStory extends LitElement {
       this.cards.findIndex((card) => card.id === this.start),
     );
   }
+  private _visibility = (): void => {
+    if (document.hidden) this._silence();
+  };
+  /** Read aloud is offered only with playback controls and a speech engine. */
+  private get _canRead(): boolean {
+    return !!speech() && this.controls !== "none" && !this.autoplay;
+  }
+  /** The words the current card shows, as they are shown; hidden guesses stay hidden. */
+  private _speechText(card: StoryCard): string {
+    const parts = [card.headline];
+    if (card.fact && !this._guessing(card))
+      parts.push(`${displayValue(card, this.language)} ${displayUnit(card)}`);
+    if (card.fun && !card.narrated) parts.push(card.fun);
+    if (card.subline && (!card.fact || card.narrated)) parts.push(card.subline);
+    return parts
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => (/[.!?…:]$/.test(part) ? part : `${part}.`))
+      .join(" ");
+  }
+  /** Stop reading; an advance that was waiting on the speech goes ahead. */
+  private _silence(): void {
+    this._spoken = "";
+    this._utterance = undefined;
+    const pending = this._afterSpeech;
+    this._afterSpeech = undefined;
+    const synth = speech();
+    if (synth && (synth.speaking || synth.pending || synth.paused))
+      synth.cancel();
+    pending?.();
+  }
+  /** Speak the current card when it (or what it shows) changes; stop when reading ends. */
+  private _narrate(): void {
+    const card = this.cards[this._index];
+    const on =
+      this._reading &&
+      this._canRead &&
+      !this.suspended &&
+      this.isConnected &&
+      !document.hidden &&
+      card !== undefined;
+    const key = on
+      ? `${String(this._index)}:${String(this._guessing(card))}`
+      : "";
+    if (key === this._spoken) return;
+    // A new card cancels whatever was being read, including a held advance.
+    this._afterSpeech = undefined;
+    this._silence();
+    const synth = speech();
+    if (!key || !card || !synth) return;
+    this._spoken = key;
+    const utterance = new SpeechSynthesisUtterance(this._speechText(card));
+    utterance.lang = this.language || document.documentElement.lang || "en";
+    const done = (): void => {
+      if (this._utterance !== utterance) return;
+      this._utterance = undefined;
+      const pending = this._afterSpeech;
+      this._afterSpeech = undefined;
+      pending?.();
+    };
+    utterance.onend = done;
+    utterance.onerror = done;
+    this._utterance = utterance;
+    if (synth.paused) synth.resume();
+    synth.speak(utterance);
+  }
+  /** Run an auto-advance now, or once the card has been read, whichever is later. */
+  private _whenRead(action: () => void): void {
+    if (this._utterance) this._afterSpeech = action;
+    else action();
+  }
+  private _setReading(on: boolean): void {
+    this._reading = on;
+    try {
+      localStorage.setItem(READ_ALOUD_KEY, on ? "1" : "0");
+    } catch {
+      // Storage may be unavailable (private mode); the choice lasts this visit.
+    }
+  }
   protected override updated(): void {
     clearTimeout(this._timer);
+    this._afterSpeech = undefined;
     if (this._still || this.suspended || this._menu) this._playing = false;
     // Guessing takes as long as it takes: hold playback until it is answered.
     if (this._playing && this._guessing(this.cards[this._index])) {
@@ -173,7 +281,9 @@ export class WrappedStory extends LitElement {
     const running = this._playing && !this._away;
     if (running && this._index < this.cards.length - 1)
       this._timer = setTimeout(() => {
-        this._advance(1);
+        this._whenRead(() => {
+          if (this._playing) this._advance(1);
+        });
       }, ADVANCE_MS);
     else if (running && this.autoplay && this.cards.length > 1)
       // Autoplay loops: after the last card, start again from the top.
@@ -185,6 +295,7 @@ export class WrappedStory extends LitElement {
       this._shown = this._index;
       this._countUp();
     }
+    this._narrate();
   }
   /** Count the headline number up from zero; the final text is always restored. */
   private _countUp(): void {
@@ -372,6 +483,11 @@ export class WrappedStory extends LitElement {
       this._index = 0;
     }
     this._playing = !this._playing;
+    // Narration follows the play control: pause with it, pick up where it left off.
+    const synth = speech();
+    if (!synth || !this._utterance) return;
+    if (this._playing) synth.resume();
+    else synth.pause();
   }
   private get _controlsElement(): WrappedStoryControls | null {
     return this.renderRoot.querySelector<WrappedStoryControls>(
@@ -446,7 +562,15 @@ export class WrappedStory extends LitElement {
         "--ring": colors.ring,
       })}
       data-world=${worldName(card)}
-      class="surface ${this._shown === -1 && this._index === 0 ? "" : "enter"} ${this._direction < 0 ? "back" : ""} ${this._index % 2 ? "odd" : ""} ${card.visual === "archetype" ? "archetype" : ""} ${card.visual === "intro" || card.visual === "outro" ? "opening" : ""}"
+      class="surface ${this._shown === -1 && this._index === 0
+        ? ""
+        : "enter"} ${this._direction < 0 ? "back" : ""} ${this._index % 2
+        ? "odd"
+        : ""} ${card.visual === "archetype"
+        ? "archetype"
+        : ""} ${card.visual === "intro" || card.visual === "outro"
+        ? "opening"
+        : ""}"
       @pointerdown=${(e: PointerEvent) => {
         this._pointerDown(e);
       }}
@@ -462,35 +586,39 @@ export class WrappedStory extends LitElement {
       <div class="glow a" aria-hidden="true"></div>
       <div class="glow b" aria-hidden="true"></div>
       <div class="ring" aria-hidden="true"></div>
-      ${giant ? html`<div class="giant" aria-hidden="true">${giant}</div>` : nothing}
+      ${giant
+        ? html`<div class="giant" aria-hidden="true">${giant}</div>`
+        : nothing}
       ${kicker ? html`<p class="kicker">${kicker}</p>` : nothing}
       <h2>${card.headline}</h2>
-      ${
-        this._guessing(card)
-          ? this._guessPanel(card)
-          : visual(card, this.cards, this.language, (id) => {
-              this._go(this.cards.findIndex((item) => item.id === id));
-            })
-      }
+      ${this._guessing(card)
+        ? this._guessPanel(card)
+        : visual(card, this.cards, this.language, (id) => {
+            this._go(this.cards.findIndex((item) => item.id === id));
+          })}
       ${this._guessResult(card)}
-      ${card.fun && !card.narrated ? html`<p class="fun">${card.fun}</p>` : nothing}
-      ${card.subline && (!card.fact || card.narrated) ? html`<p class="copy">${card.subline}</p>` : nothing}
-      ${
-        card.traits?.length
-          ? html`<ul class="traits" aria-label="Also">
-              ${card.traits.map((trait) => html`<li>Also: ${trait}</li>`)}
-            </ul>`
-          : nothing
-      }
-      ${
-        card.fact
-          ? html`<footer class="coverage">
-              ${fraction === null ? "Historical completeness unknown." : `${String(Math.round((fraction ?? 0) * 100))}% of period hours recorded.`}
-              ${card.fact.coverage.note}
-              ${typeof card.fact.details.method === "string" ? html`<br />${card.fact.details.method}` : nothing}
-            </footer>`
-          : nothing
-      }
+      ${card.fun && !card.narrated
+        ? html`<p class="fun">${card.fun}</p>`
+        : nothing}
+      ${card.subline && (!card.fact || card.narrated)
+        ? html`<p class="copy">${card.subline}</p>`
+        : nothing}
+      ${card.traits?.length
+        ? html`<ul class="traits" aria-label="Also">
+            ${card.traits.map((trait) => html`<li>Also: ${trait}</li>`)}
+          </ul>`
+        : nothing}
+      ${card.fact
+        ? html`<footer class="coverage">
+            ${fraction === null
+              ? "Historical completeness unknown."
+              : `${String(Math.round((fraction ?? 0) * 100))}% of period hours recorded.`}
+            ${card.fact.coverage.note}
+            ${typeof card.fact.details.method === "string"
+              ? html`<br />${card.fact.details.method}`
+              : nothing}
+          </footer>`
+        : nothing}
     </article>`;
   }
   protected override render(): TemplateResult {
@@ -511,15 +639,13 @@ export class WrappedStory extends LitElement {
             keyed(
               `${String(index)}-${String(index === this._index && this._playing)}-${String(this._sighted)}`,
               html`<i
-                class=${
-                  index < this._index
-                    ? "done"
-                    : index === this._index
-                      ? this._playing
-                        ? "run"
-                        : "done"
-                      : ""
-                }
+                class=${index < this._index
+                  ? "done"
+                  : index === this._index
+                    ? this._playing
+                      ? "run"
+                      : "done"
+                    : ""}
               ></i>`,
             ),
           )}
@@ -553,6 +679,8 @@ export class WrappedStory extends LitElement {
       .still=${this._still}
       .systemReduced=${this._systemReduced}
       .open=${this._menu}
+      .canRead=${this._canRead}
+      .reading=${this._reading}
       @story-step=${(e: CustomEvent<number>) => {
         this._advance(e.detail);
       }}
@@ -568,6 +696,7 @@ export class WrappedStory extends LitElement {
         this._menu = false;
         // The dialog hands focus back to "More options", which stays visible.
         this._controlsElement?.focusMore();
+        await loadShareDialog();
         const dialog =
           this.renderRoot.querySelector<WrappedShare>("ha-wrapped-share");
         await dialog?.open(card);
@@ -576,12 +705,16 @@ export class WrappedStory extends LitElement {
         this._playing = false;
         this._menu = false;
         this._controlsElement?.focusMore();
+        await loadVideoDialog();
         await this.renderRoot
           .querySelector<WrappedVideo>("ha-wrapped-video")
           ?.open();
       }}
       @story-reduced-motion=${(e: CustomEvent<boolean>) => {
         this.reducedMotion = e.detail;
+      }}
+      @story-read-aloud=${(e: CustomEvent<boolean>) => {
+        this._setReading(e.detail);
       }}
       ><slot name="menu" slot="menu"></slot
     ></ha-wrapped-story-controls>`;

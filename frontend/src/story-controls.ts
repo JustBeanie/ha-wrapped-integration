@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { controlsStyles } from "./story-styles.js";
-import { WrappedVideo } from "./video-dialog.js";
+import { videoSupported } from "./video-support.js";
 
 const icon = (path: string): TemplateResult =>
   html`${svg`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${path} fill="currentColor"/></svg>`}`;
@@ -19,7 +19,8 @@ type ControlEvent =
   | "story-menu"
   | "story-share"
   | "story-video"
-  | "story-reduced-motion";
+  | "story-reduced-motion"
+  | "story-read-aloud";
 
 /**
  * Previous, play, next and the "More options" menu below a story. Stateless: it
@@ -33,6 +34,8 @@ export class WrappedStoryControls extends LitElement {
     still: { type: Boolean, reflect: true },
     systemReduced: { type: Boolean },
     open: { type: Boolean },
+    canRead: { type: Boolean },
+    reading: { type: Boolean },
   };
   static override styles = controlsStyles;
   index = 0;
@@ -41,6 +44,8 @@ export class WrappedStoryControls extends LitElement {
   still = false;
   systemReduced = false;
   open = false;
+  canRead = false;
+  reading = false;
 
   /** Focus "More options", which stays visible whether or not the menu is open. */
   focusMore(): void {
@@ -114,7 +119,7 @@ export class WrappedStoryControls extends LitElement {
         >
           Share image
         </button>
-        ${WrappedVideo.supported
+        ${videoSupported()
           ? html`<button
               @click=${() => {
                 this._emit("story-video");
@@ -136,6 +141,20 @@ export class WrappedStoryControls extends LitElement {
             }}
           />Reduced motion</label
         >
+        ${this.canRead
+          ? html`<label
+              ><input
+                type="checkbox"
+                .checked=${this.reading}
+                @change=${(e: Event) => {
+                  this._emit(
+                    "story-read-aloud",
+                    (e.target as HTMLInputElement).checked,
+                  );
+                }}
+              />Read aloud</label
+            >`
+          : nothing}
         <slot name="menu"></slot>
       </div>
     </nav>`;

@@ -10,6 +10,7 @@ from custom_components.ha_wrapped.engine.types import (
     EntityActivity,
     Fact,
     PeriodContext,
+    Skip,
 )
 from custom_components.ha_wrapped.providers.gates import OPENING_CLASSES
 
@@ -33,6 +34,7 @@ def _is_garage(item: EntityActivity) -> bool:
 def gatekeeper(ctx: PeriodContext) -> list[Fact]:
     """Rank locks and garage doors separately; the two counts are never added together."""
     facts = []
+    uncounted = False
     for kind, label, unit, predicate in (
         ("lock", "Your most-unlocked lock", "unlocks", _is_lock),
         ("garage", "Your most-opened garage door", "openings", _is_garage),
@@ -40,6 +42,7 @@ def gatekeeper(ctx: PeriodContext) -> list[Fact]:
         candidates = [item for item in ctx.inputs.activity.values() if predicate(item)]
         # A day saved before unlocks were counted cannot prove which lock led.
         if any(not item.unlocks_complete for item in candidates):
+            uncounted = True
             continue
         for fact in _ranked_entities(
             ctx,
@@ -55,6 +58,8 @@ def gatekeeper(ctx: PeriodContext) -> list[Fact]:
                 "repeated reports are not counted again."
             )
             facts.append(fact)
+    if uncounted and not facts:
+        raise Skip("unlocks_not_counted")
     return facts
 
 
@@ -62,10 +67,16 @@ def phantom_load(ctx: PeriodContext) -> list[Fact]:
     """Find the smallest adjacent-hour grid import of one configured meter, in average watts."""
     ids = ctx.inputs.energy.get("import", ())
     # Separate meters' quietest hours differ, so their floors cannot be added together.
-    if len(ids) != 1 or (item := ctx.inputs.statistics.get(ids[0])) is None:
-        return []
-    if item.kind != "energy" or not item.floor or item.floor_at is None:
-        return []
+    if not ids:
+        raise Skip("grid_meter_not_configured")
+    if len(ids) > 1:
+        raise Skip("grid_meters_multiple")
+    if (item := ctx.inputs.statistics.get(ids[0])) is None or item.kind != "energy":
+        raise Skip("import_meters_missing")
+    if item.floor is None or item.floor_at is None:
+        raise Skip("grid_floor_hours_missing")
+    if not item.floor:
+        raise Skip("grid_floor_zero")
     return [
         statistic_fact(
             ctx,
@@ -90,12 +101,13 @@ def _longest(item: EntityActivity) -> tuple[float, float]:
 def door_left_open(ctx: PeriodContext) -> list[Fact]:
     """Find the longest single recorded open interval; recording gaps end an interval."""
     rows: list[dict[str, Any]] = []
-    for item in ctx.inputs.activity.values():
-        if (
-            item.entity_id.startswith("binary_sensor.")
-            and item.device_class in OPENING_CLASSES
-            and item.open_runs
-        ):
+    sensors = [
+        item
+        for item in ctx.inputs.activity.values()
+        if item.entity_id.startswith("binary_sensor.") and item.device_class in OPENING_CLASSES
+    ]
+    for item in sensors:
+        if item.open_runs:
             start, end = _longest(item)
             local = datetime.fromtimestamp(start, ctx.period.zone).date()
             rows.append(
@@ -108,6 +120,10 @@ def door_left_open(ctx: PeriodContext) -> list[Fact]:
             )
     rows.sort(key=lambda row: (-row["value"], row["subject"]))
     if not rows:
+        if sensors and ctx.inputs.activity_coverage is not None:
+            if "S12.open_runs" in ctx.inputs.unavailable:
+                raise Skip("open_runs_not_recorded")
+            raise Skip("no_open_intervals")
         return []
     return activity_fact(
         ctx,
@@ -134,7 +150,11 @@ def weekend_house(ctx: PeriodContext) -> list[Fact]:
         count for day, count in days.items() if date.fromisoformat(day).weekday() >= SATURDAY
     ]
     weekday = [count for day, count in days.items() if date.fromisoformat(day).weekday() < SATURDAY]
-    if len(weekend) < MIN_GROUP_DAYS or len(weekday) < MIN_GROUP_DAYS or not sum(weekday):
+    if len(weekend) < MIN_GROUP_DAYS or len(weekday) < MIN_GROUP_DAYS:
+        if days and ctx.inputs.activity_coverage is not None:
+            raise Skip("weekend_too_few_days")
+        return []
+    if not sum(weekday):
         return []
     weekend_average = sum(weekend) / len(weekend)
     weekday_average = sum(weekday) / len(weekday)

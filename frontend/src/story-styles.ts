@@ -597,6 +597,49 @@ export const storyStyles = [
         scroll-behavior: auto;
       }
     }
+    /* High contrast: background-only shapes vanish, so outline them in system colors. */
+    @media (forced-colors: active) {
+      .segments i {
+        height: 7px;
+        border: 1px solid CanvasText;
+        background: Canvas;
+      }
+      .segments i::after {
+        forced-color-adjust: none;
+        background: Highlight;
+      }
+      .bar {
+        forced-color-adjust: none;
+        background: CanvasText;
+        border: 1px solid CanvasText;
+      }
+      .heat .bar {
+        opacity: 1;
+        background: color-mix(
+          in srgb,
+          CanvasText calc(var(--strength) * 100%),
+          Canvas
+        );
+      }
+      .summary-item {
+        border: 2px solid ButtonText;
+      }
+      .summary-item:hover {
+        border-color: Highlight;
+      }
+      .achievements li,
+      .traits li {
+        border-color: CanvasText;
+      }
+      .guess input[type="range"] {
+        accent-color: Highlight;
+      }
+      button:focus-visible,
+      summary:focus-visible,
+      input:focus-visible {
+        outline-color: Highlight;
+      }
+    }
     @media (max-width: 480px) {
       .surface {
         min-height: 420px;
@@ -741,6 +784,12 @@ export const controlsStyles = css`
       animation: none !important;
       transition: none !important;
       scroll-behavior: auto;
+    }
+  }  /* High contrast: keep focus rings visible in system colors. */
+  @media (forced-colors: active) {
+    button:focus-visible,
+    input:focus-visible {
+      outline-color: Highlight;
     }
   }
 `;
