@@ -142,11 +142,13 @@ jobs:
           activate-environment: true
       - name: Install
         run: uv pip install pytest-homeassistant-custom-component==0.13.375 pytest-timeout pytest-cov pymysql psycopg2-binary
-      - name: Execute production recorder SELECTs on both databases
+      - name: Execute production recorder SELECTs on both databases (with coverage)
         env:
           WRAPPED_TEST_MARIADB_URL: mysql+pymysql://root:wrapped_test@127.0.0.1:3306/ha_wrapped_fixture
           WRAPPED_TEST_POSTGRESQL_URL: postgresql+psycopg2://postgres:wrapped_test@127.0.0.1:5432/ha_wrapped_fixture
-        run: python -m pytest tests/test_recorder_backends.py --no-cov -q --timeout=300
+        # Coverage comes from pyproject addopts. This job runs one module, so the 95 % gate
+        # stays in the tests job; here the report shows which backend paths the databases hit.
+        run: python -m pytest tests/test_recorder_backends.py --cov-fail-under=0 -q --timeout=300
 
   frontend:
     name: Frontend

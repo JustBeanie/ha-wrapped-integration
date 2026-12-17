@@ -15,8 +15,10 @@ from homeassistant.components.recorder.db_schema import (
     StatesMeta,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar, entity_registry as er
 from sqlalchemy import Engine, select
 
+from custom_components.ha_wrapped.insights.catalogue import lights_on_hours
 from custom_components.ha_wrapped.providers.access import SourcePolicy
 from custom_components.ha_wrapped.providers.activity import ActivityProvider
 from custom_components.ha_wrapped.providers.personal import PresenceProvider
@@ -49,10 +51,21 @@ async def test_shutdown_gap_never_carries_a_state_into_the_next_run(
             )
 
     await recorder_mock.async_add_executor_job(split)
+    kitchen = ar.async_get(hass).async_create("Kitchen")
+    light = er.async_get(hass).async_get_or_create(
+        "light", "demo", "kitchen", suggested_object_id="kitchen"
+    )
+    er.async_get(hass).async_update_entity(light.entity_id, area_id=kitchen.id)
     ctx = activity_context()
     await ActivityProvider(hass).collect(ctx)
     assert ctx.inputs.uptime_seconds == 6 * 3600
     assert ctx.inputs.activity["light.kitchen"].seconds == {"on": 10800, "off": 7200}
+    # Four recorded hours on, but one of them fell in the shutdown gap.
+    lights = lights_on_hours(ctx)[0]
+    assert lights.details["ranking"] == [{"label": "Kitchen", "value": 3.0}]
+    excluded = activity_context()
+    await ActivityProvider(hass, SourcePolicy(patterns=("light.*",))).collect(excluded)
+    assert not lights_on_hours(excluded)
     # The old playing state predates the second session. No playback is assumed at restart.
     assert ctx.inputs.activity["media_player.tv"].seconds == {"playing": 7200, "paused": 10800}
     policy = SourcePolicy(scope="user", user_id=USER, owners={"person.owner": USER})

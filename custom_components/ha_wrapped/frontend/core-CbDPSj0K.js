@@ -707,7 +707,7 @@ var Je = class extends P {
 		};
 	}
 	static async getConfigElement() {
-		let { WrappedCardEditor: e } = await import("./card-editor-B8XtLasY.js");
+		let { WrappedCardEditor: e } = await import("./card-editor-B2l35rti.js");
 		return customElements.get("ha-wrapped-card-editor") || customElements.define("ha-wrapped-card-editor", e), document.createElement("ha-wrapped-card-editor");
 	}
 	setConfig(e) {
@@ -1323,7 +1323,7 @@ var rt = {
     `];
 	}
 	connectedCallback() {
-		super.connectedCallback(), this._hashChanged(), window.addEventListener("hashchange", this._hashChanged);
+		super.connectedCallback(), this._hashChanged(), window.addEventListener("hashchange", this._hashChanged), this._connection || this.requestUpdate();
 	}
 	disconnectedCallback() {
 		super.disconnectedCallback(), window.removeEventListener("hashchange", this._hashChanged), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._connection = void 0, this._statusEpoch++;
@@ -2251,11 +2251,11 @@ var Tt = () => wt() !== void 0, Et = (e, t) => {
 	customElements.get(e) || customElements.define(e, t);
 };
 async function Dt() {
-	let { WrappedShare: e } = await import("./share-dialog-DKT0ry9E.js");
+	let { WrappedShare: e } = await import("./share-dialog-BNkGofbv.js");
 	Et("ha-wrapped-share", e);
 }
 async function Ot() {
-	let { WrappedVideo: e } = await import("./video-dialog-C_MtT8Gi.js");
+	let { WrappedVideo: e } = await import("./video-dialog-DjqmWzo5.js");
 	Et("ha-wrapped-video", e);
 }
 // src/story.ts

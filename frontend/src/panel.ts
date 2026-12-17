@@ -256,6 +256,8 @@ export class WrappedPanel extends LitElement {
     super.connectedCallback();
     this._hashChanged();
     window.addEventListener("hashchange", this._hashChanged);
+    // Reattaching (HA reusing a cached panel) brings no new hass; subscribe again.
+    if (!this._connection) this.requestUpdate();
   }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
