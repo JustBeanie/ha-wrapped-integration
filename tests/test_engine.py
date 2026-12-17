@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import Recorder
 from homeassistant.core import HomeAssistant
@@ -191,7 +192,7 @@ async def test_self_sufficiency_accounts_for_battery_storage() -> None:
 
 def test_calendar_year_and_temperature_units() -> None:
     """Year boundaries follow the home's timezone and preserve leap-year duration."""
-    period = year_period(2024, "America/Denver")
+    period = year_period(2024, ZoneInfo("America/Denver"))
     assert period.start == datetime(2024, 1, 1, 7, tzinfo=UTC)
     assert (period.end - period.start).days == 366
     ctx = context()
@@ -205,7 +206,7 @@ def test_calendar_year_and_temperature_units() -> None:
 def test_composite_coverage_handles_disjoint_sensor_history() -> None:
     """Extrema from different parts of the year must never produce inverted date bounds."""
     ctx = context()
-    ctx = replace(ctx, period=year_period(2025, "UTC"))
+    ctx = replace(ctx, period=year_period(2025, ZoneInfo("UTC")))
     early = replace(
         ctx.inputs.statistics["temperature"],
         first=START,
@@ -250,7 +251,7 @@ async def test_recorder_golden_stories(
     days: int,
 ) -> None:
     """Read synthetic SQLite through real HA statistics helpers and snapshot the story."""
-    hass.config.time_zone = "UTC"
+    await hass.config.async_set_time_zone("UTC")
     # A live entity display-unit override must not alter the persisted meter's arithmetic.
     hass.states.async_set("sensor.grid", "1", {"unit_of_measurement": "MWh"})
     assert recorder_mock.engine is not None
@@ -445,7 +446,7 @@ async def test_statistics_only_home_recap_survives_reload(
     setup_integration: MockConfigEntry,
 ) -> None:
     """Prove M2's exit check through the production job, recorder and storage path."""
-    hass.config.time_zone = "UTC"
+    await hass.config.async_set_time_zone("UTC")
     assert recorder_mock.engine is not None
     await recorder_mock.async_add_executor_job(partial(seed_database, recorder_mock.engine))
     key = RecapKey("home", 2025)

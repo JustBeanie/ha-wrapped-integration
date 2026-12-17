@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.auth.models import User
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
@@ -196,7 +198,9 @@ async def test_excluded_user(
     )
     await hass.async_block_till_done()
     client = await hass_ws_client(hass, hass_read_only_access_token)
-    assert (await _call(client, type="ha_wrapped/info"))["result"]["has_user_wrapped"] is False
+    info = (await _call(client, type="ha_wrapped/info"))["result"]
+    assert info["has_user_wrapped"] is False
+    assert info["user_excluded_by_admin"] is True
     resp = await _call(client, type="ha_wrapped/generate", scope="user")
     assert resp["error"]["code"] == "unauthorized"
     assert "excluded" in resp["error"]["message"]
@@ -219,6 +223,22 @@ async def test_invalid_requests(
     for command in ("ha_wrapped/recap/get", "ha_wrapped/generate"):
         resp = await _call(client, type=command, **msg)
         assert resp["error"]["code"] == error
+
+
+@pytest.mark.parametrize("command", ["ha_wrapped/recap/get", "ha_wrapped/narration/preview"])
+@pytest.mark.parametrize("err", [OSError("disk"), HomeAssistantError("store")])
+async def test_unreadable_recap_is_a_storage_error(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    setup_integration: MockConfigEntry,
+    command: str,
+    err: Exception,
+) -> None:
+    """A recap that can't be read reports storage_error instead of an unknown error."""
+    client = await hass_ws_client(hass)
+    with patch.object(setup_integration.runtime_data.jobs, "async_get_recap", side_effect=err):
+        resp = await _call(client, type=command, scope="home", year=2025)
+    assert resp["error"]["code"] == "storage_error"
 
 
 async def test_system_user_has_no_recap(

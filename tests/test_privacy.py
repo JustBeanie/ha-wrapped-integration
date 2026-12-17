@@ -8,6 +8,7 @@ from functools import partial
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
+from zoneinfo import ZoneInfo
 
 from homeassistant.auth.models import User
 from homeassistant.components.recorder import Recorder
@@ -61,6 +62,7 @@ async def test_own_opt_out_persists_and_revokes_recaps(
     info = (await call(client, type="ha_wrapped/info"))["result"]
     assert info["user_opted_out"]
     assert not info["has_user_wrapped"]
+    assert not info["user_excluded_by_admin"]  # A personal opt-out is not the admin's list.
     assert info["privacy_revision"] == 1
     for command in ("ha_wrapped/recap/get", "ha_wrapped/generate"):
         assert not (await call(client, type=command, scope="user", year=2025))["success"]
@@ -191,7 +193,7 @@ async def test_statistics_excluded_before_query(
 ) -> None:
     assert recorder_mock.engine is not None
     await recorder_mock.async_add_executor_job(partial(seed_database, recorder_mock.engine, days=1))
-    ctx = PeriodContext(year_period(2025, "UTC"), Inputs())
+    ctx = PeriodContext(year_period(2025, ZoneInfo("UTC")), Inputs())
     await StatisticsProvider(hass, SourcePolicy(patterns=("sensor.grid",))).collect(ctx)
     assert ctx.inputs.statistics
     assert "sensor.grid" not in ctx.inputs.statistics
@@ -213,7 +215,7 @@ async def test_historical_statistics_with_opt_out_keep_only_proven_energy(
 ) -> None:
     assert recorder_mock.engine is not None
     await recorder_mock.async_add_executor_job(partial(seed_database, recorder_mock.engine, days=1))
-    ctx = PeriodContext(year_period(2025, "UTC"), Inputs())
+    ctx = PeriodContext(year_period(2025, ZoneInfo("UTC")), Inputs())
     ctx.inputs.energy = {"import": ("sensor.grid",)}
     await StatisticsProvider(
         hass, SourcePolicy(excluded_users=frozenset({"private-owner"}))
@@ -240,7 +242,7 @@ async def test_excluded_energy_group_cannot_become_partial_total(hass: HomeAssis
         "custom_components.ha_wrapped.providers.home.async_get_energy_manager",
         return_value=SimpleNamespace(data=prefs),
     ):
-        ctx = PeriodContext(year_period(2025, "UTC"), Inputs())
+        ctx = PeriodContext(year_period(2025, ZoneInfo("UTC")), Inputs())
         await EnergyProvider(hass, SourcePolicy(patterns=("discharge",))).collect(ctx)
     assert ctx.inputs.energy["battery"] == ()
     assert "battery" in ctx.inputs.incomplete_energy

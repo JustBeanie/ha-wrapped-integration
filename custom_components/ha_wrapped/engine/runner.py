@@ -5,13 +5,13 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from typing import TYPE_CHECKING, Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.util import dt as dt_util
 from sqlalchemy.exc import SQLAlchemyError
 
 from custom_components.ha_wrapped.insights.activity import DETAIL_INSIGHTS
@@ -65,13 +65,12 @@ class Story:
     unavailable: dict[str, str]
 
 
-def year_period(year: int, timezone: str) -> Period:
+def year_period(year: int, zone: tzinfo) -> Period:
     """Local calendar years become explicit UTC boundaries, including DST offsets."""
-    zone = ZoneInfo(timezone)
     return Period(
         datetime(year, 1, 1, tzinfo=zone).astimezone(UTC),
         datetime(year + 1, 1, 1, tzinfo=zone).astimezone(UTC),
-        timezone,
+        zone,
     )
 
 
@@ -108,7 +107,7 @@ async def generate(
     if scope == "user" and not user_id:
         return Story((), {"personal_insights": "A personal recap requires a valid user."}, (), {})
     ctx = PeriodContext(
-        period or year_period(year, hass.config.time_zone),
+        period or year_period(year, dt_util.get_default_time_zone()),
         Inputs(),
         "home" if scope == "home" else "user",
         user_id,

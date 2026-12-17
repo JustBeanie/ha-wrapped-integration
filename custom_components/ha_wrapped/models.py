@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from enum import StrEnum
 import hashlib
 import json
@@ -13,7 +13,6 @@ import logging
 from threading import Event
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -132,9 +131,8 @@ class RecapKey:
     start: str | None = None
     end: str | None = None
 
-    def period(self, timezone: str) -> Period:
-        """Resolve calendar boundaries in the home's timezone."""
-        zone = ZoneInfo(timezone)
+    def period(self, zone: tzinfo) -> Period:
+        """Resolve calendar boundaries in the home's time zone."""
         if self.start is not None and self.end is not None:
             start = datetime.fromisoformat(self.start).replace(tzinfo=zone)
             end = datetime.fromisoformat(self.end).replace(tzinfo=zone)
@@ -151,7 +149,7 @@ class RecapKey:
                 datetime(self.year, 1, 1, tzinfo=zone),
                 datetime(self.year + 1, 1, 1, tzinfo=zone),
             )
-        return Period(start.astimezone(UTC), end.astimezone(UTC), timezone)
+        return Period(start.astimezone(UTC), end.astimezone(UTC), zone)
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict."""
@@ -730,7 +728,7 @@ class JobManager:
             job.key.scope,
             job.key.year,
             progress,
-            period=job.key.period(self._hass.config.time_zone),
+            period=job.key.period(dt_util.get_default_time_zone()),
             excluded_users=self.settings.excluded_users,
             excluded_entities=self.settings.excluded_entities,
             excluded_areas=self.settings.excluded_areas,
