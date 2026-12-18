@@ -17,9 +17,8 @@ makes no network calls of its own.
 
 ## Installation
 
-1. In HACS, add `https://github.com/JustBeanie/ha-wrapped-integration` as a custom repository of type
-   **Integration**. This step goes away once it's in the HACS default list.
-2. Download **HA Wrapped** and restart Home Assistant.
+1. In HACS, search for **HA Wrapped**.
+2. Download it and restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → HA Wrapped** and confirm. Setup asks
    no questions. It checks that the recorder is running.
 
