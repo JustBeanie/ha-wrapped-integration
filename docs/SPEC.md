@@ -504,8 +504,8 @@ ha-wrapped/
 └─ .github/workflows/               # hassfest, HACS validation, tests, frontend build
 ```
 
-Until the public release, test installs use HACS's *custom repository* option (needs a GitHub token
-in HACS for a private repo) or a copy of `custom_components/ha_wrapped` dropped into the config folder.
+Installs come from the HACS default list, or from a copy of `custom_components/ha_wrapped` dropped
+into the config folder.
 
 ## 13. Decisions
 

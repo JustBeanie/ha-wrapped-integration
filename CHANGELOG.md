@@ -6,6 +6,12 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Install docs:** HA Wrapped is in the HACS default list, so the README and user guide now say to
+  search for it in HACS instead of adding a custom repository first. The roadmap no longer lists
+  the default listing as open.
+
 ## [1.2.0] - 2026-12-18
 
 Ready for the HACS default review: no blocking time-zone loads, a faster startup, new insights
