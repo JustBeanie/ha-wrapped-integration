@@ -315,7 +315,7 @@ behaved before how much was added to it.
 | Scope | Personality | Evidence |
 | --- | --- | --- |
 | Home | Tireless Automator | 75% automation share over at least 100 changes, or 1,000 automation runs a day |
-| Home | Energy Saver | Grid import per hour fell by at least 1% against a validated matched prior period, with at least 28 days and 90% coverage on both sides |
+| Home | Energy Saver | Grid import per hour fell by at least 1% against a validated matched prior period, with at least 28 days compared, 90% coverage on both sides and 90% of the whole period recorded |
 | Home | Couch Command Center | At least 3 media hours a day |
 | Home | Spotless Floors | At least one vacuum run a day |
 | Home | Data Firehose | At least 100,000 recorded changes a day |
