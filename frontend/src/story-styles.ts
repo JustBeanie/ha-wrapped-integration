@@ -23,6 +23,12 @@ export const storyStyles = [
       font-size: 16px;
       line-height: 1.5;
     }
+    .stale {
+      color: var(--error-color, #b00020);
+      font-size: 16px;
+      line-height: 1.5;
+      margin: 12px 0 0;
+    }
     ::selection {
       background: var(--wrapped-gold);
       color: var(--wrapped-ink);
