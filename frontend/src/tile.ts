@@ -324,37 +324,38 @@ export class WrappedTile extends LitElement {
       if (session === this._session) this._pending = false;
     }
   }
-  /** Same array between renders; absent where the frontend can't make authenticated uploads. */
-  private _saver: { hass: HomeAssistant; save: SaveToMedia } | undefined;
-  private _saveMedia(): SaveToMedia | undefined {
-    const hass = this.hass;
-    if (!hass?.fetchWithAuth) return undefined;
-    if (this._saver?.hass === hass) return this._saver.save;
-    const fetchWithAuth = hass.fetchWithAuth.bind(hass);
-    const save: SaveToMedia = async (file, { title, names }) => {
-      const query = new URLSearchParams({
-        scope: this.scope,
-        year: String(this.request.year),
-        title,
-        names: names ? "1" : "0",
-      });
-      if (this.request.month !== undefined)
-        query.set("month", String(this.request.month));
-      if (this.request.start) query.set("start", this.request.start);
-      if (this.request.end) query.set("end", this.request.end);
-      const response = await fetchWithAuth(
-        `/api/ha_wrapped/media?${query.toString()}`,
-        { method: "POST", body: file, headers: { "Content-Type": file.type } },
+  /**
+   * One closure for the tile's lifetime: Home Assistant replaces `hass` on every state update,
+   * and a new function each time would re-render the story for nothing. It reads the current
+   * hass, scope and period when called.
+   */
+  private readonly _save: SaveToMedia = async (file, { title, names }) => {
+    const { hass, scope, request } = this;
+    if (!hass?.fetchWithAuth)
+      throw new Error("This image could not be saved to Media. Try again.");
+    const query = new URLSearchParams({
+      scope,
+      year: String(request.year),
+      title,
+      names: names ? "1" : "0",
+    });
+    if (request.month !== undefined) query.set("month", String(request.month));
+    if (request.start) query.set("start", request.start);
+    if (request.end) query.set("end", request.end);
+    const response = await hass.fetchWithAuth(
+      `/api/ha_wrapped/media?${query.toString()}`,
+      { method: "POST", body: file, headers: { "Content-Type": file.type } },
+    );
+    if (!response.ok)
+      throw new Error(
+        response.status === 413
+          ? "That file is too large to save to Media."
+          : "This image could not be saved to Media. Try again.",
       );
-      if (!response.ok)
-        throw new Error(
-          response.status === 413
-            ? "That file is too large to save to Media."
-            : "This image could not be saved to Media. Try again.",
-        );
-    };
-    this._saver = { hass, save };
-    return save;
+  };
+  /** Absent where the frontend can't make authenticated uploads. */
+  private _saveMedia(): SaveToMedia | undefined {
+    return this.hass?.fetchWithAuth ? this._save : undefined;
   }
   private _openLink(slot?: string): TemplateResult {
     return html`<a

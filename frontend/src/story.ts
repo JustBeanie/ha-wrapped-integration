@@ -58,6 +58,22 @@ const storedReadAloud = (): boolean => {
   }
 };
 const COUNT_MS = 900;
+/** The state that decides when the story advances; nothing else may restart the timer. */
+const PLAYBACK = [
+  "cards",
+  "suspended",
+  "controls",
+  "autoplay",
+  "reducedMotion",
+  "_systemReduced",
+  "_index",
+  "_playing",
+  "_teasing",
+  "_menu",
+  "_away",
+  "_guess",
+  "_reading",
+];
 
 /** A slider from zero to roughly three times the real value, on a round scale. */
 export function guessRange(value: number): {
@@ -353,7 +369,16 @@ export class WrappedStory extends LitElement {
       // Storage may be unavailable (private mode); the choice lasts this visit.
     }
   }
-  protected override updated(): void {
+  protected override updated(changed: PropertyValues): void {
+    if (PLAYBACK.some((name) => changed.has(name))) this._schedule();
+    if (this._shown !== this._index) {
+      this._shown = this._index;
+      this._countUp();
+    }
+    this._narrate();
+  }
+  /** Time the next auto-advance from now, dropping any that was due. */
+  private _schedule(): void {
     clearTimeout(this._timer);
     this._afterSpeech = undefined;
     if (this._still || this.suspended || this._menu) this._playing = false;
@@ -377,11 +402,6 @@ export class WrappedStory extends LitElement {
         this._direction = 1;
         this._index = 0;
       }, ADVANCE_MS);
-    if (this._shown !== this._index) {
-      this._shown = this._index;
-      this._countUp();
-    }
-    this._narrate();
   }
   /** Count the headline number up from zero; the final text is always restored. */
   private _countUp(): void {
