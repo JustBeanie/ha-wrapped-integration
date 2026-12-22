@@ -31,6 +31,9 @@ class SourcePolicy:
     excluded_areas: frozenset[str] = frozenset()
     explicit_exclusions: frozenset[str] | None = None
     eligible_users: frozenset[str] | None = None
+    # Owner per person and per phone. Phones add and drop sensors all the time, so consent
+    # checks compare these pairs, not `owners`, which has one item per phone entity.
+    ownership: frozenset[tuple[str, str]] = frozenset()
 
     @property
     def has_user_exclusions(self) -> bool:
@@ -95,6 +98,12 @@ async def async_source_policy(
         else None
         for state in hass.states.async_all("person")
     }
+    ownership = {(entity_id, owner or "") for entity_id, owner in owners.items()}
+    ownership.update(
+        (entry.entry_id, owner if owner in eligible_ids else "")
+        for entry in hass.config_entries.async_entries("mobile_app")
+        if isinstance(owner := entry.data.get("user_id", ""), str)
+    )
     blocked, unreadable = set(), set()
     known_entities = set(registry.entities) | set(hass.states.async_entity_ids())
     if user:
@@ -160,4 +169,5 @@ async def async_source_policy(
         blocked_entries=frozenset(blocked_entries),
         excluded_areas=excluded_areas,
         eligible_users=frozenset(eligible_ids),
+        ownership=frozenset(ownership),
     )

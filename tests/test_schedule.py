@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -18,7 +18,13 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.ha_wrapped.const import CONF_AUTO_GENERATE, CONF_AUTO_GENERATE_MONTHLY
 from custom_components.ha_wrapped.models import JobManager, JobState, Recap, RecapKey
 from custom_components.ha_wrapped.permissions import eligible_user
-from custom_components.ha_wrapped.schedule import ScheduleStorage, due_month, due_phase
+from custom_components.ha_wrapped.privacy import PersonalSources
+from custom_components.ha_wrapped.schedule import (
+    PRIVACY_SETTLE_SECONDS,
+    ScheduleStorage,
+    due_month,
+    due_phase,
+)
 
 
 @pytest.mark.parametrize(
@@ -589,3 +595,106 @@ async def test_opt_out_during_the_queue_skips_that_user_without_an_error(
     assert RecapKey("home", 2025) in calls
     assert target not in calls
     assert schedule.error is None
+
+
+async def tick(hass, schedule, freezer, instant) -> None:
+    freezer.move_to(instant)
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    await schedule.async_wait_stopped()
+
+
+async def test_failed_final_is_retried_the_next_night(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    await hass.config.async_update(time_zone="UTC")
+    schedule = setup_integration.runtime_data.schedule
+    key = RecapKey("home", 2025)
+    freezer.move_to("2026-01-01T00:10:00Z")
+    with patch.object(JobManager, "_async_build", side_effect=ValueError):
+        await enable(hass, setup_integration)
+    assert "tried again every night" in schedule.error
+    calls = []
+    with patch.object(JobManager, "_async_build", build(calls)):
+        await tick(hass, schedule, freezer, "2026-01-02T00:10:00Z")
+        assert key in calls
+        assert schedule.error is None
+        calls.clear()
+        await tick(hass, schedule, freezer, "2026-01-03T00:10:00Z")
+        assert not calls
+
+
+async def test_source_change_remakes_only_that_users_recap_after_it_settles(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
+    hass_read_only_user: User,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2025-12-02T12:00:00Z")
+    jobs, schedule = setup_integration.runtime_data.jobs, setup_integration.runtime_data.schedule
+    mine = RecapKey("user", 2025, hass_admin_user.id)
+    others = [RecapKey("home", 2025), RecapKey("user", 2025, hass_read_only_user.id)]
+    calls = []
+    with patch.object(JobManager, "_async_build", build(calls)):
+        await enable(hass, setup_integration)
+        calls.clear()
+        await jobs.async_set_sources(hass_admin_user.id, PersonalSources(("calendar.a",)))
+        await tick(hass, schedule, freezer, dt_util.utcnow() + timedelta(seconds=30))
+        # A second checkbox restarts the wait, so both are covered by one run.
+        await jobs.async_set_sources(hass_admin_user.id, PersonalSources(("calendar.b",)))
+        await tick(hass, schedule, freezer, dt_util.utcnow() + timedelta(seconds=40))
+        assert not calls
+        assert await jobs.async_get_recap(mine) is None
+        for key in others:
+            assert await jobs.async_get_recap(key) is not None
+        await tick(
+            hass, schedule, freezer, dt_util.utcnow() + timedelta(seconds=PRIVACY_SETTLE_SECONDS)
+        )
+        assert calls == [mine]
+        assert await jobs.async_get_recap(mine) is not None
+
+
+async def test_shared_consent_change_remakes_every_recap(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2025-12-02T12:00:00Z")
+    jobs, schedule = setup_integration.runtime_data.jobs, setup_integration.runtime_data.schedule
+    calls = []
+    with patch.object(JobManager, "_async_build", build(calls)):
+        await enable(hass, setup_integration)
+        expected = set(calls)
+        calls.clear()
+        await jobs.async_set_sources(hass_admin_user.id, PersonalSources(share_manual_actions=True))
+        await tick(
+            hass, schedule, freezer, dt_util.utcnow() + timedelta(seconds=PRIVACY_SETTLE_SECONDS)
+        )
+        assert set(calls) == expected
+
+
+async def test_stopped_automatic_recap_is_not_restarted_every_night(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    blocked_job: asyncio.Event,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await hass.config.async_update(time_zone="UTC")
+    freezer.move_to("2026-01-02T12:00:00Z")
+    jobs, schedule = setup_integration.runtime_data.jobs, setup_integration.runtime_data.schedule
+    hass.config_entries.async_update_entry(
+        setup_integration, options={**setup_integration.options, CONF_AUTO_GENERATE: True}
+    )
+    await hass.async_block_till_done()
+    home = RecapKey("home", 2025)
+    assert jobs.running.key == home
+    assert await jobs.async_request_cancel(home, jobs.running.id)
+    blocked_job.set()
+    await schedule.async_wait_stopped()
+    assert schedule.error is None
+    calls = []
+    with patch.object(JobManager, "_async_build", build(calls)):
+        await tick(hass, schedule, freezer, "2026-01-03T00:10:00Z")
+    assert home not in calls

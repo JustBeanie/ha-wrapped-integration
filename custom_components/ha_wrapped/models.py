@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, tzinfo
 from enum import StrEnum
+from functools import partial
 import hashlib
 import json
 import logging
@@ -211,6 +212,7 @@ class Job:
     target_version: int = field(default=0, repr=False)
     begun: bool = field(default=False, repr=False)
     preserve_request: bool = field(default=False, repr=False)
+    stopped_by_user: bool = field(default=False, repr=False)
     resumed: bool = False
 
     def as_dict(self) -> dict[str, Any]:
@@ -429,18 +431,26 @@ class JobManager:
         return self.settings.privacy_token(self.privacy.revision)
 
     async def _async_privacy_token(self, key: RecapKey) -> str:
+        return (await self._async_privacy_tokens(key))[0]
+
+    async def _async_privacy_tokens(self, key: RecapKey) -> tuple[str, str | None]:
+        """Return the current token and, while still provable, the one 1.2.0 would have saved."""
         from .permissions import PermissionDeniedError  # noqa: PLC0415
         from .providers.access import async_source_policy  # noqa: PLC0415
 
         settings, base = self.settings, self.privacy_token
+        own = self.privacy.source_revisions.get(key.user_id or "", 0)
         timezone = self._hass.config.time_zone
         policy = await async_source_policy(
             self._hass, key.scope, key.user_id, **settings.source_exclusions
         )
-        if base != self.privacy_token or timezone != self._hass.config.time_zone:
+        if (
+            base != self.privacy_token
+            or own != self.privacy.source_revisions.get(key.user_id or "", 0)
+            or timezone != self._hass.config.time_zone
+        ):
             raise PermissionDeniedError("privacy_changed")
-        topology = [
-            sorted(policy.owners.items()),
+        access = [
             sorted(policy.blocked),
             sorted(policy.blocked_devices),
             sorted(policy.blocked_entries),
@@ -448,10 +458,18 @@ class JobManager:
             sorted(policy.excluded_users),
             sorted(policy.eligible_users or ()),
         ]
+
         # Not `known_entities`: a live home adds and drops entities every few minutes, so
         # hashing that set cancelled every personal run and hid every stored personal recap.
-        # Ownership, blocks and read permissions above are what consent depends on.
-        return hashlib.sha256(json.dumps([base, topology, timezone]).encode()).hexdigest()
+        # Ownership, blocks and read permissions are what consent depends on.
+        def token(*parts: Any) -> str:
+            return hashlib.sha256(json.dumps([*parts, timezone]).encode()).hexdigest()
+
+        current = token("ownership", base, own, sorted(policy.ownership), access)
+        # Up to 1.2.0 the token listed every phone entity. It can't show a later change to
+        # this user's own sources, so it stops counting after the first one.
+        legacy = None if own else token(base, [sorted(policy.owners.items()), *access])
+        return current, legacy
 
     def _check_target(self, key: RecapKey) -> None:
         from .permissions import PermissionDeniedError  # noqa: PLC0415
@@ -475,14 +493,23 @@ class JobManager:
         async_dispatcher_send(self._hass, SIGNAL_PRIVACY_CHANGED)
         if opted_out:
             async with self.publication_lock:
-                await self._storage.purge_user(user_id)
-                await self.rollup_storage.purge_user(user_id)
-                await self.observation_storage.purge_user(user_id)
-                await self.media.async_purge(user_id=user_id)
-                await self.checkpoint_storage.remove()
-                await self.recovery_storage.clear()
+                failure: Exception | None = None
+                for erase in (
+                    partial(self._storage.purge_user, user_id),
+                    partial(self.rollup_storage.purge_user, user_id),
+                    partial(self.observation_storage.purge_user, user_id),
+                    partial(self.media.async_purge, user_id=user_id),
+                    self.checkpoint_storage.remove,
+                    self.recovery_storage.clear,
+                    partial(self.notification_preferences.set, user_id, ()),
+                ):
+                    try:
+                        await erase()
+                    except Exception as err:  # noqa: BLE001 -- erase the rest, then report it
+                        failure = failure or err
                 self._pending = None
-                await self.notification_preferences.set(user_id, ())
+                if failure is not None:
+                    raise OSError("Some saved data could not be erased; retry") from failure
 
     async def async_set_notifications(self, user_id: str, targets: tuple[str, ...]) -> None:
         """Serialize a caller's notification selection against opt-out and unload."""
@@ -520,7 +547,8 @@ class JobManager:
         await self.privacy.async_load()
         revision = self.privacy.revision
         await self.privacy.async_set_sources(user_id, sources)
-        if self.privacy.revision != revision:
+        job = self._running
+        if self.privacy.revision != revision or (job and job.key.user_id == user_id):
             self.async_cancel()
         self.recaps.clear()
         async_dispatcher_send(self._hass, SIGNAL_PRIVACY_CHANGED)
@@ -534,7 +562,9 @@ class JobManager:
         self._check_target(key)
         recap = self.recaps.get(key)
         return (
-            recap if recap and recap.privacy_token == await self._async_privacy_token(key) else None
+            recap
+            if recap and recap.privacy_token in await self._async_privacy_tokens(key)
+            else None
         )
 
     @property
@@ -815,6 +845,7 @@ class JobManager:
         if self._running is job:
             if not self.async_cancel(key, job_id):
                 return False
+            job.stopped_by_user = True
         elif job.state is not JobState.CANCELLED or not job.cancel_requested:
             return False
         await self.recovery_storage.clear(job.request_id)

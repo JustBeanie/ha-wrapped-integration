@@ -24,7 +24,7 @@ from custom_components.ha_wrapped.engine.types import Inputs, PeriodContext
 from custom_components.ha_wrapped.insights.home import self_sufficiency
 from custom_components.ha_wrapped.models import JobManager, JobState, Recap, RecapKey, Settings
 from custom_components.ha_wrapped.permissions import PermissionDeniedError
-from custom_components.ha_wrapped.privacy import PrivacyPreferences
+from custom_components.ha_wrapped.privacy import PersonalSources, PrivacyPreferences
 from custom_components.ha_wrapped.providers.access import SourcePolicy
 from custom_components.ha_wrapped.providers.home import (
     EnergyProvider,
@@ -332,3 +332,75 @@ def test_source_exclusions_carry_every_exclusion() -> None:
         "excluded_entities": ("light.private",),
         "excluded_areas": frozenset({"bedroom"}),
     }
+
+
+async def test_new_phone_sensor_keeps_every_saved_recap(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_admin_user: User
+) -> None:
+    phone = MockConfigEntry(domain="mobile_app", data={"user_id": hass_admin_user.id})
+    phone.add_to_hass(hass)
+    registry = er.async_get(hass)
+    registry.async_get_or_create("sensor", "mobile_app", "battery", config_entry=phone)
+    jobs = setup_integration.runtime_data.jobs
+    keys = [RecapKey("home", 2025), RecapKey("user", 2025, hass_admin_user.id)]
+    for key in keys:
+        jobs.async_start(key)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    registry.async_get_or_create("sensor", "mobile_app", "steps", config_entry=phone)
+    for key in keys:
+        assert await jobs.async_get_recap(key) is not None
+    # Losing the owner is a consent change, not sensor churn.
+    hass.config_entries.async_update_entry(phone, data={})
+    for key in keys:
+        assert await jobs.async_get_recap(key) is None
+
+
+async def test_recaps_saved_by_older_versions_stay_readable_until_sources_change(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_admin_user: User
+) -> None:
+    jobs = setup_integration.runtime_data.jobs
+    key = RecapKey("user", 2025, hass_admin_user.id)
+    _, legacy = await jobs._async_privacy_tokens(key)
+    assert legacy is not None
+    await jobs._storage.save(Recap(key, datetime.now(UTC), 1, privacy_token=legacy))
+    assert await jobs.async_get_recap(key) is not None
+    await jobs.async_set_sources(hass_admin_user.id, PersonalSources(("calendar.mine",)))
+    assert await jobs.async_get_recap(key) is None
+    # Going back to the same selection still doesn't bring the old recap back.
+    await jobs.async_set_sources(hass_admin_user.id, PersonalSources())
+    assert await jobs.async_get_recap(key) is None
+    reloaded = PrivacyPreferences(hass, setup_integration.entry_id)
+    await reloaded.async_load()
+    assert reloaded.source_revisions == {hass_admin_user.id: 2}
+
+
+async def test_another_users_source_change_does_not_stop_a_running_job(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_admin_user: User,
+    hass_read_only_user: User,
+    blocked_job: asyncio.Event,
+) -> None:
+    jobs = setup_integration.runtime_data.jobs
+    job = jobs.async_start(RecapKey("user", 2025, hass_admin_user.id))
+    await hass.async_block_till_done()
+    await jobs.async_set_sources(hass_read_only_user.id, PersonalSources(("calendar.theirs",)))
+    blocked_job.set()
+    await jobs.async_wait_stopped()
+    assert job.state is JobState.READY
+
+
+async def test_opt_out_erases_the_rest_when_one_store_fails(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_admin_user: User
+) -> None:
+    jobs = setup_integration.runtime_data.jobs
+    with (
+        patch.object(jobs.observation_storage, "purge_user", side_effect=KeyError("years")),
+        patch.object(jobs.media, "async_purge", AsyncMock()) as media,
+        patch.object(jobs.checkpoint_storage, "remove", AsyncMock()) as checkpoints,
+        pytest.raises(OSError, match="retry"),
+    ):
+        await jobs.async_set_opt_out(hass_admin_user.id, True)
+    media.assert_awaited_once_with(user_id=hass_admin_user.id)
+    checkpoints.assert_awaited_once()
+    assert hass_admin_user.id in jobs.privacy.opted_out
