@@ -108,6 +108,8 @@ async def _async_upload_key(
     """Return the recap an upload belongs to, or raise why it can't be saved there."""
     query = request.query
     mime = request.content_type
+    if loaded_entry(hass) is not entry:
+        raise _RejectedError(HTTPStatus.NOT_FOUND, "not_loaded")
     if mime not in MEDIA_TYPES:
         raise _RejectedError(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "unsupported_type")
     if (request.content_length or 0) > MEDIA_TYPES[mime][3]:
@@ -130,7 +132,11 @@ async def _async_upload_key(
         raise _RejectedError(HTTPStatus.BAD_REQUEST, "invalid_recap") from err
     except PermissionDeniedError as err:
         raise _RejectedError(HTTPStatus.FORBIDDEN, "forbidden") from err
-    if await entry.runtime_data.jobs.async_get_recap(key) is None:
+    try:
+        recap = await entry.runtime_data.jobs.async_get_recap(key)
+    except PermissionDeniedError as err:
+        raise _RejectedError(HTTPStatus.FORBIDDEN, "forbidden") from err
+    if recap is None:
         raise _RejectedError(HTTPStatus.NOT_FOUND, "no_recap")
     return key
 
@@ -148,14 +154,20 @@ class MediaUploadView(HomeAssistantView):
         if (entry := loaded_entry(hass)) is None:
             return _error(HTTPStatus.NOT_FOUND, "not_loaded")
         try:
-            key = await _async_upload_key(hass, entry, user, request)
-            item = await entry.runtime_data.jobs.media.async_add(
-                key,
-                request.query.get("title", ""),
-                request.content_type,
-                await _async_read_capped(request, MEDIA_TYPES[request.content_type][3]),
-                names=request.query.get("names") == "1",
-            )
+            await _async_upload_key(hass, entry, user, request)
+            data = await _async_read_capped(request, MEDIA_TYPES[request.content_type][3])
+            jobs = entry.runtime_data.jobs
+            # A slow upload can outlive an opt-out or unload. Opt-out cleanup takes this lock
+            # too, so check again inside it: the file is refused, or saved in time to be erased.
+            async with jobs.publication_lock:
+                key = await _async_upload_key(hass, entry, user, request)
+                item = await jobs.media.async_add(
+                    key,
+                    request.query.get("title", ""),
+                    request.content_type,
+                    data,
+                    names=request.query.get("names") == "1",
+                )
         except _RejectedError as err:
             return _error(err.status, err.reason)
         except MediaRejectedError as err:
@@ -166,6 +178,8 @@ class MediaUploadView(HomeAssistantView):
                 else HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
                 err.reason,
             )
+        except OSError:
+            return _error(HTTPStatus.INSUFFICIENT_STORAGE, "storage_error")
         return web.json_response({"id": item.id, "url": media_url(item)})
 
 

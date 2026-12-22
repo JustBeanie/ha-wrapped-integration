@@ -181,8 +181,9 @@ class MediaLibrary:
             gone = [item for item in items if user_id is None or item.key.user_id == user_id]
             if not gone:
                 return
-            self._items = [item for item in items if item not in gone]
-            await self._store.async_save([item.as_dict() for item in self._items])
+            kept = [item for item in items if item not in gone]
+            await self._store.async_save([item.as_dict() for item in kept])
+            self._items = kept
             await self.hass.async_add_executor_job(self._delete, gone)
 
     async def async_remove(self) -> None:
