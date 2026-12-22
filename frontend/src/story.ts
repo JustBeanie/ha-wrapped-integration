@@ -151,6 +151,8 @@ export class WrappedStory extends LitElement {
   private _timer: ReturnType<typeof setTimeout> | undefined;
   private _hold: ReturnType<typeof setTimeout> | undefined;
   private _count = 0;
+  /** Focus sits in the card about to be replaced, so the story has to take it over. */
+  private _refocus = false;
   private _held = false;
   private _resume = false;
   private _down: { x: number; y: number } | undefined;
@@ -237,6 +239,10 @@ export class WrappedStory extends LitElement {
       this._staged = this._index;
       this._startEffects();
     }
+    if (changed.has("cards") || this._shown !== this._index)
+      this._refocus = Boolean(
+        this.shadowRoot?.activeElement?.closest(".surface"),
+      );
   }
   /**
    * Entrance effects for the card just shown: a blurred teaser before the personality
@@ -370,6 +376,10 @@ export class WrappedStory extends LitElement {
     }
   }
   protected override updated(changed: PropertyValues): void {
+    if (this._refocus) {
+      this._refocus = false;
+      this.focus({ preventScroll: true });
+    }
     if (PLAYBACK.some((name) => changed.has(name))) this._schedule();
     if (this._shown !== this._index) {
       this._shown = this._index;
