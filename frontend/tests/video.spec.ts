@@ -125,6 +125,18 @@ test("show names records them, and changing it asks for a new recording", async 
   ).toBeEnabled();
 });
 
+test("hidden names keep AI narration out of the video", async ({ page }) => {
+  await page.goto("/preview.html");
+  test.skip(!(await canRecord(page)), "This browser can't record a canvas.");
+  await openVideo(page, "/preview.html?ai");
+  await story(page).getByRole("button", { name: "Record video" }).click();
+  const video = story(page).locator("video");
+  await expect(video).toBeVisible({ timeout: 30_000 });
+  const alt = await video.getAttribute("aria-label");
+  expect(alt).toContain("A year of small moments, recorded by your home.");
+  expect(alt).not.toContain("Here is how");
+});
+
 test("cancelling stops the recording", async ({ page }) => {
   await page.goto("/preview.html");
   test.skip(!(await canRecord(page)), "This browser can't record a canvas.");
@@ -176,4 +188,46 @@ test("there is no video option where recording isn't possible", async ({
   await expect(
     story(page).getByRole("button", { name: "Export video" }),
   ).toHaveCount(0);
+});
+
+test("Safari and iOS web views record MP4, other browsers WebM", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  const picked = await page.evaluate(async (module) => {
+    const { videoType } = (await import(module)) as typeof Video;
+    // Playwright's WebKit builds may not offer it.
+    Object.defineProperty(HTMLCanvasElement.prototype, "captureStream", {
+      value: () => new MediaStream(),
+    });
+    const pick = (vendor: string, types: string[]): string | undefined => {
+      Object.defineProperty(navigator, "vendor", {
+        configurable: true,
+        value: vendor,
+      });
+      Object.defineProperty(window, "MediaRecorder", {
+        configurable: true,
+        value: {
+          isTypeSupported: (type: string) =>
+            types.includes(type.replace(/;.*$/, "")),
+        },
+      });
+      return videoType();
+    };
+    const both = ["video/webm", "video/mp4"];
+    return [
+      pick("Apple Computer, Inc.", both),
+      pick("Apple Computer, Inc.", ["video/webm"]),
+      pick("Google Inc.", both),
+      pick("", both),
+      pick("", ["video/mp4"]),
+    ];
+  }, VIDEO_MODULE);
+  expect(picked).toEqual([
+    "video/mp4;codecs=avc1",
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp9",
+    "video/mp4;codecs=avc1",
+  ]);
 });

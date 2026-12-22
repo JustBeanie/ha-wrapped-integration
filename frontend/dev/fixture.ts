@@ -194,9 +194,18 @@ const personalCards: StoryCard[] = [
 const params = new URLSearchParams(location.search);
 document.body.classList.toggle("dark", params.has("dark"));
 const calls: Record<string, unknown>[] = [];
-const listeners = new Set<
-  (event: { job?: Job; privacy_changed?: boolean }) => void
+// ?down: Home Assistant is up, but the integration has not loaded yet.
+let down = params.has("down");
+const notLoaded = (): Error =>
+  Object.assign(new Error("HA Wrapped is not set up."), { code: "not_loaded" });
+// Job subscriptions on the current socket, and whether Home Assistant's connection would
+// subscribe each one again by itself after a reconnect.
+const listeners = new Map<
+  (event: { job?: Job; privacy_changed?: boolean }) => void,
+  boolean
 >();
+const readyListeners = new Set<() => void>();
+let staleUnsubscribes = 0;
 const optedOut = new Set<string>();
 let privacyRevision = 0;
 let privacyFailure = false;
@@ -229,9 +238,7 @@ const publishJob = (job: Job, notify = true): void => {
   ]);
   jobs.set(key, { ...job });
   if (notify)
-    listeners.forEach((listener) => {
-      listener({ job: { ...job } });
-    });
+    for (const listener of listeners.keys()) listener({ job: { ...job } });
 };
 const lastJob = (): Job | undefined => [...jobs.values()].at(-1);
 const recap: Recap = {
@@ -295,6 +302,7 @@ const hass: HomeAssistant = {
   connection: {
     async sendMessagePromise<T>(message: Record<string, unknown>): Promise<T> {
       calls.push(message);
+      if (down) throw notLoaded();
       if (fail) throw new Error("Recorder unavailable. Try again.");
       if (message.type === "ha_wrapped/info")
         return {
@@ -322,9 +330,8 @@ const hass: HomeAssistant = {
         } else optedOut.delete(hass.user.id);
         privacyRevision++;
         staleRecaps = true;
-        listeners.forEach((listener) => {
+        for (const listener of listeners.keys())
           listener({ privacy_changed: true });
-        });
         return { opted_out: optedOut.has(hass.user.id) } as T;
       }
       if (message.type === "ha_wrapped/sources/get") {
@@ -401,9 +408,8 @@ const hass: HomeAssistant = {
         personalSources.set(owner, sources);
         privacyRevision++;
         staleRecaps = true;
-        listeners.forEach((listener) => {
+        for (const listener of listeners.keys())
           listener({ privacy_changed: true });
-        });
         return sources as T;
       }
       if (message.type === "ha_wrapped/recap/get") {
@@ -434,7 +440,8 @@ const hass: HomeAssistant = {
                 },
         };
         if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-        return result as T;
+        // Every answer is a new object, as it is over a real websocket.
+        return structuredClone(result) as T;
       }
       if (message.type === "ha_wrapped/narration/preview")
         return {
@@ -556,18 +563,27 @@ const hass: HomeAssistant = {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- mirror the HA generic subscription contract
     subscribeMessage<T>(
       callback: (event: T) => void,
+      _message: Record<string, unknown>,
+      options?: { resubscribe?: boolean },
     ): Promise<() => Promise<void>> {
+      if (down) return Promise.reject(notLoaded());
       const listener = (event: {
         job?: Job;
         privacy_changed?: boolean;
       }): void => {
         callback(event as T);
       };
-      listeners.add(listener);
+      listeners.set(listener, options?.resubscribe !== false);
       return Promise.resolve(() => {
-        listeners.delete(listener);
+        if (!listeners.delete(listener)) staleUnsubscribes++;
         return Promise.resolve();
       });
+    },
+    addEventListener(_type: "ready", listener: () => void): void {
+      readyListeners.add(listener);
+    },
+    removeEventListener(_type: "ready", listener: () => void): void {
+      readyListeners.delete(listener);
     },
   },
 };
@@ -607,6 +623,11 @@ declare global {
       delay: (ms: number) => void;
       fail: (value: boolean) => void;
       listeners: () => number;
+      /** Drop the socket and come back on the same connection object. */
+      reconnect: () => void;
+      down: (value: boolean) => void;
+      readyListeners: () => number;
+      staleUnsubscribes: () => number;
       config: (value: CardConfig) => void;
       sequence: () => number;
       privacyFail: (value: boolean) => void;
@@ -649,6 +670,16 @@ window.fixture = {
     fail = value;
   },
   listeners: () => listeners.size,
+  reconnect: () => {
+    for (const [listener, resubscribe] of [...listeners])
+      if (down || !resubscribe) listeners.delete(listener);
+    for (const listener of [...readyListeners]) listener();
+  },
+  down: (value) => {
+    down = value;
+  },
+  readyListeners: () => readyListeners.size,
+  staleUnsubscribes: () => staleUnsubscribes,
   config: (value) => {
     if ("setConfig" in element) element.setConfig(value);
   },

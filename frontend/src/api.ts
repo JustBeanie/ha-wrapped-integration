@@ -46,6 +46,7 @@ export const generate = async (
   return result.job;
 };
 
+/** One subscription on the current socket; live.ts subscribes again after a reconnect. */
 export const subscribeJobs = (
   hass: HomeAssistant,
   onJob: (job: Job) => void,
@@ -57,6 +58,7 @@ export const subscribeJobs = (
       if (event.job) onJob(event.job);
     },
     { type: "ha_wrapped/subscribe" },
+    { resubscribe: false },
   );
 
 export const cancelJob = async (
@@ -138,6 +140,18 @@ export const setNotifications = (
 /** The card a `#card=<id>` link asks to open at, if any; the story checks the id exists. */
 export const linkedCard = (hash: string): string | undefined =>
   new URLSearchParams(hash.replace(/^#/, "")).get("card") ?? undefined;
+
+/** The query that names a recap, for the panel's address and the media upload. */
+export const recapQuery = (
+  scope: Scope,
+  period: PeriodRequest,
+): URLSearchParams => {
+  const query = new URLSearchParams({ scope, year: String(period.year) });
+  if (period.month !== undefined) query.set("month", String(period.month));
+  if (period.start) query.set("start", period.start);
+  if (period.end) query.set("end", period.end);
+  return query;
+};
 
 /** A notification carries a period, never an owner or an authorization decision. */
 export const notificationRequest = (

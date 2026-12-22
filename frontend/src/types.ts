@@ -13,7 +13,11 @@ export interface HassConnection {
   subscribeMessage<T>(
     callback: (event: T) => void,
     message: Record<string, unknown>,
+    options?: { resubscribe?: boolean },
   ): Promise<() => Promise<void>>;
+  /** "ready" fires after every reconnect; the connection object stays the same. */
+  addEventListener(type: "ready", listener: () => void): void;
+  removeEventListener(type: "ready", listener: () => void): void;
 }
 
 export interface HomeAssistant {
@@ -151,6 +155,8 @@ export interface StoryCard {
   ai?: AiCopy;
   /** Set on the copy shown when AI narration is on. */
   narrated?: boolean;
+  /** The plain card behind that copy; AI text may name people, so hidden names use this. */
+  plain?: StoryCard;
   visual: string;
   headline: string;
   insight_id?: string;

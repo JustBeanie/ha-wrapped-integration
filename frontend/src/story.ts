@@ -58,6 +58,22 @@ const storedReadAloud = (): boolean => {
   }
 };
 const COUNT_MS = 900;
+/** The state that decides when the story advances; nothing else may restart the timer. */
+const PLAYBACK = [
+  "cards",
+  "suspended",
+  "controls",
+  "autoplay",
+  "reducedMotion",
+  "_systemReduced",
+  "_index",
+  "_playing",
+  "_teasing",
+  "_menu",
+  "_away",
+  "_guess",
+  "_reading",
+];
 
 /** A slider from zero to roughly three times the real value, on a round scale. */
 export function guessRange(value: number): {
@@ -98,6 +114,7 @@ export class WrappedStory extends LitElement {
     _guess: { state: true },
     _guessed: { state: true },
     _reading: { state: true },
+    _stale: { state: true },
   };
   static override styles = storyStyles;
   cards: StoryCard[] = [];
@@ -124,6 +141,8 @@ export class WrappedStory extends LitElement {
   private _utterance: SpeechSynthesisUtterance | undefined;
   /** Auto-advance that came due while a card was still being read. */
   private _afterSpeech: (() => void) | undefined;
+  /** A dialog's code could not be loaded, most likely because the page predates an update. */
+  private _stale = false;
   private _direction = 1;
   private _shown = -1;
   /** The card whose entrance effects (teaser, burst) were last set up. */
@@ -135,6 +154,8 @@ export class WrappedStory extends LitElement {
   private _timer: ReturnType<typeof setTimeout> | undefined;
   private _hold: ReturnType<typeof setTimeout> | undefined;
   private _count = 0;
+  /** Focus sits in the card about to be replaced, so the story has to take it over. */
+  private _refocus = false;
   private _held = false;
   private _resume = false;
   private _down: { x: number; y: number } | undefined;
@@ -197,11 +218,14 @@ export class WrappedStory extends LitElement {
     this._offscreen = false;
     clearTimeout(this._timer);
     clearTimeout(this._hold);
+    this._down = undefined;
     cancelAnimationFrame(this._count);
     this._playing = false;
     this._stopEffects();
   }
   protected override willUpdate(changed: PropertyValues<this>): void {
+    // The pressed card is about to be replaced; its release may never arrive.
+    if (changed.has("cards") || this._shown !== this._index) this._cancelPress();
     if (changed.has("cards")) {
       this._index = this._startIndex();
       this._playing = this.autoplay;
@@ -221,6 +245,10 @@ export class WrappedStory extends LitElement {
       this._staged = this._index;
       this._startEffects();
     }
+    if (changed.has("cards") || this._shown !== this._index)
+      this._refocus = Boolean(
+        this.shadowRoot?.activeElement?.closest(".surface"),
+      );
   }
   /**
    * Entrance effects for the card just shown: a blurred teaser before the personality
@@ -353,7 +381,20 @@ export class WrappedStory extends LitElement {
       // Storage may be unavailable (private mode); the choice lasts this visit.
     }
   }
-  protected override updated(): void {
+  protected override updated(changed: PropertyValues): void {
+    if (this._refocus) {
+      this._refocus = false;
+      this.focus({ preventScroll: true });
+    }
+    if (PLAYBACK.some((name) => changed.has(name))) this._schedule();
+    if (this._shown !== this._index) {
+      this._shown = this._index;
+      this._countUp();
+    }
+    this._narrate();
+  }
+  /** Time the next auto-advance from now, dropping any that was due. */
+  private _schedule(): void {
     clearTimeout(this._timer);
     this._afterSpeech = undefined;
     if (this._still || this.suspended || this._menu) this._playing = false;
@@ -377,11 +418,6 @@ export class WrappedStory extends LitElement {
         this._direction = 1;
         this._index = 0;
       }, ADVANCE_MS);
-    if (this._shown !== this._index) {
-      this._shown = this._index;
-      this._countUp();
-    }
-    this._narrate();
   }
   /** Count the headline number up from zero; the final text is always restored. */
   private _countUp(): void {
@@ -525,6 +561,7 @@ export class WrappedStory extends LitElement {
     if (next === this._index) return;
     this._direction = next > this._index ? 1 : -1;
     this._index = next;
+    this._stale = false;
     if (this._index === this.cards.length - 1 && !this.autoplay)
       this._playing = false;
   }
@@ -572,7 +609,7 @@ export class WrappedStory extends LitElement {
   };
   private _toggle(): void {
     if (this._still) return;
-    if (this._index === this.cards.length - 1) {
+    if (!this._playing && this._index === this.cards.length - 1) {
       this._direction = -1;
       this._index = 0;
     }
@@ -587,6 +624,17 @@ export class WrappedStory extends LitElement {
     return this.renderRoot.querySelector<WrappedStoryControls>(
       "ha-wrapped-story-controls",
     );
+  }
+  /** Load a dialog's code, or say what to do when it can't be loaded. */
+  private async _loaded(load: () => Promise<void>): Promise<boolean> {
+    this._stale = false;
+    try {
+      await load();
+      return true;
+    } catch {
+      this._stale = true;
+      return false;
+    }
   }
   private _openMenu(): void {
     this._menu = true;
@@ -609,6 +657,13 @@ export class WrappedStory extends LitElement {
         )
     )
       return;
+    // Capture the pointer, so a release outside the card still ends the press.
+    if (event.currentTarget instanceof Element)
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // The pointer is already gone.
+      }
     this._down = { x: event.clientX, y: event.clientY };
     this._held = false;
     this._resume = this._playing;
@@ -616,6 +671,13 @@ export class WrappedStory extends LitElement {
       this._held = true;
       this._playing = false;
     }, 250);
+  }
+  /** Drop a press without acting on it; playback paused by the hold carries on. */
+  private _cancelPress(): void {
+    clearTimeout(this._hold);
+    if (!this._down) return;
+    this._down = undefined;
+    if (this._held) this._playing = this._resume;
   }
   private _pointerUp(event: PointerEvent): void {
     clearTimeout(this._hold);
@@ -674,9 +736,7 @@ export class WrappedStory extends LitElement {
         this._pointerUp(e);
       }}
       @pointercancel=${() => {
-        clearTimeout(this._hold);
-        this._down = undefined;
-        this._playing = this._resume;
+        this._cancelPress();
       }}
     >
       <div class="glow a" aria-hidden="true"></div>
@@ -780,6 +840,11 @@ export class WrappedStory extends LitElement {
       </div>
       ${keyed(this._index, this._surface(card))}
       ${this.controls === "none" ? nothing : this._controls(card)}
+      ${this._stale
+        ? html`<p class="stale" role="alert">
+            This couldn’t be opened. Reload the page and try again.
+          </p>`
+        : nothing}
       <ha-wrapped-video
         .cards=${this.cards}
         .save=${this.saveMedia}
@@ -818,7 +883,7 @@ export class WrappedStory extends LitElement {
         this._menu = false;
         // The dialog hands focus back to "More options", which stays visible.
         this._controlsElement?.focusMore();
-        await loadShareDialog();
+        if (!(await this._loaded(loadShareDialog))) return;
         const dialog =
           this.renderRoot.querySelector<WrappedShare>("ha-wrapped-share");
         await dialog?.open(card);
@@ -827,7 +892,7 @@ export class WrappedStory extends LitElement {
         this._playing = false;
         this._menu = false;
         this._controlsElement?.focusMore();
-        await loadVideoDialog();
+        if (!(await this._loaded(loadVideoDialog))) return;
         await this.renderRoot
           .querySelector<WrappedVideo>("ha-wrapped-video")
           ?.open();
