@@ -46,6 +46,7 @@ export const generate = async (
   return result.job;
 };
 
+/** One subscription on the current socket; live.ts subscribes again after a reconnect. */
 export const subscribeJobs = (
   hass: HomeAssistant,
   onJob: (job: Job) => void,
@@ -57,6 +58,7 @@ export const subscribeJobs = (
       if (event.job) onJob(event.job);
     },
     { type: "ha_wrapped/subscribe" },
+    { resubscribe: false },
   );
 
 export const cancelJob = async (

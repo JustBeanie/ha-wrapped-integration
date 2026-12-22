@@ -13,7 +13,11 @@ export interface HassConnection {
   subscribeMessage<T>(
     callback: (event: T) => void,
     message: Record<string, unknown>,
+    options?: { resubscribe?: boolean },
   ): Promise<() => Promise<void>>;
+  /** "ready" fires after every reconnect; the connection object stays the same. */
+  addEventListener(type: "ready", listener: () => void): void;
+  removeEventListener(type: "ready", listener: () => void): void;
 }
 
 export interface HomeAssistant {

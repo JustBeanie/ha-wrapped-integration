@@ -9,9 +9,9 @@ import {
   getNarrationPreview,
   getStatus,
   periodLabel,
-  subscribeJobs,
   setOptOut,
 } from "./api.js";
+import { followJobs } from "./live.js";
 import { brand } from "./styles.js";
 import "./sources.js";
 import "./notifications.js";
@@ -273,7 +273,7 @@ export class WrappedPanel extends LitElement {
   private _requestedOptOut = false;
   private _owner = "";
   private _connection: HomeAssistant["connection"] | undefined;
-  private _unsubscribe: Promise<() => Promise<void>> | undefined;
+  private _stopJobs: (() => void) | undefined;
   private _statusEpoch = 0;
   override connectedCallback(): void {
     super.connectedCallback();
@@ -291,8 +291,8 @@ export class WrappedPanel extends LitElement {
     window.removeEventListener("hashchange", this._hashChanged);
     window.removeEventListener("location-changed", this._navigated);
     window.removeEventListener("popstate", this._navigated);
-    void this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
-    this._unsubscribe = undefined;
+    this._stopJobs?.();
+    this._stopJobs = undefined;
     this._connection = undefined;
     this._statusEpoch++;
   }
@@ -320,37 +320,45 @@ export class WrappedPanel extends LitElement {
       this.isConnected &&
       this.hass?.connection === hass.connection &&
       this.hass.user.id === owner;
-    void getInfo(hass)
-      .then((info) => {
-        if (
-          this.hass?.user.id !== owner ||
-          this.hass.connection !== hass.connection ||
-          !this.isConnected
-        )
-          return;
-        this._info = info;
-        this._select(info);
-        if (info.is_admin) void this._refreshStatus();
-      })
-      .catch((err: unknown) => {
-        if (this.hass?.user.id === owner) this._error = errorMessage(err);
-      });
-    void this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
-    this._unsubscribe = subscribeJobs(
-      hass,
-      () => {
+    void this._loadInfo(hass);
+    this._stopJobs?.();
+    this._stopJobs = followJobs(hass, {
+      job: () => {
         if (!current()) return;
         if (this._view === "status" && this._info?.is_admin)
           void this._refreshStatus();
       },
-      () => {
+      privacy: () => {
         if (!current()) return;
         void this._refreshPrivacy();
       },
-    );
-    this._unsubscribe.catch((err: unknown) => {
-      if (current()) this._error = errorMessage(err);
+      live: () => {
+        if (!current()) return;
+        this._error = "";
+        void this._loadInfo(hass);
+      },
+      failed: (err) => {
+        if (current()) this._error = errorMessage(err);
+      },
     });
+  }
+  /** Load what this user may see. Later calls keep the recap the user is looking at. */
+  private async _loadInfo(hass: HomeAssistant): Promise<void> {
+    const current = (): boolean =>
+      this.isConnected &&
+      this.hass?.connection === hass.connection &&
+      this.hass.user.id === hass.user.id;
+    try {
+      const info = await getInfo(hass);
+      if (!current()) return;
+      const first = !this._info;
+      this._info = info;
+      if (first) this._select(info);
+      if (info.is_admin && (first || this._view === "status"))
+        void this._refreshStatus();
+    } catch (err) {
+      if (current()) this._error = errorMessage(err);
+    }
   }
   /** Pick the recap the address names, or the default one. */
   private _select(info: WrappedInfo): void {
