@@ -337,9 +337,9 @@ order, and their copy never contains a device, area or person name.
 | --- | --- | --- |
 | Home | 100 Automations (`automations_100`) | `automation_runs` ≥ 100 |
 | Home | 1,000 Automations (`automations_1000`) | `automation_runs` ≥ 1,000; replaces the 100 tier |
-| Home | 30-Day Streak (`steady_30`) | `automation_steadiest` ≥ 30: one automation triggered on at least 30 local days (not necessarily consecutive) |
+| Home | 30-Day Streak (`steady_30`) | `automation_streak` ≥ 30: one automation triggered on at least 30 consecutive local days |
 | Home | Million Changes (`changes_1m`) | `total_changes` ≥ 1,000,000 |
-| Home | Half Self-Sufficient (`self_sufficient_50`) | `self_sufficiency` ≥ 50% |
+| Home | Half Self-Sufficient (`self_sufficient_50`) | `self_sufficiency` ≥ 50% with at least 90% hourly coverage |
 | Home | 100 Cleans (`vacuum_100`) | `vacuum_runs` ≥ 100 |
 | Home | Backed Up (`backups_12`) | `backups_taken` ≥ 12 |
 | Personal | 1,000 Actions (`actions_1000`) | `my_actions` ≥ 1,000 |
