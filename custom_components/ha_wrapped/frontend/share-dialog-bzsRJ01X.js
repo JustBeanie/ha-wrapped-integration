@@ -1,4 +1,4 @@
-import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as s, o as c, p as l, r as u, s as d } from "./core-DTXczyqC.js";
+import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as s, o as c, p as l, r as u, s as d } from "./core-6DDBg3iP.js";
 // src/share.ts
 var f = 1080, p = 1350, m = {
 	activity: "An activity insight",
@@ -18,31 +18,31 @@ var f = 1080, p = 1350, m = {
 	value: e.value
 }] : []) : [];
 function g(n, r, o, s = []) {
-	let l = h(n.fact?.details.ranking), f = n.visual === "zone_list", p = f || !n.data && l.length > 0, g = f && l.length ? l : n.data ? h(n.data) : p ? l : h(n.fact?.details.monthly), _ = {
+	let l = r ? n : n.plain ?? n, f = h(n.fact?.details.ranking), p = n.visual === "zone_list", g = p || !n.data && f.length > 0, _ = p && f.length ? f : n.data ? h(n.data) : g ? f : h(n.fact?.details.monthly), v = {
 		value: n.fact ? t(n, o) : "",
 		unit: n.fact ? d(n) : "",
 		context: n.visual === "comparison" && typeof n.fact?.details.minimum == "number" ? `Low ${a(n.fact.details.minimum, o)} ${d(n)} · High ${t(n, o)} ${d(n)}` : c(n),
-		ranked: p,
+		ranked: g,
 		world: e(n),
 		kicker: n.visual === "archetype" ? u(s) : "",
 		giant: i(n),
 		fun: n.fun && !n.narrated ? n.fun : "",
-		subline: n.subline && !n.fact ? n.subline : "",
+		subline: l.subline && !n.fact ? l.subline : "",
 		traits: n.traits ?? []
 	};
 	if (r || !n.fact) return {
-		..._,
-		headline: n.headline,
-		rows: g
+		...v,
+		headline: l.headline,
+		rows: _
 	};
-	let v = n.share;
+	let y = n.share;
 	return {
-		..._,
-		headline: v?.headline ?? m[n.category ?? ""] ?? "An insight from this year",
-		rows: p ? g.map((e, t) => ({
-			label: v?.rows[t] ?? `${f ? "Place" : "Item"} ${String(t + 1)}`,
+		...v,
+		headline: y?.headline ?? m[n.category ?? ""] ?? "An insight from this year",
+		rows: g ? _.map((e, t) => ({
+			label: y?.rows[t] ?? `${p ? "Place" : "Item"} ${String(t + 1)}`,
 			value: e.value
-		})) : g
+		})) : _
 	};
 }
 var _ = "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif", v = _, y = [

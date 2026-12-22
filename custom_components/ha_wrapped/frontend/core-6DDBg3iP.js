@@ -531,7 +531,7 @@ var Fe = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/info" }), Ie
 	...n
 })).job, Re = (e, t, n = () => void 0) => e.connection.subscribeMessage((e) => {
 	e.privacy_changed && n(), e.job && t(e.job);
-}, { type: "ha_wrapped/subscribe" }), ze = async (e, t) => (await e.connection.sendMessagePromise({
+}, { type: "ha_wrapped/subscribe" }, { resubscribe: !1 }), ze = async (e, t) => (await e.connection.sendMessagePromise({
 	type: "ha_wrapped/cancel",
 	job_id: t.job_id,
 	scope: t.scope,
@@ -542,16 +542,22 @@ var Fe = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/info" }), Ie
 		start: t.start,
 		end: t.end
 	} : {}
-})).cancel_requested, M = (e, t) => e?.job_id === t.job_id && (e.finished !== null || e.progress > t.progress || e.cancel_requested && !t.cancel_requested || !e.can_cancel && t.can_cancel) ? e : t, Be = (e, t) => e.connection.sendMessagePromise({
+})).cancel_requested, Be = (e, t) => e?.job_id === t.job_id && (e.finished !== null || e.progress > t.progress || e.cancel_requested && !t.cancel_requested || !e.can_cancel && t.can_cancel) ? e : t, Ve = (e, t) => e.connection.sendMessagePromise({
 	type: "ha_wrapped/privacy/set",
 	opted_out: t
-}), N = (e) => typeof e == "object" && e && "message" in e ? String(e.message) : "Wrapped could not load. Check the connection and try again.", Ve = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/sources/get" }), He = (e, t) => e.connection.sendMessagePromise({
+}), M = (e) => typeof e == "object" && e && "message" in e ? String(e.message) : "Wrapped could not load. Check the connection and try again.", He = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/sources/get" }), Ue = (e, t) => e.connection.sendMessagePromise({
 	type: "ha_wrapped/sources/set",
 	...t
-}), Ue = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/status" }), We = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/notifications/get" }), Ge = (e, t) => e.connection.sendMessagePromise({
+}), We = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/status" }), Ge = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/notifications/get" }), Ke = (e, t) => e.connection.sendMessagePromise({
 	type: "ha_wrapped/notifications/set",
 	targets: t
-}), Ke = (e) => new URLSearchParams(e.replace(/^#/, "")).get("card") ?? void 0, qe = (e, t) => {
+}), qe = (e) => new URLSearchParams(e.replace(/^#/, "")).get("card") ?? void 0, Je = (e, t) => {
+	let n = new URLSearchParams({
+		scope: e,
+		year: String(t.year)
+	});
+	return t.month !== void 0 && n.set("month", String(t.month)), t.start && n.set("start", t.start), t.end && n.set("end", t.end), n;
+}, Ye = (e, t) => {
 	let n = new URLSearchParams(e), r = n.get("scope"), i = n.get("year") ?? "", a = Number(i);
 	if (r !== "home" && r !== "user" || !/^\d{4}$/.test(i) || a < 2e3 || a > (/* @__PURE__ */ new Date()).getFullYear()) return null;
 	let o = { year: a }, s = n.get("month"), c = n.get("start"), l = n.get("end");
@@ -567,7 +573,7 @@ var Fe = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/info" }), Ie
 		scope: r === "home" && !t.can_view_home ? "user" : r,
 		request: o
 	};
-}, Je = (e, t) => e.year === t.year && e.month === t.month && e.start === t.start && e.end === t.end, P = (e, t = "en") => {
+}, Xe = (e, t) => e.year === t.year && e.month === t.month && e.start === t.start && e.end === t.end, N = (e, t = "en") => {
 	if (e.start && e.end) {
 		let n = /* @__PURE__ */ new Date(`${e.end}T00:00:00Z`);
 		n.setUTCDate(n.getUTCDate() - 1);
@@ -581,11 +587,50 @@ var Fe = (e) => e.connection.sendMessagePromise({ type: "ha_wrapped/info" }), Ie
 		month: "long",
 		year: "numeric"
 	}) : String(e.year);
-}, Ye = (e, t, n) => e.connection.sendMessagePromise({
+}, Ze = (e, t, n) => e.connection.sendMessagePromise({
 	type: "ha_wrapped/narration/preview",
 	scope: t,
 	...n
-}), F = o`
+}), Qe = [
+	1,
+	2,
+	4,
+	8,
+	15,
+	30,
+	30,
+	30,
+	30,
+	30
+].map((e) => e * 1e3), $e = 3, et = (e) => typeof e == "object" && e && "code" in e ? e.code : e;
+function P(e, t) {
+	let { connection: n } = e, r = 0, i = 0, a = !1, o, s, c = (e) => {
+		e().catch(() => void 0);
+	}, l = () => {
+		let n = r;
+		Re(e, (e) => {
+			n === r && t.job(e);
+		}, () => {
+			n === r && t.privacy();
+		}).then((e) => {
+			n === r ? (s = e, i = 0, a && t.live(), a = !1) : c(e);
+		}, (e) => {
+			if (n !== r) return;
+			a = !0;
+			let s = et(e);
+			if (s === $e) return;
+			let c = s === "not_loaded" || s === "unknown_command" ? Qe[i++] : void 0;
+			c === void 0 ? t.failed(e) : o = setTimeout(l, c);
+		});
+	}, u = () => {
+		r++, clearTimeout(o), s = void 0, i = 0, a = !0, l();
+	};
+	return n.addEventListener("ready", u), l(), () => {
+		r++, clearTimeout(o), n.removeEventListener("ready", u), s && c(s), s = void 0;
+	};
+}
+// src/styles.ts
+var F = o`
   :host {
     --wrapped-ink: #14213d;
     --wrapped-cream: #fff6e9;
@@ -663,7 +708,7 @@ o`
   }
 `;
 // src/card.ts
-var Xe = class extends j {
+var tt = class extends j {
 	constructor(...e) {
 		super(...e), this._config = {
 			type: "custom:ha-wrapped-card",
@@ -691,13 +736,32 @@ var Xe = class extends j {
         color: var(--error-color, #b00020);
         padding: 16px;
       }
+      button {
+        font: inherit;
+        border: 1px solid var(--divider-color, #a1a7b2);
+        border-radius: 8px;
+        background: var(--card-background-color, #fff);
+        color: var(--primary-text-color, #14213d);
+        padding: 11px 16px;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--wrapped-knot);
+        outline-offset: 3px;
+      }
+      @media (forced-colors: active) {
+        button:focus-visible {
+          outline-color: Highlight;
+        }
+      }
     `];
 	}
 	connectedCallback() {
 		super.connectedCallback(), this._connection || this.requestUpdate();
 	}
 	disconnectedCallback() {
-		super.disconnectedCallback(), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._owner = "", this._connection = void 0;
+		super.disconnectedCallback(), this._stopJobs?.(), this._stopJobs = void 0, this._owner = "", this._connection = void 0;
 	}
 	static getStubConfig() {
 		return {
@@ -707,7 +771,7 @@ var Xe = class extends j {
 		};
 	}
 	static async getConfigElement() {
-		let { WrappedCardEditor: e } = await import("./card-editor-yyfEjS4I.js");
+		let { WrappedCardEditor: e } = await import("./card-editor-BJwwSRgf.js");
 		return customElements.get("ha-wrapped-card-editor") || customElements.define("ha-wrapped-card-editor", e), document.createElement("ha-wrapped-card-editor");
 	}
 	setConfig(e) {
@@ -726,24 +790,40 @@ var Xe = class extends j {
 	}
 	willUpdate() {
 		let e = this.hass;
-		!e || this._owner === e.user.id && this._connection === e.connection || (this._owner = e.user.id, this._connection = e.connection, this._info = null, this._error = "", this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = Re(e, () => void 0, () => {
-			this._info = null, this._refreshInfo(e);
-		}), this._unsubscribe.catch((e) => {
-			this._error = N(e);
+		!e || this._owner === e.user.id && this._connection === e.connection || (this._owner = e.user.id, this._connection = e.connection, this._info = null, this._error = "", this._stopJobs?.(), this._stopJobs = P(e, {
+			job: () => void 0,
+			privacy: () => {
+				this._info = null, this._refreshInfo(e);
+			},
+			live: () => {
+				this._refreshInfo(e);
+			},
+			failed: (e) => {
+				this._error = M(e);
+			}
 		}), this._refreshInfo(e));
 	}
 	async _refreshInfo(e) {
 		await Fe(e).then((t) => {
-			this.hass?.user.id === e.user.id && this.hass.connection === e.connection && this.isConnected && (this._info = t);
+			this.hass?.user.id === e.user.id && this.hass.connection === e.connection && this.isConnected && (this._info = t, this._error = "");
 		}).catch((t) => {
-			this.hass?.user.id === e.user.id && this.hass.connection === e.connection && (this._error = N(t));
+			this.hass?.user.id === e.user.id && this.hass.connection === e.connection && (this._error = M(t));
 		});
 	}
 	render() {
-		if (this._error) return C`<ha-card
-        ><p class="error" role="alert">${this._error}</p></ha-card
-      >`;
 		let e = this._info;
+		if (this._error && !e) return C`<ha-card
+        ><p class="error" role="alert">
+          ${this._error}
+          <button
+            @click=${() => {
+			this._connection = void 0, this._error = "", this.requestUpdate();
+		}}
+          >
+            Retry
+          </button>
+        </p></ha-card
+      >`;
 		if (!this.hass || !e) return C`<ha-card
         ><p class="body" role="status">Loading Wrapped…</p></ha-card
       >`;
@@ -787,10 +867,10 @@ var Xe = class extends j {
 	update(e, t) {
 		return this.render(...t);
 	}
-}, { I: Ze } = Me, Qe = (e) => e.strings === void 0, $e = {}, et = (e, t = $e) => e._$AH = t, z = L(class extends R {
+}, { I: nt } = Me, rt = (e) => e.strings === void 0, it = {}, at = (e, t = it) => e._$AH = t, z = L(class extends R {
 	constructor(e) {
 		if (super(e), e.type !== I.PROPERTY && e.type !== I.ATTRIBUTE && e.type !== I.BOOLEAN_ATTRIBUTE) throw Error("The `live` directive is not allowed on child or event bindings");
-		if (!Qe(e)) throw Error("`live` bindings can only contain a single expression");
+		if (!rt(e)) throw Error("`live` bindings can only contain a single expression");
 	}
 	render(e) {
 		return e;
@@ -803,9 +883,9 @@ var Xe = class extends j {
 		} else if (e.type === I.BOOLEAN_ATTRIBUTE) {
 			if (!!t === n.hasAttribute(r)) return T;
 		} else if (e.type === I.ATTRIBUTE && n.getAttribute(r) === t + "") return T;
-		return et(e), t;
+		return at(e), t;
 	}
-}), tt = class extends j {
+}), ot = class extends j {
 	constructor(...e) {
 		super(...e), this.enabled = !0, this.revision = 0, this._data = null, this._loading = !0, this._saving = !1, this._error = "", this._note = "", this._wanted = null, this._retry = null, this._owner = "", this._revision = -1, this._enabled = !0, this._epoch = 0;
 	}
@@ -900,10 +980,10 @@ var Xe = class extends j {
 		let t = ++this._epoch;
 		this._loading = !0, this._error = "";
 		try {
-			let n = await Ve(e);
+			let n = await He(e);
 			t === this._epoch && this.isConnected && (this._data = n);
 		} catch (e) {
-			t === this._epoch && (this._error = N(e));
+			t === this._epoch && (this._error = M(e));
 		} finally {
 			t === this._epoch && (this._loading = !1);
 		}
@@ -914,7 +994,7 @@ var Xe = class extends j {
 		let n = this._epoch;
 		this._saving = !0, this._wanted = e, this._retry = null, this._error = this._note = "";
 		try {
-			let r = await He(t, e);
+			let r = await Ue(t, e);
 			if (n !== this._epoch || !this.isConnected) return;
 			this._data = {
 				...this._data,
@@ -922,7 +1002,7 @@ var Xe = class extends j {
 			}, this._note = "Your sources were saved. Regenerate your recap to use them.";
 		} catch (t) {
 			if (n !== this._epoch) return;
-			this._error = N(t), this._retry = e;
+			this._error = M(t), this._retry = e;
 		} finally {
 			n === this._epoch && (this._saving = !1, this._wanted = null);
 		}
@@ -1004,9 +1084,9 @@ var Xe = class extends j {
               </button>` : E}`;
 	}
 };
-customElements.define("ha-wrapped-sources", tt);
+customElements.define("ha-wrapped-sources", ot);
 // src/notifications.ts
-var nt = class extends j {
+var st = class extends j {
 	constructor(...e) {
 		super(...e), this.enabled = !0, this.revision = 0, this._data = null, this._loading = !0, this._saving = !1, this._error = "", this._note = "", this._wanted = null, this._retry = null, this._owner = "", this._revision = -1, this._enabled = !0, this._epoch = 0;
 	}
@@ -1023,7 +1103,7 @@ var nt = class extends j {
 		};
 	}
 	static {
-		this.styles = [tt.styles, o`
+		this.styles = [ot.styles, o`
       input[aria-disabled="true"] {
         opacity: 0.5;
         cursor: progress;
@@ -1043,10 +1123,10 @@ var nt = class extends j {
 		let t = ++this._epoch;
 		this._loading = !0, this._error = "";
 		try {
-			let n = await We(e);
+			let n = await Ge(e);
 			t === this._epoch && this.isConnected && (this._data = n);
 		} catch (e) {
-			t === this._epoch && (this._error = N(e));
+			t === this._epoch && (this._error = M(e));
 		} finally {
 			t === this._epoch && (this._loading = !1);
 		}
@@ -1057,7 +1137,7 @@ var nt = class extends j {
 		let n = this._epoch;
 		this._saving = !0, this._wanted = e, this._retry = null, this._error = this._note = "";
 		try {
-			let r = await Ge(t, e);
+			let r = await Ke(t, e);
 			if (n !== this._epoch || !this.isConnected) return;
 			this._data = {
 				...this._data,
@@ -1065,7 +1145,7 @@ var nt = class extends j {
 			}, this._note = r.targets.length ? "Ready notifications are on for your selected devices." : "Ready notifications are off.";
 		} catch (t) {
 			if (n !== this._epoch) return;
-			this._error = N(t), this._retry = e;
+			this._error = M(t), this._retry = e;
 		} finally {
 			n === this._epoch && (this._saving = !1, this._wanted = null);
 		}
@@ -1117,19 +1197,24 @@ var nt = class extends j {
               </button>` : E}`;
 	}
 };
-customElements.get("ha-wrapped-notifications") || customElements.define("ha-wrapped-notifications", nt);
+customElements.get("ha-wrapped-notifications") || customElements.define("ha-wrapped-notifications", st);
 // src/panel.ts
-var rt = {
+var ct = {
 	ok: "AI copy accepted for every card",
 	partial: "AI copy accepted for some cards",
 	fallback: "every AI card failed the checks, so the plain copy is shown",
 	timeout: "the AI Task entity timed out, so the plain copy is shown",
 	error: "the AI Task entity returned an error, so the plain copy is shown",
 	unavailable: "the AI Task entity was unavailable, so the plain copy is shown"
-}, it = class extends j {
+}, lt = () => window.location.pathname.split("/")[1] ?? "", ut = class extends j {
 	constructor(...e) {
-		super(...e), this.narrow = !1, this._info = null, this._error = "", this._scope = "home", this._year = (/* @__PURE__ */ new Date()).getFullYear(), this._kind = "year", this._month = 1, this._start = "2025-01-01", this._end = "2025-12-31", this._view = "story", this._recap = null, this._status = null, this._preview = null, this._savingPrivacy = !1, this._privacyNote = "", this._retryPrivacy = !1, this._privacyError = "", this._card = Ke(window.location.hash), this._hashChanged = () => {
-			this._card = Ke(window.location.hash);
+		super(...e), this.narrow = !1, this._info = null, this._error = "", this._scope = "home", this._year = (/* @__PURE__ */ new Date()).getFullYear(), this._kind = "year", this._month = 1, this._start = "2025-01-01", this._end = "2025-12-31", this._view = "story", this._recap = null, this._status = null, this._preview = null, this._savingPrivacy = !1, this._privacyNote = "", this._retryPrivacy = !1, this._privacyError = "", this._card = qe(window.location.hash), this._hashChanged = () => {
+			this._card = qe(window.location.hash);
+		}, this._path = "", this._search = "", this._navigated = (e) => {
+			if (lt() !== this._path) return;
+			this._hashChanged();
+			let { search: t } = window.location, n = this._info;
+			(t !== this._search || e.type !== "popstate" && n && Ye(t, n)) && (this._search = t, n && this._select(n));
 		}, this._requestedOptOut = !1, this._owner = "", this._statusEpoch = 0;
 	}
 	static {
@@ -1323,38 +1408,56 @@ var rt = {
     `];
 	}
 	connectedCallback() {
-		super.connectedCallback(), this._hashChanged(), window.addEventListener("hashchange", this._hashChanged), this._connection || this.requestUpdate();
+		super.connectedCallback(), this._hashChanged(), this._path = lt(), this._search = window.location.search, window.addEventListener("hashchange", this._hashChanged), window.addEventListener("location-changed", this._navigated), window.addEventListener("popstate", this._navigated), this._connection || this.requestUpdate();
 	}
 	disconnectedCallback() {
-		super.disconnectedCallback(), window.removeEventListener("hashchange", this._hashChanged), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._connection = void 0, this._statusEpoch++;
+		super.disconnectedCallback(), window.removeEventListener("hashchange", this._hashChanged), window.removeEventListener("location-changed", this._navigated), window.removeEventListener("popstate", this._navigated), this._stopJobs?.(), this._stopJobs = void 0, this._connection = void 0, this._statusEpoch++;
 	}
 	willUpdate() {
 		let e = this.hass;
 		if (!e || this._owner === e.user.id && this._connection === e.connection) return;
 		this._owner = e.user.id, this._statusEpoch++, this._connection = e.connection, this._info = null, this._recap = null, this._status = null, this._savingPrivacy = !1, this._privacyNote = "", this._retryPrivacy = !1, this._requestedOptOut = !1, this._privacyError = "", this._error = "";
 		let t = e.user.id, n = () => this.isConnected && this.hass?.connection === e.connection && this.hass.user.id === t;
-		Fe(e).then((n) => {
-			if (this.hass?.user.id !== t || this.hass.connection !== e.connection || !this.isConnected) return;
-			this._info = n, this._year = n.default_year, this._scope = n.can_view_home ? "home" : "user", this._start = `${String(n.default_year)}-01-01`, this._end = `${String(n.default_year)}-12-31`;
-			let r = qe(window.location.search, n);
-			if (r) {
-				if (this._scope = r.scope, this._year = r.request.year, r.request.month !== void 0) this._kind = "month", this._month = r.request.month;
-				else if (r.request.start && r.request.end) {
-					this._kind = "custom", this._start = r.request.start;
-					let e = /* @__PURE__ */ new Date(`${r.request.end}T00:00:00Z`);
-					e.setUTCDate(e.getUTCDate() - 1), this._end = e.toISOString().slice(0, 10);
-				} else this._kind = "year";
+		this._loadInfo(e), this._stopJobs?.(), this._stopJobs = P(e, {
+			job: () => {
+				n() && this._view === "status" && this._info?.is_admin && this._refreshStatus();
+			},
+			privacy: () => {
+				n() && this._refreshPrivacy();
+			},
+			live: () => {
+				n() && (this._error = "", this._loadInfo(e));
+			},
+			failed: (e) => {
+				n() && (this._error = M(e));
 			}
-			n.is_admin && this._refreshStatus();
-		}).catch((e) => {
-			this.hass?.user.id === t && (this._error = N(e));
-		}), this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = Re(e, () => {
-			n() && this._view === "status" && this._info?.is_admin && this._refreshStatus();
-		}, () => {
-			n() && this._refreshPrivacy();
-		}), this._unsubscribe.catch((e) => {
-			n() && (this._error = N(e));
 		});
+	}
+	async _loadInfo(e) {
+		let t = () => this.isConnected && this.hass?.connection === e.connection && this.hass.user.id === e.user.id;
+		try {
+			let n = await Fe(e);
+			if (!t()) return;
+			let r = !this._info;
+			this._info = n, r && this._select(n), n.is_admin && (r || this._view === "status") && this._refreshStatus();
+		} catch (e) {
+			t() && (this._error = M(e));
+		}
+	}
+	_select(e) {
+		let t = JSON.stringify([this._scope, this._period()]);
+		this._kind = "year", this._year = e.default_year, this._scope = e.can_view_home ? "home" : "user", this._start = `${String(e.default_year)}-01-01`, this._end = `${String(e.default_year)}-12-31`;
+		let n = Ye(window.location.search, e);
+		if (n) {
+			if (this._scope = n.scope, this._year = n.request.year, n.request.month !== void 0) this._kind = "month", this._month = n.request.month;
+			else if (n.request.start && n.request.end) {
+				this._kind = "custom", this._start = n.request.start;
+				let e = /* @__PURE__ */ new Date(`${n.request.end}T00:00:00Z`);
+				e.setUTCDate(e.getUTCDate() - 1), this._end = e.toISOString().slice(0, 10);
+			}
+			this._view = "story";
+		}
+		JSON.stringify([this._scope, this._period()]) !== t && (this._recap = null);
 	}
 	async _refreshPrivacy() {
 		let e = this.hass;
@@ -1364,7 +1467,7 @@ var rt = {
 				let t = await Fe(e);
 				this.hass?.user.id === e.user.id && this.hass.connection === e.connection && this.isConnected && (this._info = t);
 			} catch (t) {
-				this.hass?.connection === e.connection && (this._error = N(t));
+				this.hass?.connection === e.connection && (this._error = M(t));
 			}
 		}
 	}
@@ -1376,9 +1479,9 @@ var rt = {
 		if (t && !this._savingPrivacy) {
 			this._requestedOptOut = e, this._savingPrivacy = !0, this._privacyNote = "", this._retryPrivacy = !1, this._error = "", this._privacyError = "";
 			try {
-				await Be(t, e), this.hass?.user.id === t.user.id && this.hass.connection === t.connection && (this._privacyNote = "Your preference was saved.");
+				await Ve(t, e), this.hass?.user.id === t.user.id && this.hass.connection === t.connection && (this._privacyNote = "Your preference was saved.");
 			} catch (e) {
-				this.hass?.user.id === t.user.id && this.hass.connection === t.connection && (this._privacyError = N(e), this._retryPrivacy = !0);
+				this.hass?.user.id === t.user.id && this.hass.connection === t.connection && (this._privacyError = M(e), this._retryPrivacy = !0);
 			} finally {
 				this.hass?.user.id === t.user.id && this.hass.connection === t.connection && (await this._refreshPrivacy(), this._savingPrivacy = !1);
 			}
@@ -1449,12 +1552,12 @@ var rt = {
 		if (!e || !this._info?.is_admin) return;
 		let t = e.user.id, n = ++this._statusEpoch, r = () => this.isConnected && this._statusEpoch === n && this.hass?.connection === e.connection && this.hass.user.id === t && !!this._info?.is_admin;
 		try {
-			let t = await Ue(e);
+			let t = await We(e);
 			r() && (this._status = t);
-			let n = this._period(), i = n ? await Ye(e, this._scope, n) : null;
+			let n = this._period(), i = n ? await Ze(e, this._scope, n) : null;
 			r() && (this._preview = i);
 		} catch (e) {
-			r() && (this._error = N(e));
+			r() && (this._error = M(e));
 		}
 	}
 	async _regenerate() {
@@ -1462,7 +1565,7 @@ var rt = {
 		if (this.hass && e && this._info?.is_admin) try {
 			await Le(this.hass, this._scope, e), await this._refreshStatus();
 		} catch (e) {
-			this._error = N(e);
+			this._error = M(e);
 		}
 	}
 	_adminStatus() {
@@ -1485,11 +1588,11 @@ var rt = {
         Regenerate selected recap
       </button>
       ${t?.jobs.map((e) => C`<section
-            aria-label=${`${e.scope === "home" ? "Home" : "Personal"} ${P(e, this.hass?.language)} generation`}
+            aria-label=${`${e.scope === "home" ? "Home" : "Personal"} ${N(e, this.hass?.language)} generation`}
           >
             <h2>
               ${e.scope === "home" ? "Home" : "Personal"}
-              ${P(e, this.hass?.language)}
+              ${N(e, this.hass?.language)}
             </h2>
             <ha-wrapped-job-controls
               .hass=${this.hass}
@@ -1557,7 +1660,7 @@ var rt = {
 		let t = this._preview, n = e?.narration;
 		return t?.enabled ? C`${n ? C`<p>
             This version's narration:
-            ${rt[n.status]}${n.fallback?.length ? ` (${String(n.fallback.length)} cards kept plain copy)` : ""}.
+            ${ct[n.status]}${n.fallback?.length ? ` (${String(n.fallback.length)} cards kept plain copy)` : ""}.
           </p>` : E}
     ${t.preview ? C`<p>
               Regenerating sends this to
@@ -1676,8 +1779,8 @@ var rt = {
                 ${this._view === "status" && e.is_admin ? this._adminStatus() : E}` : C`<p role="status">Loading Wrapped…</p>`}
       </main>`;
 	}
-}, at = (e) => e ?? E, ot = (e) => !(!e?.narration || e.narration.status !== "ok" && e.narration.status !== "partial" || !e.cards.some((e) => e.ai));
-function st(e) {
+}, dt = (e) => e ?? E, ft = (e) => !(!e?.narration || e.narration.status !== "ok" && e.narration.status !== "partial" || !e.cards.some((e) => e.ai));
+function pt(e) {
 	let t = e.cards.map((e) => {
 		if (!e.ai) return e;
 		let t = e.ai.subline ?? e.subline;
@@ -1685,7 +1788,8 @@ function st(e) {
 			...e,
 			headline: e.ai.headline ?? e.headline,
 			...t === void 0 ? {} : { subline: t },
-			narrated: !0
+			narrated: !0,
+			plain: e
 		};
 	}), n = e.narration?.order ?? [], r = new Map(n.map((e, t) => [e, t])), i = t.filter((e) => r.has(e.id));
 	i.sort((e, t) => (r.get(e.id) ?? 0) - (r.get(t.id) ?? 0));
@@ -1693,7 +1797,7 @@ function st(e) {
 	return t.map((e) => r.has(e.id) ? i[a++] ?? e : e);
 }
 // node_modules/lit-html/directives/style-map.js
-var ct = "important", lt = " !" + ct, B = L(class extends R {
+var mt = "important", ht = " !" + mt, B = L(class extends R {
 	constructor(e) {
 		if (super(e), e.type !== I.ATTRIBUTE || e.name !== "style" || e.strings?.length > 2) throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.");
 	}
@@ -1711,8 +1815,8 @@ var ct = "important", lt = " !" + ct, B = L(class extends R {
 			let r = t[e];
 			if (r != null) {
 				this.ft.add(e);
-				let t = typeof r == "string" && r.endsWith(lt);
-				e.includes("-") || t ? n.setProperty(e, t ? r.slice(0, -11) : r, t ? ct : "") : n[e] = r;
+				let t = typeof r == "string" && r.endsWith(ht);
+				e.includes("-") || t ? n.setProperty(e, t ? r.slice(0, -11) : r, t ? mt : "") : n[e] = r;
 			}
 		}
 		return T;
@@ -1720,10 +1824,10 @@ var ct = "important", lt = " !" + ct, B = L(class extends R {
 }), V = (e, t = "en") => new Intl.NumberFormat(t, {
 	maximumFractionDigits: Math.abs(e) >= 100 ? 0 : Math.abs(e) >= 10 ? 1 : 2,
 	notation: Math.abs(e) >= 1e4 ? "compact" : "standard"
-}).format(e), H = (e, t = "en") => e.display_value ?? (e.fact ? V(e.fact.value, t) : ""), U = (e) => e.display_unit ?? (e.fact?.unit === "count" ? "" : e.fact?.unit ?? ""), W = (e) => e.fact?.unit === "minutes after midnight" ? `Home time · ${e.fact.period.timezone}` : "", ut = (e) => Array.isArray(e) ? e.flatMap((e) => typeof e != "object" || !e || !("label" in e) || !("value" in e) || typeof e.label != "string" || typeof e.value != "number" || !Number.isFinite(e.value) ? [] : [{
+}).format(e), H = (e, t = "en") => e.display_value ?? (e.fact ? V(e.fact.value, t) : ""), U = (e) => e.display_unit ?? (e.fact?.unit === "count" ? "" : e.fact?.unit ?? ""), W = (e) => e.fact?.unit === "minutes after midnight" ? `Home time · ${e.fact.period.timezone}` : "", gt = (e) => Array.isArray(e) ? e.flatMap((e) => typeof e != "object" || !e || !("label" in e) || !("value" in e) || typeof e.label != "string" || typeof e.value != "number" || !Number.isFinite(e.value) ? [] : [{
 	label: e.label,
 	value: e.value
-}]) : [], dt = (e, t, n) => C`<details class="data-table">
+}]) : [], _t = (e, t, n) => C`<details class="data-table">
     <summary>Chart values</summary>
     <table>
       <thead>
@@ -1740,8 +1844,8 @@ var ct = "important", lt = " !" + ct, B = L(class extends R {
       </tbody>
     </table>
   </details>`;
-function ft(e, t, n, r) {
-	let i = e.fact, a = U(e), o = ut(e.data ?? i?.details.ranking ?? i?.details.monthly);
+function vt(e, t, n, r) {
+	let i = e.fact, a = U(e), o = gt(e.data ?? i?.details.ranking ?? i?.details.monthly);
 	if (e.visual === "summary_grid") return C`<div class="summary">
       ${t.filter((t) => e.card_ids?.includes(t.id)).map((e) => C`<button
               class="summary-item"
@@ -1783,7 +1887,7 @@ function ft(e, t, n, r) {
 		})}<text x="120" y="21" text-anchor="middle">00</text><text x="220" y="125" text-anchor="middle">06</text>
         <text x="120" y="230" text-anchor="middle">12</text><text x="20" y="125" text-anchor="middle">18</text></svg>`}
         </div>
-        ${dt(o, a, n)}` : C`${i && e.visual === "monthly_bars" ? C`<p class="chart-total">${V(i.value, n)} ${a}</p>` : E}
+        ${_t(o, a, n)}` : C`${i && e.visual === "monthly_bars" ? C`<p class="chart-total">${V(i.value, n)} ${a}</p>` : E}
       <div
         class="bars ${e.visual === "heat_strip" ? "heat" : ""}"
         aria-hidden="true"
@@ -1801,7 +1905,7 @@ function ft(e, t, n, r) {
               >
             </div>`)}
       </div>
-      ${dt(o, a, n)}`;
+      ${_t(o, a, n)}`;
 	}
 	if (e.visual === "comparison" && i) {
 		let e = i.details.minimum, t = typeof e == "number" ? e : i.comparison;
@@ -1829,9 +1933,20 @@ function ft(e, t, n, r) {
     </div>` : E;
 }
 // src/tile.ts
-var pt = class extends j {
+var yt = class extends j {
 	constructor(...e) {
-		super(...e), this.scope = "user", this.request = { year: (/* @__PURE__ */ new Date()).getFullYear() }, this.mode = "teaser", this.canGenerate = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this.inCard = !1, this.engine = 0, this._recap = null, this._job = null, this._error = "", this._loading = !0, this._pending = !1, this._jobError = "", this._plain = !1, this._session = 0, this._jobRevision = 0, this._statusEpoch = 0, this._key = "", this._epoch = 0, this._owner = "";
+		super(...e), this.scope = "user", this.request = { year: (/* @__PURE__ */ new Date()).getFullYear() }, this.mode = "teaser", this.canGenerate = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this.inCard = !1, this.engine = 0, this._recap = null, this._job = null, this._error = "", this._loading = !0, this._pending = !1, this._jobError = "", this._plain = !1, this._session = 0, this._jobRevision = 0, this._statusEpoch = 0, this._key = "", this._epoch = 0, this._owner = "", this._feedFailed = !1, this._save = async (e, { title: t, names: n }) => {
+			let { hass: r, scope: i, request: a } = this;
+			if (!r?.fetchWithAuth) throw Error("This image could not be saved to Media. Try again.");
+			let o = Je(i, a);
+			o.set("title", t), o.set("names", n ? "1" : "0");
+			let s = await r.fetchWithAuth(`/api/ha_wrapped/media?${o.toString()}`, {
+				method: "POST",
+				body: e,
+				headers: { "Content-Type": e.type }
+			});
+			if (!s.ok) throw Error(s.status === 413 ? "That file is too large to save to Media." : "This image could not be saved to Media. Try again.");
+		};
 	}
 	static {
 		this.properties = {
@@ -1962,67 +2077,77 @@ var pt = class extends j {
     `];
 	}
 	_storyCards(e) {
-		return this._plain || !ot(e) ? e.cards : (this._narrated?.recap !== e && (this._narrated = {
+		return this._plain || !ft(e) ? e.cards : (this._narrated?.recap !== e && (this._narrated = {
 			recap: e,
-			cards: st(e)
+			cards: pt(e)
 		}), this._narrated.cards);
 	}
 	disconnectedCallback() {
 		super.disconnectedCallback(), this._epoch++, this._session++, this._closeSubscription(), this._key = "";
 	}
 	_closeSubscription() {
-		this._unsubscribe?.then((e) => e()).catch(() => void 0), this._unsubscribe = void 0, this._connection = void 0;
+		this._stopJobs?.(), this._stopJobs = void 0, this._feedFailed = !1, this._connection = void 0;
 	}
 	willUpdate() {
 		let e = this.hass;
 		if (!e) return;
-		if (this._connection !== e.connection || this._owner !== e.user.id) {
-			this._session++, this._key = "", this._closeSubscription(), this._connection = e.connection, this._owner = e.user.id;
-			let t = e.user.id, n = () => this.isConnected && this.hass?.connection === e.connection && this.hass.user.id === t;
-			this._unsubscribe = Re(e, (e) => {
-				n() && e.scope === this.scope && Je(e, this.request) && (e.scope !== "user" || e.user_id === this.hass?.user.id) && (this._jobRevision++, this._job = M(this._job, e), e.state === "ready" && this._load(), e.state === "error" && (this._error = "Generation failed. Try again or check Home Assistant's logs."));
-			}, () => {
-				n() && (this._recap = null, this._job = null, this._load());
-			}), this._unsubscribe.catch((e) => {
-				n() && (this._error = N(e));
-			});
-		}
+		(this._connection !== e.connection || this._owner !== e.user.id) && (this._session++, this._key = "", this._closeSubscription(), this._connection = e.connection, this._owner = e.user.id, this._follow(e));
 		let t = `${e.user.id}:${this.scope}:${JSON.stringify(this.request)}`;
 		t !== this._key && (this._session++, this._key = t, this._recap = null, this._job = null, this._pending = !1, this._jobError = "", this._load(), this._refreshJob());
+	}
+	_follow(e) {
+		let t = e.user.id, n = () => this.isConnected && this.hass?.connection === e.connection && this.hass.user.id === t;
+		this._stopJobs = P(e, {
+			job: (e) => {
+				n() && e.scope === this.scope && Xe(e, this.request) && (e.scope !== "user" || e.user_id === this.hass?.user.id) && (this._jobRevision++, this._job = Be(this._job, e), e.state === "ready" && this._load(), e.state === "error" && (this._error = "Generation failed. Try again or check Home Assistant's logs."));
+			},
+			privacy: () => {
+				n() && (this._recap = null, this._job = null, this._load());
+			},
+			live: () => {
+				n() && (this._load(!0), this._refreshJob());
+			},
+			failed: (e) => {
+				n() && (this._feedFailed = !0, this._error = M(e));
+			}
+		});
 	}
 	async _refreshJob() {
 		let e = this.hass;
 		if (!e) return;
 		let t = this._session, n = this._jobRevision, r = e.user.id, i = ++this._statusEpoch, a = () => this.isConnected && this._session === t && this.hass?.user.id === r && this._statusEpoch === i && this.hass.connection === e.connection;
 		try {
-			let t = await Ue(e);
+			let t = await We(e);
 			if (!a()) return;
 			if (n === this._jobRevision) {
-				let e = t.jobs.find((e) => e.scope === this.scope && Je(e, this.request) && (e.scope === "home" || e.user_id === this.hass?.user.id));
-				this._job = e ? M(this._job, e) : null;
+				let e = t.jobs.find((e) => e.scope === this.scope && Xe(e, this.request) && (e.scope === "home" || e.user_id === this.hass?.user.id));
+				this._job = e ? Be(this._job, e) : null;
 			}
 			this._jobError = "";
 		} catch {
 			a() && (this._jobError = "Generation status could not be loaded. Try again.");
 		}
 	}
-	async _load() {
+	async _load(e = !1) {
 		if (!this.hass) return;
-		let e = ++this._epoch;
-		this._loading = !0;
+		let t = ++this._epoch;
+		e && this._recap || (this._loading = !0);
 		try {
-			let t = await Ie(this.hass, this.scope, this.request);
-			if (e !== this._epoch || !this.isConnected) return;
-			this._recap = t, this._error = "", this.dispatchEvent(new CustomEvent("recap-loaded", {
-				detail: t,
+			let e = await Ie(this.hass, this.scope, this.request);
+			if (t !== this._epoch || !this.isConnected) return;
+			JSON.stringify(e) !== JSON.stringify(this._recap) && (this._recap = e), this._error = "", this.dispatchEvent(new CustomEvent("recap-loaded", {
+				detail: e,
 				bubbles: !0,
 				composed: !0
 			}));
-		} catch (t) {
-			e === this._epoch && (this._error = N(t));
+		} catch (e) {
+			t === this._epoch && (this._error = M(e));
 		} finally {
-			e === this._epoch && (this._loading = !1);
+			t === this._epoch && (this._loading = !1);
 		}
+	}
+	_retry() {
+		this._feedFailed && this.hass && (this._stopJobs?.(), this._feedFailed = !1, this._follow(this.hass), this._refreshJob()), this._load(!0);
 	}
 	async _generate() {
 		if (!this.hass || this._pending) return;
@@ -2031,51 +2156,31 @@ var pt = class extends j {
 		try {
 			let n = await Le(this.hass, this.scope, this.request);
 			if (e !== this._session || !this.isConnected) return;
-			(t === this._jobRevision || this._job?.job_id === n.job_id) && (this._job = M(this._job, n)), n.state === "ready" && await this._load();
+			(t === this._jobRevision || this._job?.job_id === n.job_id) && (this._job = Be(this._job, n)), n.state === "ready" && await this._load();
 		} catch (t) {
-			e === this._session && (this._error = N(t));
+			e === this._session && (this._error = M(t));
 		} finally {
 			e === this._session && (this._pending = !1);
 		}
 	}
 	_saveMedia() {
-		let e = this.hass;
-		if (!e?.fetchWithAuth) return;
-		if (this._saver?.hass === e) return this._saver.save;
-		let t = e.fetchWithAuth.bind(e), n = async (e, { title: n, names: r }) => {
-			let i = new URLSearchParams({
-				scope: this.scope,
-				year: String(this.request.year),
-				title: n,
-				names: r ? "1" : "0"
-			});
-			this.request.month !== void 0 && i.set("month", String(this.request.month)), this.request.start && i.set("start", this.request.start), this.request.end && i.set("end", this.request.end);
-			let a = await t(`/api/ha_wrapped/media?${i.toString()}`, {
-				method: "POST",
-				body: e,
-				headers: { "Content-Type": e.type }
-			});
-			if (!a.ok) throw Error(a.status === 413 ? "That file is too large to save to Media." : "This image could not be saved to Media. Try again.");
-		};
-		return this._saver = {
-			hass: e,
-			save: n
-		}, n;
+		return this.hass?.fetchWithAuth ? this._save : void 0;
 	}
 	_openLink(e) {
+		let t = `/wrapped?${Je(this.scope, this.request).toString()}`;
 		return C`<a
       class="open"
-      slot=${at(e)}
-      href="/wrapped"
+      slot=${dt(e)}
+      href=${t}
       @click=${(e) => {
-			e.preventDefault(), history.pushState(null, "", "/wrapped"), window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: !1 } }));
+			e.preventDefault(), history.pushState(null, "", t), window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: !1 } }));
 		}}
       >Open Wrapped</a
     >`;
 	}
 	_generateButton(e, t) {
 		return C`<button
-      slot=${at(t)}
+      slot=${dt(t)}
       ?disabled=${e}
       @click=${() => {
 			this._generate();
@@ -2090,7 +2195,7 @@ var pt = class extends j {
               ${this._error}
               <button
                 @click=${() => {
-			this._load();
+			this._retry();
 		}}
               >
                 Retry
@@ -2104,7 +2209,7 @@ var pt = class extends j {
                 .autoplay=${this.autoplay}
                 .start=${this.start}
                 .saveMedia=${this._saveMedia()}
-                >${ot(e) ? C`<label slot="menu">
+                >${ft(e) ? C`<label slot="menu">
                         <input
                           type="checkbox"
                           .checked=${!this._plain}
@@ -2120,7 +2225,7 @@ var pt = class extends j {
                 <h2>
                   ${this.scope === "home" ? "Home Wrapped" : "My Wrapped"}
                 </h2>
-                <p>${P(this.request, this.hass?.language)}</p>
+                <p>${N(this.request, this.hass?.language)}</p>
                 ${n ? C`<p>${n.headline}</p>
                         <p class="top">
                           ${H(n, this.hass?.language)}
@@ -2154,7 +2259,7 @@ var pt = class extends j {
               </button>
             </p>` : E}`;
 	}
-}, mt = L(class extends R {
+}, bt = L(class extends R {
 	constructor() {
 		super(...arguments), this.key = E;
 	}
@@ -2162,9 +2267,9 @@ var pt = class extends j {
 		return this.key = e, t;
 	}
 	update(e, [t, n]) {
-		return t !== this.key && (et(e), this.key = t), n;
+		return t !== this.key && (at(e), this.key = t), n;
 	}
-}), ht = [F, o`
+}), xt = [F, o`
     :host {
       display: block;
       color: var(--wrapped-cream);
@@ -2182,6 +2287,12 @@ var pt = class extends j {
       color: var(--primary-text-color, var(--wrapped-ink));
       font-size: 16px;
       line-height: 1.5;
+    }
+    .stale {
+      color: var(--error-color, #b00020);
+      font-size: 16px;
+      line-height: 1.5;
+      margin: 12px 0 0;
     }
     ::selection {
       background: var(--wrapped-gold);
@@ -2880,7 +2991,7 @@ var pt = class extends j {
         grid-template-columns: 1fr 1fr;
       }
     }
-  `], gt = o`
+  `], St = o`
   :host {
     display: contents;
   }
@@ -3019,20 +3130,20 @@ var pt = class extends j {
       outline-color: Highlight;
     }
   }
-`, G = "#14213d", K = "#fff6e9", q = "#ff6b57", J = "#ffb627", _t = "rgba(20, 33, 61, 0.17)", Y = "rgba(255, 246, 233, 0.16)", vt = {
+`, G = "#14213d", K = "#fff6e9", q = "#ff6b57", J = "#ffb627", Ct = "rgba(20, 33, 61, 0.17)", Y = "rgba(255, 246, 233, 0.16)", wt = {
 	coral: {
 		background: q,
 		text: G,
 		glowA: J,
 		glowB: "#7b2cbf",
-		ring: _t
+		ring: Ct
 	},
 	sun: {
 		background: J,
 		text: G,
 		glowA: q,
 		glowB: "#fff1c7",
-		ring: _t
+		ring: Ct
 	},
 	lagoon: {
 		background: "#0b4f57",
@@ -3067,7 +3178,7 @@ var pt = class extends j {
 		text: G,
 		glowA: "#2ec4b6",
 		glowB: "#fffbe0",
-		ring: _t
+		ring: Ct
 	},
 	night: {
 		background: G,
@@ -3076,7 +3187,7 @@ var pt = class extends j {
 		glowB: q,
 		ring: Y
 	}
-}, yt = {
+}, Tt = {
 	opening: "coral",
 	energy: "sun",
 	comfort: "lagoon",
@@ -3092,8 +3203,8 @@ var pt = class extends j {
 	fun: "lime",
 	archetype: "sun",
 	summary: "night"
-}, bt = (e) => yt[e.visual === "intro" || e.visual === "outro" ? "opening" : e.visual === "archetype" ? "archetype" : e.visual === "summary_grid" ? "summary" : e.category ?? ""] ?? "night", xt = (e) => vt[bt(e)] ?? vt.night, St = (e) => e.visual === "intro" ? e.period?.start.slice(0, 4) ?? "" : "", Ct = (e) => e[0]?.headline === "My Wrapped" ? "Your personality" : "Your home's personality", wt = (e) => {
-	let t = xt(e);
+}, Et = (e) => Tt[e.visual === "intro" || e.visual === "outro" ? "opening" : e.visual === "archetype" ? "archetype" : e.visual === "summary_grid" ? "summary" : e.category ?? ""] ?? "night", Dt = (e) => wt[Et(e)] ?? wt.night, Ot = (e) => e.visual === "intro" ? e.period?.start.slice(0, 4) ?? "" : "", kt = (e) => e[0]?.headline === "My Wrapped" ? "Your personality" : "Your home's personality", At = (e) => {
+	let t = Dt(e);
 	return [.../* @__PURE__ */ new Set([
 		q,
 		J,
@@ -3101,19 +3212,19 @@ var pt = class extends j {
 		t.glowA,
 		t.glowB
 	])];
-}, Tt = (e, t) => {
+}, jt = (e, t) => {
 	customElements.get(e) || customElements.define(e, t);
 };
-async function Et() {
-	let { WrappedShare: e } = await import("./share-dialog-D0juFUVO.js");
-	Tt("ha-wrapped-share", e);
+async function Mt() {
+	let { WrappedShare: e } = await import("./share-dialog-bzsRJ01X.js");
+	jt("ha-wrapped-share", e);
 }
-async function Dt() {
-	let { WrappedVideo: e } = await import("./video-dialog-HvHjVOy2.js");
-	Tt("ha-wrapped-video", e);
+async function Nt() {
+	let { WrappedVideo: e } = await import("./video-dialog-Bu_Q0hgO.js");
+	jt("ha-wrapped-video", e);
 }
 // src/story.ts
-var Ot = 6e3, kt = 1300, At = 1500, jt = Array.from({ length: 28 }, (e, t) => {
+var Pt = 6e3, Ft = 1300, It = 1500, Lt = Array.from({ length: 28 }, (e, t) => {
 	let n = t / 28 * Math.PI * 2 + t % 3 * .35, r = 150 + t * 47 % 130;
 	return {
 		x: Math.round(Math.cos(n) * r * 1.4),
@@ -3124,14 +3235,28 @@ var Ot = 6e3, kt = 1300, At = 1500, jt = Array.from({ length: 28 }, (e, t) => {
 		round: t % 4 == 0,
 		delay: t % 5 * 30
 	};
-}), Mt = "ha-wrapped-read-aloud", X = () => typeof speechSynthesis < "u" && typeof SpeechSynthesisUtterance < "u" ? speechSynthesis : void 0, Nt = () => {
+}), Rt = "ha-wrapped-read-aloud", X = () => typeof speechSynthesis < "u" && typeof SpeechSynthesisUtterance < "u" ? speechSynthesis : void 0, zt = () => {
 	try {
-		return localStorage.getItem(Mt) === "1";
+		return localStorage.getItem(Rt) === "1";
 	} catch {
 		return !1;
 	}
-}, Pt = 900;
-function Ft(e) {
+}, Bt = 900, Vt = [
+	"cards",
+	"suspended",
+	"controls",
+	"autoplay",
+	"reducedMotion",
+	"_systemReduced",
+	"_index",
+	"_playing",
+	"_teasing",
+	"_menu",
+	"_away",
+	"_guess",
+	"_reading"
+];
+function Ht(e) {
 	let t = Math.max(e * 3, 1), n = 10 ** Math.floor(Math.log10(t)), r = ([
 		1,
 		2,
@@ -3145,9 +3270,9 @@ function Ft(e) {
 		start: Math.round(r / 2 / i) * i
 	};
 }
-var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1) }).format(e), Lt = class extends j {
+var Ut = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1) }).format(e), Wt = class extends j {
 	constructor(...e) {
-		super(...e), this.cards = [], this.language = "en", this.reducedMotion = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this._index = 0, this._playing = !1, this._systemReduced = !1, this._menu = !1, this._guess = "pending", this._guessed = 0, this._guessResume = !1, this._reading = Nt(), this._spoken = "", this._direction = 1, this._shown = -1, this._staged = -1, this._teasing = !1, this._burst = !1, this._count = 0, this._held = !1, this._resume = !1, this._away = !1, this._offscreen = !1, this._sighted = 0, this._sight = () => {
+		super(...e), this.cards = [], this.language = "en", this.reducedMotion = !1, this.suspended = !1, this.controls = "playback", this.autoplay = !1, this._index = 0, this._playing = !1, this._systemReduced = !1, this._menu = !1, this._guess = "pending", this._guessed = 0, this._guessResume = !1, this._reading = zt(), this._spoken = "", this._stale = !1, this._direction = 1, this._shown = -1, this._staged = -1, this._teasing = !1, this._burst = !1, this._count = 0, this._refocus = !1, this._held = !1, this._resume = !1, this._away = !1, this._offscreen = !1, this._sighted = 0, this._sight = () => {
 			let e = document.hidden || this._offscreen;
 			e !== this._away && (e || (this._sighted += 1), this._away = e);
 		}, this._motionChanged = (e) => {
@@ -3186,11 +3311,12 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 			_away: { state: !0 },
 			_guess: { state: !0 },
 			_guessed: { state: !0 },
-			_reading: { state: !0 }
+			_reading: { state: !0 },
+			_stale: { state: !0 }
 		};
 	}
 	static {
-		this.styles = ht;
+		this.styles = xt;
 	}
 	get _still() {
 		return this.reducedMotion || this._systemReduced;
@@ -3202,24 +3328,24 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 		}), this._observer.observe(this)), this._sight();
 	}
 	disconnectedCallback() {
-		super.disconnectedCallback(), this.removeEventListener("keydown", this._key), document.removeEventListener("pointerdown", this._outside), this._media?.removeEventListener("change", this._motionChanged), document.removeEventListener("visibilitychange", this._visibility), this._afterSpeech = void 0, this._silence(), document.removeEventListener("visibilitychange", this._sight), this._observer?.disconnect(), this._observer = void 0, this._offscreen = !1, clearTimeout(this._timer), clearTimeout(this._hold), cancelAnimationFrame(this._count), this._playing = !1, this._stopEffects();
+		super.disconnectedCallback(), this.removeEventListener("keydown", this._key), document.removeEventListener("pointerdown", this._outside), this._media?.removeEventListener("change", this._motionChanged), document.removeEventListener("visibilitychange", this._visibility), this._afterSpeech = void 0, this._silence(), document.removeEventListener("visibilitychange", this._sight), this._observer?.disconnect(), this._observer = void 0, this._offscreen = !1, clearTimeout(this._timer), clearTimeout(this._hold), this._down = void 0, cancelAnimationFrame(this._count), this._playing = !1, this._stopEffects();
 	}
 	willUpdate(e) {
-		if (e.has("cards")) {
+		if ((e.has("cards") || this._shown !== this._index) && this._cancelPress(), e.has("cards")) {
 			this._index = this._startIndex(), this._playing = this.autoplay, this._shown = -1, this._guess = "pending", this._guessResume = !1;
 			let e = this._guessCard();
-			e && (this._guessed = Ft(e.fact?.value ?? 0).start);
+			e && (this._guessed = Ht(e.fact?.value ?? 0).start);
 		} else e.has("autoplay") && (this._playing = this.autoplay), e.has("start") && this.start !== void 0 && this._go(this._startIndex());
-		e.has("cards") && (this._staged = -1), this._still ? this._stopEffects() : this._staged !== this._index && this.isConnected && (this._staged = this._index, this._startEffects());
+		e.has("cards") && (this._staged = -1), this._still ? this._stopEffects() : this._staged !== this._index && this.isConnected && (this._staged = this._index, this._startEffects()), (e.has("cards") || this._shown !== this._index) && (this._refocus = !!this.shadowRoot?.activeElement?.closest(".surface"));
 	}
 	_startEffects() {
 		this._stopEffects();
 		let e = this.cards[this._index];
 		e && (e.visual === "archetype" && (this._teasing = !0, this._teaseTimer = setTimeout(() => {
 			this._teasing = !1;
-		}, kt)), this._index === this._lastSummary() && !document.hidden && !matchMedia("(forced-colors: active)").matches && (this._burst = !0, this._burstTimer = setTimeout(() => {
+		}, Ft)), this._index === this._lastSummary() && !document.hidden && !matchMedia("(forced-colors: active)").matches && (this._burst = !0, this._burstTimer = setTimeout(() => {
 			this._burst = !1;
-		}, At)));
+		}, It)));
 	}
 	_stopEffects() {
 		clearTimeout(this._teaseTimer), clearTimeout(this._burstTimer), this._teasing = !1, this._burst = !1;
@@ -3271,19 +3397,22 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 	_setReading(e) {
 		this._reading = e;
 		try {
-			localStorage.setItem(Mt, e ? "1" : "0");
+			localStorage.setItem(Rt, e ? "1" : "0");
 		} catch {}
 	}
-	updated() {
+	updated(e) {
+		this._refocus && (this._refocus = !1, this.focus({ preventScroll: !0 })), Vt.some((t) => e.has(t)) && this._schedule(), this._shown !== this._index && (this._shown = this._index, this._countUp()), this._narrate();
+	}
+	_schedule() {
 		clearTimeout(this._timer), this._afterSpeech = void 0, (this._still || this.suspended || this._menu) && (this._playing = !1), this._playing && this._guessing(this.cards[this._index]) && (this._playing = !1, this._guessResume = !0);
 		let e = this._playing && !this._away && !this._teasing;
 		e && this._index < this.cards.length - 1 ? this._timer = setTimeout(() => {
 			this._whenRead(() => {
 				this._playing && this._advance(1);
 			});
-		}, Ot) : e && this.autoplay && this.cards.length > 1 && (this._timer = setTimeout(() => {
+		}, Pt) : e && this.autoplay && this.cards.length > 1 && (this._timer = setTimeout(() => {
 			this._direction = 1, this._index = 0;
-		}, Ot)), this._shown !== this._index && (this._shown = this._index, this._countUp()), this._narrate();
+		}, Pt));
 	}
 	_countUp() {
 		cancelAnimationFrame(this._count);
@@ -3293,7 +3422,7 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 			maximumFractionDigits: i,
 			minimumFractionDigits: i
 		}), o = Math.abs(t) >= 1e4, s = performance.now(), c = (e) => {
-			let i = Math.min(1, (e - s) / Pt);
+			let i = Math.min(1, (e - s) / Bt);
 			if (i >= 1 || !n.isConnected || this._still) {
 				n.data = r;
 				return;
@@ -3318,7 +3447,7 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 		});
 	}
 	_guessPanel(e) {
-		let t = Ft(e.fact?.value ?? 0), n = U(e), r = `${It(this._guessed, this.language, t.step)} ${n}`;
+		let t = Ht(e.fact?.value ?? 0), n = U(e), r = `${Ut(this._guessed, this.language, t.step)} ${n}`;
 		return C`<div class="guess">
       <label for="guess">Guess the number first</label>
       <p class="guess-value" aria-hidden="true">${r}</p>
@@ -3359,27 +3488,35 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 	}
 	_guessResult(e) {
 		if (this._guess !== "revealed" || this._guessCard()?.id !== e.id) return E;
-		let t = e.fact?.value ?? 0, n = Ft(t).step, r = Math.abs(this._guessed - t) / t, i = r <= .1 ? "Spot on!" : r <= .3 ? "So close!" : this._guessed > t ? "Too high!" : "Too low!", a = U(e);
+		let t = e.fact?.value ?? 0, n = Ht(t).step, r = Math.abs(this._guessed - t) / t, i = r <= .1 ? "Spot on!" : r <= .3 ? "So close!" : this._guessed > t ? "Too high!" : "Too low!", a = U(e);
 		return C`<p class="guess-result" role="status">
-      ${i} You guessed ${It(this._guessed, this.language, n)}
+      ${i} You guessed ${Ut(this._guessed, this.language, n)}
       ${a}. It was ${H(e, this.language)} ${a}.
     </p>`;
 	}
 	_go(e) {
 		let t = Math.max(0, Math.min(this.cards.length - 1, e));
-		t !== this._index && (this._direction = t > this._index ? 1 : -1, this._index = t, this._index === this.cards.length - 1 && !this.autoplay && (this._playing = !1));
+		t !== this._index && (this._direction = t > this._index ? 1 : -1, this._index = t, this._stale = !1, this._index === this.cards.length - 1 && !this.autoplay && (this._playing = !1));
 	}
 	_advance(e) {
 		this._go(this._index + e);
 	}
 	_toggle() {
 		if (this._still) return;
-		this._index === this.cards.length - 1 && (this._direction = -1, this._index = 0), this._playing = !this._playing;
+		!this._playing && this._index === this.cards.length - 1 && (this._direction = -1, this._index = 0), this._playing = !this._playing;
 		let e = X();
 		e && this._utterance && (this._playing ? e.resume() : e.pause());
 	}
 	get _controlsElement() {
 		return this.renderRoot.querySelector("ha-wrapped-story-controls");
+	}
+	async _loaded(e) {
+		this._stale = !1;
+		try {
+			return await e(), !0;
+		} catch {
+			return this._stale = !0, !1;
+		}
 	}
 	_openMenu() {
 		this._menu = !0, this.updateComplete.then(() => this._controlsElement?.focusMenu());
@@ -3390,16 +3527,24 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 		});
 	}
 	_pointerDown(e) {
-		e.composedPath().some((e) => e instanceof HTMLElement && [
+		if (!e.composedPath().some((e) => e instanceof HTMLElement && [
 			"BUTTON",
 			"SUMMARY",
 			"INPUT"
-		].includes(e.tagName)) || (this._down = {
-			x: e.clientX,
-			y: e.clientY
-		}, this._held = !1, this._resume = this._playing, this._hold = setTimeout(() => {
-			this._held = !0, this._playing = !1;
-		}, 250));
+		].includes(e.tagName))) {
+			if (e.currentTarget instanceof Element) try {
+				e.currentTarget.setPointerCapture(e.pointerId);
+			} catch {}
+			this._down = {
+				x: e.clientX,
+				y: e.clientY
+			}, this._held = !1, this._resume = this._playing, this._hold = setTimeout(() => {
+				this._held = !0, this._playing = !1;
+			}, 250);
+		}
+	}
+	_cancelPress() {
+		clearTimeout(this._hold), this._down && (this._down = void 0, this._held && (this._playing = this._resume));
 	}
 	_pointerUp(e) {
 		if (clearTimeout(this._hold), !this._down) return;
@@ -3418,7 +3563,7 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 		this._advance(r && e.clientX - r.left < r.width / 3 ? -1 : 1);
 	}
 	_surface(e) {
-		let t = e.fact?.coverage.fraction, n = e.visual === "archetype" ? Ct(this.cards) : "", r = St(e), i = xt(e);
+		let t = e.fact?.coverage.fraction, n = e.visual === "archetype" ? kt(this.cards) : "", r = Ot(e), i = Dt(e);
 		return C`<article
       style=${B({
 			"--bg": i.background,
@@ -3427,7 +3572,7 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 			"--glow-b": i.glowB,
 			"--ring": i.ring
 		})}
-      data-world=${bt(e)}
+      data-world=${Et(e)}
       class="surface ${this._shown === -1 && this._index === 0 ? "" : "enter"} ${this._direction < 0 ? "back" : ""} ${this._index % 2 ? "odd" : ""} ${e.visual === "archetype" ? "archetype" : ""} ${e.visual === "intro" || e.visual === "outro" ? "opening" : ""} ${this._teasing ? "teasing" : ""}"
       @pointerdown=${(e) => {
 			this._pointerDown(e);
@@ -3436,7 +3581,7 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 			this._pointerUp(e);
 		}}
       @pointercancel=${() => {
-			clearTimeout(this._hold), this._down = void 0, this._playing = this._resume;
+			this._cancelPress();
 		}}
     >
       <div class="glow a" aria-hidden="true"></div>
@@ -3445,7 +3590,7 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
       ${r ? C`<div class="giant" aria-hidden="true">${r}</div>` : E}
       ${n ? C`<p class="kicker">${n}</p>` : E}
       <h2>${e.headline}</h2>
-      ${this._guessing(e) ? this._guessPanel(e) : ft(e, this.cards, this.language, (e) => {
+      ${this._guessing(e) ? this._guessPanel(e) : vt(e, this.cards, this.language, (e) => {
 			this._go(this.cards.findIndex((t) => t.id === e));
 		})}
       ${this._guessResult(e)}
@@ -3464,9 +3609,9 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
     </article>`;
 	}
 	_confetti(e) {
-		let t = wt(e);
+		let t = At(e);
 		return C`<div class="confetti" aria-hidden="true">
-      ${jt.map((e, n) => C`<i
+      ${Lt.map((e, n) => C`<i
             class=${e.round ? "round" : ""}
             style=${B({
 			"--x": `${String(e.x)}px`,
@@ -3488,9 +3633,9 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
           class="segments ${this._away ? "away" : ""}"
           role="img"
           aria-label=${`Card ${String(this._index + 1)} of ${String(this.cards.length)}`}
-          style=${`--advance: ${String(Ot)}ms`}
+          style=${`--advance: ${String(Pt)}ms`}
         >
-          ${this.cards.map((e, t) => mt(`${String(t)}-${String(t === this._index && this._playing && !this._teasing)}-${String(this._sighted)}`, C`<i
+          ${this.cards.map((e, t) => bt(`${String(t)}-${String(t === this._index && this._playing && !this._teasing)}-${String(this._sighted)}`, C`<i
                 class=${t < this._index ? "done" : t === this._index ? this._teasing ? "" : this._playing ? "run" : "done" : ""}
               ></i>`))}
         </div>
@@ -3500,8 +3645,11 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
           ></span
         >
       </div>
-      ${mt(this._index, this._surface(e))}
+      ${bt(this._index, this._surface(e))}
       ${this.controls === "none" ? E : this._controls(e)}
+      ${this._stale ? C`<p class="stale" role="alert">
+            This couldn’t be opened. Reload the page and try again.
+          </p>` : E}
       <ha-wrapped-video
         .cards=${this.cards}
         .save=${this.saveMedia}
@@ -3537,10 +3685,10 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
 			this._menu ? this._closeMenu() : this._openMenu();
 		}}
       @story-share=${async () => {
-			this._playing = !1, this._menu = !1, this._controlsElement?.focusMore(), await Et(), await this.renderRoot.querySelector("ha-wrapped-share")?.open(e);
+			this._playing = !1, this._menu = !1, this._controlsElement?.focusMore(), await this._loaded(Mt) && await this.renderRoot.querySelector("ha-wrapped-share")?.open(e);
 		}}
       @story-video=${async () => {
-			this._playing = !1, this._menu = !1, this._controlsElement?.focusMore(), await Dt(), await this.renderRoot.querySelector("ha-wrapped-video")?.open();
+			this._playing = !1, this._menu = !1, this._controlsElement?.focusMore(), await this._loaded(Nt) && await this.renderRoot.querySelector("ha-wrapped-video")?.open();
 		}}
       @story-reduced-motion=${(e) => {
 			this.reducedMotion = e.detail;
@@ -3551,23 +3699,21 @@ var It = (e, t, n) => new Intl.NumberFormat(t, { maximumFractionDigits: +(n < 1)
       ><slot name="menu" slot="menu"></slot
     ></ha-wrapped-story-controls>`;
 	}
-}, Rt = [
+}, Gt = [
 	"video/webm;codecs=vp9",
 	"video/webm;codecs=vp8",
-	"video/webm",
-	"video/mp4;codecs=avc1",
-	"video/mp4"
-];
-function zt() {
-	if (typeof MediaRecorder < "u" && typeof HTMLCanvasElement.prototype.captureStream == "function") return Rt.find((e) => MediaRecorder.isTypeSupported(e));
+	"video/webm"
+], Kt = ["video/mp4;codecs=avc1", "video/mp4"], qt = () => navigator.vendor.startsWith("Apple");
+function Jt() {
+	if (typeof MediaRecorder < "u" && typeof HTMLCanvasElement.prototype.captureStream == "function") return (qt() ? [...Kt, ...Gt] : [...Gt, ...Kt]).find((e) => MediaRecorder.isTypeSupported(e));
 }
-var Bt = () => zt() !== void 0, Z = (e) => C`${w`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${e} fill="currentColor"/></svg>`}`, Q = {
+var Yt = () => Jt() !== void 0, Z = (e) => C`${w`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${e} fill="currentColor"/></svg>`}`, Q = {
 	previous: "M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z",
 	next: "M8.6 18.6 10 20l8-8-8-8-1.4 1.4 6.6 6.6z",
 	play: "M8 5v14l11-7z",
 	pause: "M7 5h4v14H7zm6 0h4v14h-4z",
 	more: "M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"
-}, Vt = class extends j {
+}, Xt = class extends j {
 	constructor(...e) {
 		super(...e), this.index = 0, this.count = 0, this.playing = !1, this.still = !1, this.systemReduced = !1, this.open = !1, this.canRead = !1, this.reading = !1;
 	}
@@ -3587,7 +3733,7 @@ var Bt = () => zt() !== void 0, Z = (e) => C`${w`<svg viewBox="0 0 24 24" aria-h
 		};
 	}
 	static {
-		this.styles = gt;
+		this.styles = St;
 	}
 	focusMore() {
 		this.renderRoot.querySelector("button.more")?.focus();
@@ -3655,7 +3801,7 @@ var Bt = () => zt() !== void 0, Z = (e) => C`${w`<svg viewBox="0 0 24 24" aria-h
         >
           Share image
         </button>
-        ${Bt() ? C`<button
+        ${Yt() ? C`<button
               @click=${() => {
 			this._emit("story-video");
 		}}
@@ -3685,7 +3831,7 @@ var Bt = () => zt() !== void 0, Z = (e) => C`${w`<svg viewBox="0 0 24 24" aria-h
       </div>
     </nav>`;
 	}
-}, Ht = class extends j {
+}, Zt = class extends j {
 	constructor(...e) {
 		super(...e), this.job = null, this.canStop = !1, this._pending = !1, this._accepted = !1, this._stale = !1, this._error = "", this._key = "", this._epoch = 0;
 	}
@@ -3772,7 +3918,7 @@ var Bt = () => zt() !== void 0, Z = (e) => C`${w`<svg viewBox="0 0 24 24" aria-h
 			if (!i()) return;
 			this._accepted = n, this._stale = !n, this._refresh();
 		} catch (e) {
-			i() && (this._error = N(e));
+			i() && (this._error = M(e));
 		} finally {
 			i() && (this._pending = !1);
 		}
@@ -3809,10 +3955,10 @@ var Bt = () => zt() !== void 0, Z = (e) => C`${w`<svg viewBox="0 0 24 24" aria-h
 }, $ = (e, t) => {
 	customElements.get(e) || customElements.define(e, t);
 };
-$("ha-wrapped-tile", pt), $("ha-wrapped-panel", it), $("ha-wrapped-card", Xe), $("ha-wrapped-story", Lt), $("ha-wrapped-story-controls", Vt), $("ha-wrapped-job-controls", Ht), window.customCards ??= [], window.customCards.some((e) => e.type === "ha-wrapped-card") || window.customCards.push({
+$("ha-wrapped-tile", yt), $("ha-wrapped-panel", ut), $("ha-wrapped-card", tt), $("ha-wrapped-story", Wt), $("ha-wrapped-story-controls", Xt), $("ha-wrapped-job-controls", Zt), window.customCards ??= [], window.customCards.some((e) => e.type === "ha-wrapped-card") || window.customCards.push({
 	type: "ha-wrapped-card",
 	name: "HA Wrapped",
 	description: "Your Wrapped recap, with a link to the full story.",
 	preview: !1
 });
-export { xt as a, H as c, j as d, E as f, St as i, V as l, o as m, vt as n, W as o, C as p, Ct as r, U as s, zt as t, Xe as u };
+export { Dt as a, H as c, j as d, E as f, Ot as i, V as l, o as m, wt as n, W as o, C as p, kt as r, U as s, Jt as t, tt as u };
