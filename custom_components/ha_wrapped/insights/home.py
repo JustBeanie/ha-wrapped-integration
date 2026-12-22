@@ -155,20 +155,23 @@ def energy_totals(ctx: PeriodContext) -> list[Fact]:
             details = {**fact.details, "comparison_valid": False}
             if prior_period is None or len(prior) != len(stats):
                 details["comparison_reason"] = (
-                    "No statistics for every meter in the same window last year."
+                    "No statistics for every meter in the same window a year earlier."
                 )
             else:
                 prior_coverage = statistics_coverage(
                     PeriodContext(prior_period, ctx.inputs), prior
                 ).fraction
+                current_coverage = statistics_coverage(
+                    PeriodContext(ctx.inputs.compared_period or ctx.period, ctx.inputs), stats
+                ).fraction
                 details["comparison_period"] = prior_period.as_dict()
                 details["comparison_coverage"] = round(prior_coverage or 0.0, 6)
-                if (fact.coverage.fraction or 0.0) < MIN_COMPARISON_COVERAGE or (
+                if (current_coverage or 0.0) < MIN_COMPARISON_COVERAGE or (
                     prior_coverage or 0.0
                 ) < MIN_COMPARISON_COVERAGE:
                     details["comparison_reason"] = (
-                        f"This year or last year has less than {MIN_COMPARISON_COVERAGE:.0%} "
-                        "statistics coverage."
+                        "This period or the same one a year earlier has less than "
+                        f"{MIN_COMPARISON_COVERAGE:.0%} statistics coverage."
                     )
                 else:
                     comparison = round(_kwh(prior), 6)

@@ -56,8 +56,14 @@ the matching window one year earlier, shifted on the home's local calendar (29 F
 execution budget and month checkpoints as the current period, so the extra recorder work is
 bounded by the handful of configured meters rather than every statistic.
 
+An unfinished period (a December preview, or the current month) is compared only up to its
+last complete hour, and the earlier window stops at the same point on the calendar, so both
+sides cover the same span. A window ending on 29 February takes the same number of hours a
+year earlier. Coverage is judged on these compared windows.
+
 `comparison` holds the prior window's kWh and `details.comparison_valid` is `true` only when every
-meter in the group has prior-year statistics and both windows reach at least 90% hourly coverage
+meter in the group has prior-year statistics and both compared windows reach at least 90% hourly
+coverage
 (the same threshold the archetypes use). The fact then also carries `comparison_period` and
 `comparison_coverage`. Otherwise `comparison` stays `null`, `comparison_valid` is `false` and
 `comparison_reason` says why: no statistics for every meter last year, or coverage below 90% in

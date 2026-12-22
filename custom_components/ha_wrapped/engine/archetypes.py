@@ -121,8 +121,6 @@ def _energy_saver(facts: list[Fact], by_id: dict[str, Fact]) -> Trait | None:
             and fact.details.get("comparison_valid") is True
             and fact.comparison is not None
             and fact.value < fact.comparison
-            and fact.coverage.fraction is not None
-            and fact.coverage.fraction >= MIN_COMPARISON_COVERAGE
         ):
             return Trait(
                 "Energy Saver",
