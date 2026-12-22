@@ -114,6 +114,7 @@ def test_low_coverage_in_either_window_leaves_comparison_invalid(window: str) ->
     assert grid.comparison is None
     assert grid.details["comparison_valid"] is False
     assert "90%" in grid.details["comparison_reason"]
+    assert "This period" in grid.details["comparison_reason"]  # Not always a year.
     assert choose(ctx, energy_totals(ctx)) is None
 
 

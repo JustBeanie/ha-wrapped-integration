@@ -475,7 +475,7 @@ def home_firsts(ctx: PeriodContext) -> list[Fact]:
             float(sum(row["value"] for row in rows)),
             "added",
             None,
-            "Your home's firsts this year",
+            "Your home's firsts",
             ctx.period,
             ("S5",),
             Coverage(
