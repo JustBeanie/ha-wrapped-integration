@@ -36,7 +36,7 @@ FIXTURES = [
 
 
 def _measured(insight_id: str, value: float, fraction: float | None = 1.0) -> Fact:
-    """A fact over fully recorded hours, unless a test says otherwise."""
+    """Build a fact over fully recorded hours, unless a test says otherwise."""
     item = fact(insight_id, value)
     return replace(item, coverage=replace(item.coverage, fraction=fraction))
 
