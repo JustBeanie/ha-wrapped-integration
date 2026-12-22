@@ -218,11 +218,14 @@ export class WrappedStory extends LitElement {
     this._offscreen = false;
     clearTimeout(this._timer);
     clearTimeout(this._hold);
+    this._down = undefined;
     cancelAnimationFrame(this._count);
     this._playing = false;
     this._stopEffects();
   }
   protected override willUpdate(changed: PropertyValues<this>): void {
+    // The pressed card is about to be replaced; its release may never arrive.
+    if (changed.has("cards") || this._shown !== this._index) this._cancelPress();
     if (changed.has("cards")) {
       this._index = this._startIndex();
       this._playing = this.autoplay;
@@ -606,7 +609,7 @@ export class WrappedStory extends LitElement {
   };
   private _toggle(): void {
     if (this._still) return;
-    if (this._index === this.cards.length - 1) {
+    if (!this._playing && this._index === this.cards.length - 1) {
       this._direction = -1;
       this._index = 0;
     }
@@ -654,6 +657,13 @@ export class WrappedStory extends LitElement {
         )
     )
       return;
+    // Capture the pointer, so a release outside the card still ends the press.
+    if (event.currentTarget instanceof Element)
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // The pointer is already gone.
+      }
     this._down = { x: event.clientX, y: event.clientY };
     this._held = false;
     this._resume = this._playing;
@@ -661,6 +671,13 @@ export class WrappedStory extends LitElement {
       this._held = true;
       this._playing = false;
     }, 250);
+  }
+  /** Drop a press without acting on it; playback paused by the hold carries on. */
+  private _cancelPress(): void {
+    clearTimeout(this._hold);
+    if (!this._down) return;
+    this._down = undefined;
+    if (this._held) this._playing = this._resume;
   }
   private _pointerUp(event: PointerEvent): void {
     clearTimeout(this._hold);
@@ -719,9 +736,7 @@ export class WrappedStory extends LitElement {
         this._pointerUp(e);
       }}
       @pointercancel=${() => {
-        clearTimeout(this._hold);
-        this._down = undefined;
-        this._playing = this._resume;
+        this._cancelPress();
       }}
     >
       <div class="glow a" aria-hidden="true"></div>

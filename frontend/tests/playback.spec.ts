@@ -115,3 +115,95 @@ test("an advance waiting for read aloud survives hass updates", async ({
     timeout: 1500,
   });
 });
+
+test("pausing on the last autoplay card stays there until played again", async ({
+  page,
+}) => {
+  await page.goto("/preview.html?card&story&autoplay");
+  await expect(heading(page, "Your Home Wrapped")).toBeVisible();
+  await page.locator("ha-wrapped-story").focus();
+  for (let step = 0; step < 10; step += 1)
+    await page.keyboard.press("ArrowRight");
+  await button(page, "Pause").click();
+  await expect(button(page, "Play story")).toBeVisible();
+  await expect(heading(page, "That's your Home Wrapped")).toBeVisible();
+  await button(page, "Play story").click();
+  await expect(button(page, "Pause")).toBeVisible();
+  await expect(heading(page, "Your Home Wrapped")).toBeVisible();
+});
+
+test("a cancelled touch on a control leaves a paused story paused", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  const surface = page.locator("ha-wrapped-story article");
+  await button(page, "Play story").click();
+  // A press while playing, so an old "was playing" could be picked up later.
+  await surface.dispatchEvent("pointerdown", { clientX: 150, clientY: 150 });
+  await expect(button(page, "Play story")).toBeVisible();
+  await surface.dispatchEvent("pointerup", { clientX: 150, clientY: 150 });
+  await button(page, "Pause").click();
+  await page.locator("ha-wrapped-story").focus();
+  for (let step = 0; step < 3; step += 1)
+    await page.keyboard.press("ArrowRight");
+  const summary = surface.locator("summary");
+  await summary.dispatchEvent("pointerdown");
+  await summary.dispatchEvent("pointercancel");
+  // Let the story render whatever the cancel changed.
+  await page.waitForTimeout(100);
+  await expect(button(page, "Play story")).toBeVisible();
+});
+
+test("a mouse hold released outside the card resumes playback", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  const surface = page.locator("ha-wrapped-story article");
+  await button(page, "Play story").click();
+  await surface.scrollIntoViewIfNeeded();
+  const box = await surface.boundingBox();
+  if (!box) throw new Error("No card");
+  // The left edge of the card, then the page beside it.
+  await page.mouse.move(box.x + 30, box.y + 200);
+  await page.mouse.down();
+  await expect(button(page, "Play story")).toBeVisible();
+  await page.mouse.move(2, box.y + 200);
+  await page.mouse.up();
+  await expect(button(page, "Pause")).toBeVisible();
+  await expect(heading(page, "Your Home Wrapped")).toBeVisible();
+});
+
+test("a real mouse still taps, drags and uses what is on the card", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  const surface = page.locator("ha-wrapped-story article");
+  await surface.scrollIntoViewIfNeeded();
+  const box = await surface.boundingBox();
+  if (!box) throw new Error("No card");
+  const [right, y] = [box.x + box.width - 30, box.y + 40];
+  await page.mouse.click(right, y);
+  await expect(heading(page, "Electricity from the grid")).toBeVisible();
+  // The slider moves without moving the story, and Skip still works.
+  const slider = page.getByRole("slider");
+  const track = await slider.boundingBox();
+  if (!track) throw new Error("No slider");
+  const middle = track.y + track.height / 2;
+  await page.mouse.move(track.x + track.width / 2, middle);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width - 2, middle, { steps: 4 });
+  await page.mouse.up();
+  await expect(slider).toHaveValue(/^(19|20)\d{3}$/);
+  await button(page, "Skip").click();
+  await expect(heading(page, "Electricity from the grid")).toBeVisible();
+  // A drag to the left moves on.
+  await page.mouse.move(right, y);
+  await page.mouse.down();
+  await page.mouse.move(right - 120, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(heading(page, "Your biggest energy users")).toBeVisible();
+  await page.mouse.click(right, y);
+  await expect(heading(page, "Your energy, month by month")).toBeVisible();
+  await page.getByText("Chart values", { exact: true }).click();
+  await expect(page.getByRole("table")).toBeVisible();
+});
