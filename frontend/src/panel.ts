@@ -576,6 +576,7 @@ export class WrappedPanel extends LitElement {
             ></ha-wrapped-job-controls>
           </section>`,
       )}
+      ${status?.schedule?.error ? html`<p class="error" role="alert">${status.schedule.error}</p>` : nothing}
       ${status?.recovery?.restoring ? html`<p role="status">Checking interrupted generation before resuming…</p>` : nothing}
       ${status?.recovery?.error ? html`<p class="error" role="alert">${status.recovery.error}</p>` : nothing}
       ${
@@ -840,6 +841,7 @@ export class WrappedPanel extends LitElement {
                             mode="story"
                             .start=${this._card}
                             .engine=${info.engine ?? 0}
+                            .automatic=${info.auto_generate ?? false}
                             ?can-generate=${this._scope === "user" || info.can_generate_home}
                             @recap-loaded=${(e: CustomEvent<Recap | null>) => {
                               this._recap = e.detail;

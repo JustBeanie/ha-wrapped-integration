@@ -636,6 +636,13 @@ export class WrappedStory extends LitElement {
       return false;
     }
   }
+  private async _share(card: StoryCard): Promise<void> {
+    this._playing = false;
+    if (!(await this._loaded(loadShareDialog))) return;
+    await this.renderRoot
+      .querySelector<WrappedShare>("ha-wrapped-share")
+      ?.open(card);
+  }
   private _openMenu(): void {
     this._menu = true;
     void this.updateComplete.then(() => this._controlsElement?.focusMenu());
@@ -764,6 +771,18 @@ export class WrappedStory extends LitElement {
             ${card.traits.map((trait) => html`<li>Also: ${trait}</li>`)}
           </ul>`
         : nothing}
+      ${this.controls !== "none" &&
+      !this._teasing &&
+      (card.visual === "archetype" || card.visual === "outro")
+        ? html`<button
+            class="share-now"
+            @click=${() => {
+              void this._share(card);
+            }}
+          >
+            Share this card
+          </button>`
+        : nothing}
       ${card.fact
         ? html`<footer class="coverage">
             ${fraction === null
@@ -878,15 +897,11 @@ export class WrappedStory extends LitElement {
         if (this._menu) this._closeMenu();
         else this._openMenu();
       }}
-      @story-share=${async () => {
-        this._playing = false;
+      @story-share=${() => {
         this._menu = false;
         // The dialog hands focus back to "More options", which stays visible.
         this._controlsElement?.focusMore();
-        if (!(await this._loaded(loadShareDialog))) return;
-        const dialog =
-          this.renderRoot.querySelector<WrappedShare>("ha-wrapped-share");
-        await dialog?.open(card);
+        void this._share(card);
       }}
       @story-video=${async () => {
         this._playing = false;

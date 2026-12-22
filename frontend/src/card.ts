@@ -185,6 +185,7 @@ export class WrappedCard extends LitElement {
           ?can-generate=${scope === "user" || info.can_generate_home}
           in-card
           .engine=${info.engine ?? 0}
+          .automatic=${info.auto_generate ?? false}
         ></ha-wrapped-tile></div
     ></ha-card>`;
   }

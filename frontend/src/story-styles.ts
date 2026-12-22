@@ -318,6 +318,19 @@ export const storyStyles = [
       background: transparent;
       color: inherit;
     }
+    .share-now {
+      font: inherit;
+      font-weight: 800;
+      min-height: 44px;
+      padding: 10px 26px;
+      margin-top: 24px;
+      align-self: flex-start;
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      background: var(--fg);
+      color: var(--bg);
+    }
     .guess button.reveal {
       background: var(--fg);
       color: var(--bg);

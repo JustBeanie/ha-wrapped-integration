@@ -9,6 +9,7 @@ import {
   periodLabel,
   recapQuery,
   samePeriod,
+  soFarNote,
 } from "./api.js";
 import { followJobs } from "./live.js";
 import { hasNarration, narratedCards } from "./narration.js";
@@ -37,6 +38,7 @@ export class WrappedTile extends LitElement {
     autoplay: { type: Boolean },
     inCard: { type: Boolean, attribute: "in-card" },
     engine: { type: Number },
+    automatic: { type: Boolean },
     start: { attribute: false },
     _recap: { state: true },
     _job: { state: true },
@@ -112,6 +114,10 @@ export class WrappedTile extends LitElement {
         opacity: 0.8;
         min-height: 0;
       }
+      .so-far {
+        flex-basis: 100%;
+        margin: 0;
+      }
       a.open:not([slot]) {
         display: inline-block;
         padding: 12px 0;
@@ -162,6 +168,8 @@ export class WrappedTile extends LitElement {
   inCard = false;
   /** The current engine revision; a recap made by an older one gets a quiet note. */
   engine = 0;
+  /** Whether year recaps are made on their own, for the note on an unfinished one. */
+  automatic = false;
   /** The id of the card the story opens at; an unknown id opens at the first card. */
   start: string | undefined;
   private _recap: Recap | null = null;
@@ -408,6 +416,14 @@ export class WrappedTile extends LitElement {
     const busy = this._pending || this._job?.state === "generating";
     const top = recap?.cards.find((card) => card.fact);
     const story = Boolean(recap) && this.mode === "story" && !this._loading;
+    const soFar =
+      recap && !this._loading
+        ? soFarNote(recap, this.request, {
+            language: this.hass?.language ?? "en",
+            automatic: this.automatic,
+            canGenerate: this.canGenerate,
+          })
+        : "";
     return html`${
         this._error
           ? html`<p class="error" role="alert">
@@ -454,6 +470,10 @@ export class WrappedTile extends LitElement {
                         New in this version: regenerate for the latest cards.
                       </p>`
                     : nothing
+                }${
+                  soFar && this.inCard
+                    ? html`<p slot="menu" class="note">${soFar}</p>`
+                    : nothing
                 }${this.canGenerate ? this._generateButton(busy, "menu") : nothing}${
                   this.inCard ? this._openLink("menu") : nothing
                 }</ha-wrapped-story
@@ -478,6 +498,7 @@ export class WrappedTile extends LitElement {
               </section>`
       }
       <div class="actions">
+        ${soFar && !this.inCard ? html`<p class="so-far">${soFar}</p>` : nothing}
         ${this.canGenerate && !story ? this._generateButton(busy) : nothing}
         ${this.inCard && !story ? this._openLink() : nothing}
         ${this._pending && !this._job ? html`<p role="status">Starting generation…</p>` : nothing}

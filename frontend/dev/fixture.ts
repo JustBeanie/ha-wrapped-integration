@@ -245,7 +245,10 @@ const recap: Recap = {
   scope: "home",
   year: 2025,
   user_id: null,
-  generated: "2026-01-01T00:00:00Z",
+  // ?early: made in December, before the year was over.
+  generated: params.has("early")
+    ? "2025-12-01T07:10:00Z"
+    : "2026-01-01T07:10:00Z",
   version: 1,
   cards,
   skipped: { backups_taken: "Backup inventory unavailable." },
@@ -318,6 +321,7 @@ const hass: HomeAssistant = {
           privacy_revision: privacyRevision,
           // Fixture recaps carry no engine revision; ?stale makes the engine newer.
           engine: params.has("stale") ? 2 : 0,
+          auto_generate: true,
         } as T;
       if (message.type === "ha_wrapped/privacy/set") {
         if (privacyDelay)
@@ -549,6 +553,13 @@ const hass: HomeAssistant = {
           )
           .map((job) => ({ ...job })),
         running: [...jobs.values()].some((job) => job.state === "generating"),
+        schedule: {
+          enabled: true,
+          running: false,
+          error: params.has("schedule-error")
+            ? "An automatic Wrapped could not be made. It is tried again every night."
+            : null,
+        },
         recorder: {
           dialect: "sqlite",
           schema_version: 53,

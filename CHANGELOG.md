@@ -6,11 +6,52 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+Gets New Year recaps through reliably: failed and hidden ones are made again on their own.
+
+### Added
+
+- A recap made before its period ended says so, and tells you when the final one is due.
+- The personality and closing cards have their own **Share this card** button.
+- **Generation status** shows why an automatic recap is missing.
+
 ### Changed
 
+- Automatic recaps that fail are tried again every night. A recap hidden by a privacy, source or
+  ownership change is made again about a minute after the last change. One you stop stays stopped
+  until Home Assistant restarts.
+- Choosing calendars or to-do lists hides only your own recaps until they are made again, and a
+  phone gaining or losing sensors no longer hides any.
+- **Energy Saver** needs at least 28 days to compare and a drop of 1% or more in hourly use, so a
+  leap day or rounding no longer earns it.
+- Clearer wording on the home firsts and standby power cards.
 - **Install docs:** HA Wrapped is in the HACS default list, so the README and user guide now say to
   search for it in HACS instead of adding a custom repository first. The roadmap no longer lists
   the default listing as open.
+
+### Fixed
+
+- One insight that can't be worked out, or a damaged observation file, no longer stops the whole
+  recap.
+- An upload that finishes after its owner opts out is refused, and an opt-out that can't erase one
+  file still erases the rest and offers a retry.
+- A saved day stays complete when the recorder has already purged part of it.
+- December previews and other unfinished periods are compared with the same span a year earlier,
+  so a partial year no longer looks like an energy saving.
+- The hottest day no longer reports "0 changes at home" when that day has no activity history.
+- The **30-Day Streak** badge needs 30 days in a row, **Half Self-Sufficient** needs 90% coverage,
+  and **Backed Up** no longer claims one backup a month.
+- Sensor errors such as -127 °C no longer show up as room temperature records.
+- Stories keep advancing in busy homes, where Home Assistant updates several times a minute.
+- Shared images and videos no longer include AI-written intro or outro text when names are hidden.
+- Safari and iOS export videos as MP4 again.
+- Arrow keys keep working after a card with a focused control changes.
+- If a share or video dialog can't load after an update, Wrapped asks you to reload the page.
+- **Open Wrapped** opens the recap shown on the card, and an open panel follows links and the back
+  button.
+- Pausing on the last autoplay card no longer jumps to the first, and a held or cancelled press no
+  longer leaves playback in the wrong state.
+- The panel and card refresh after Home Assistant restarts, and a card that fails to load offers
+  Retry.
 
 ## [1.2.0] - 2026-12-18
 

@@ -82,6 +82,11 @@ selections replace the mixed, unclassified temperature card. A placement
 change invalidates cached recaps; regenerate the period to apply the new choices. Exclusions
 still take priority, and selected entity IDs are redacted from diagnostics.
 
+### Recaps made early
+
+A recap made before its period ended says so under the story: when it was made and, for the
+current year with automatic recaps on, that the final one follows once the year is over.
+
 ### Monthly recaps
 
 Any month can be generated and played at any time: pick **Month** in the period menu, or call
@@ -257,7 +262,7 @@ to their source cards.
 
 ### Share images
 
-Share image (in the ⋯ menu) opens a preview of the current card as a 1080 × 1350 PNG. Names are hidden by
+Share image (in the ⋯ menu, and as **Share this card** on the personality and closing cards) opens a preview of the current card as a 1080 × 1350 PNG. Names are hidden by
 default: headlines that would name a device, room, calendar or list are replaced by a generic
 one, and ranked rows become "Light 1", "Room 2" and so on. Tick Show names to include them.
 Summary grid switches to one image of every story card; tiles that share the grid's dark

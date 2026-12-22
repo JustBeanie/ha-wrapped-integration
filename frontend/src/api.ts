@@ -225,6 +225,28 @@ export const periodLabel = (period: PeriodRequest, language = "en"): string => {
     : String(period.year);
 };
 
+/** Says a recap was made before its period ended; empty for a complete one. */
+export const soFarNote = (
+  recap: Recap,
+  request: PeriodRequest,
+  { language = "en", automatic = false, canGenerate = false } = {},
+): string => {
+  const end = recap.cards.find((card) => card.period)?.period?.end;
+  if (!end || Date.parse(recap.generated) >= Date.parse(end)) return "";
+  const made = new Date(recap.generated).toLocaleDateString(language, {
+    dateStyle: "long",
+  });
+  const label = periodLabel(request, language);
+  if (Date.parse(end) <= Date.now())
+    return `Made on ${made}, before ${label} was over.${canGenerate ? " Regenerate for the full story." : ""}`;
+  const wholeYear = !request.month && !request.start;
+  return `The story so far, made on ${made}.${
+    automatic && wholeYear
+      ? ` The final ${label} recap is made automatically once the year is over.`
+      : ""
+  }`;
+};
+
 /** Exactly what AI narration sends for this recap; nothing is sent by asking. */
 export const getNarrationPreview = (
   hass: HomeAssistant,

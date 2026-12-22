@@ -48,6 +48,8 @@ export interface WrappedInfo {
   privacy_revision: number;
   /** The engine revision new recaps get; older recaps can be regenerated for new cards. */
   engine?: number;
+  /** Whether year recaps are made on their own in December and January. */
+  auto_generate?: boolean;
 }
 
 export type JobState = "generating" | "ready" | "error" | "cancelled";
@@ -180,6 +182,7 @@ export interface StoryCard {
 export interface Status {
   jobs: Job[];
   running: boolean;
+  schedule?: { enabled: boolean; running: boolean; error: string | null };
   recovery?: { pending: boolean; restoring: boolean; error: string | null };
   recorder?: {
     dialect: string;
