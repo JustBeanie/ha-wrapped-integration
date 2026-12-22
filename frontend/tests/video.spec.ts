@@ -125,6 +125,18 @@ test("show names records them, and changing it asks for a new recording", async 
   ).toBeEnabled();
 });
 
+test("hidden names keep AI narration out of the video", async ({ page }) => {
+  await page.goto("/preview.html");
+  test.skip(!(await canRecord(page)), "This browser can't record a canvas.");
+  await openVideo(page, "/preview.html?ai");
+  await story(page).getByRole("button", { name: "Record video" }).click();
+  const video = story(page).locator("video");
+  await expect(video).toBeVisible({ timeout: 30_000 });
+  const alt = await video.getAttribute("aria-label");
+  expect(alt).toContain("A year of small moments, recorded by your home.");
+  expect(alt).not.toContain("Here is how");
+});
+
 test("cancelling stops the recording", async ({ page }) => {
   await page.goto("/preview.html");
   test.skip(!(await canRecord(page)), "This browser can't record a canvas.");

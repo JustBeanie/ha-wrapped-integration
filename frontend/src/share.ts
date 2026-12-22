@@ -83,6 +83,8 @@ export function shareCopy(
   language: string,
   cards: StoryCard[] = [],
 ): ShareCopy {
+  // AI copy can carry real names, even on the intro and outro.
+  const written = names ? card : (card.plain ?? card);
   const ranking = rowsOf(card.fact?.details.ranking);
   // Zone rows are place names wherever they come from, so they're always treated as named.
   const zones = card.visual === "zone_list";
@@ -107,12 +109,12 @@ export function shareCopy(
     world: worldOf(card),
     kicker: card.visual === "archetype" ? archetypeKicker(cards) : "",
     giant: introYear(card),
-    // Fun lines and fixed-card sublines never carry a name; insight sublines may.
+    // Fun lines and plain fixed-card sublines never carry a name; insight sublines may.
     fun: card.fun && !card.narrated ? card.fun : "",
-    subline: card.subline && !card.fact ? card.subline : "",
+    subline: written.subline && !card.fact ? written.subline : "",
     traits: card.traits ?? [],
   };
-  if (names || !card.fact) return { ...base, headline: card.headline, rows };
+  if (names || !card.fact) return { ...base, headline: written.headline, rows };
   const share = card.share;
   return {
     ...base,

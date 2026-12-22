@@ -151,6 +151,8 @@ export interface StoryCard {
   ai?: AiCopy;
   /** Set on the copy shown when AI narration is on. */
   narrated?: boolean;
+  /** The plain card behind that copy; AI text may name people, so hidden names use this. */
+  plain?: StoryCard;
   visual: string;
   headline: string;
   insight_id?: string;
