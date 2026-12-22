@@ -15,6 +15,7 @@ from custom_components.ha_wrapped.engine.types import (
     Capability,
     Coverage,
     Fact,
+    Period,
     PeriodContext,
     Statistic,
 )
@@ -122,6 +123,10 @@ def _monthly(stats: list[Statistic]) -> list[dict[str, Any]]:
     ]
 
 
+def _hours(period: Period) -> float:
+    return round((period.end - period.start).total_seconds() / 3600, 6)
+
+
 def energy_totals(ctx: PeriodContext) -> list[Fact]:
     """Compute grid/solar totals, or label individual meters without preferences.
 
@@ -176,6 +181,8 @@ def energy_totals(ctx: PeriodContext) -> list[Fact]:
                 else:
                     comparison = round(_kwh(prior), 6)
                     details["comparison_valid"] = True
+                    details["compared_hours"] = _hours(ctx.inputs.compared_period or ctx.period)
+                    details["comparison_hours"] = _hours(prior_period)
             facts.append(
                 Fact(
                     fact.insight_id,

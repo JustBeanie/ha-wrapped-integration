@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from types import SimpleNamespace
@@ -338,3 +339,21 @@ async def test_checkpoints_never_reuse_another_clipped_window(
         await StatisticsProvider(hass, checkpoints=session).collect(ctx)
         totals.append(ctx.inputs.prior_statistics["sensor.grid"].total)
     assert totals == [pytest.approx(314 * 24, abs=1), pytest.approx(324 * 24, abs=1)]
+
+
+@pytest.mark.parametrize(
+    ("hours", "prior_hours", "used", "before", "saver"),
+    [
+        (672, 696, 672, 696, False),  # Steady use, February against a leap February.
+        (672, 696, 600, 696, True),
+        (8760, 8760, 8700, 8760, False),  # Under 1 % is noise.
+        (240, 240, 100, 240, False),  # Ten days say little about a year.
+    ],
+)
+def test_energy_saver_needs_a_real_drop_in_rate(hours, prior_hours, used, before, saver) -> None:
+    ctx = _context({"grid": _meter("grid", PRIOR_HOURS, 3500, PRIOR.start, PRIOR.end)})
+    grid = _by_group(ctx)["import"]
+    details = {**grid.details, "compared_hours": hours, "comparison_hours": prior_hours}
+    fact = replace(grid, value=float(used), comparison=float(before), details=details)
+    archetype = choose(ctx, [fact])
+    assert (archetype is not None and archetype["headline"] == "Energy Saver") is saver
