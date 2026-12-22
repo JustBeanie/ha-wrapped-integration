@@ -23,6 +23,7 @@ from custom_components.ha_wrapped.engine.fun import quip
 from custom_components.ha_wrapped.engine.redact import share
 from custom_components.ha_wrapped.engine.types import (
     Capability,
+    Coverage,
     EntityActivity,
     Inputs,
     Period,
@@ -257,6 +258,7 @@ def test_hottest_day_averages_outdoor_sensors_and_pairs_the_days_changes() -> No
     assert share(fact, "comfort")["headline"] == fact.label
     ctx.inputs.capabilities.add(Capability.ACTIVITY)
     ctx.inputs.activity_sources = ("S3",)
+    ctx.inputs.activity_coverage = Coverage(START, START + timedelta(days=3), None, "Fixture")
     ctx.inputs.activity = {
         "light.kitchen": EntityActivity(
             "light.kitchen", "Kitchen", days={"2025-01-02": 1200, "2025-01-01": 5}
@@ -271,6 +273,37 @@ def test_hottest_day_averages_outdoor_sensors_and_pairs_the_days_changes() -> No
         "switch.fan": EntityActivity("switch.fan", "Fan", days={"2025-01-02": 1}),
     }
     assert quip(hottest_day(ctx)[0]) == "A Thursday at 30.5 °C, and 1 change at home."
+
+
+@pytest.mark.parametrize(
+    ("changes", "covered"),
+    [
+        (0, (0, 72)),  # No recorded changes that day.
+        (12, (30, 72)),  # History starts during the hottest day.
+        (12, (0, 40)),  # History ends during it.
+        (12, None),  # No observed history bounds at all.
+    ],
+)
+def test_hottest_day_omits_changes_without_evidence(
+    changes: int, covered: tuple[int, int] | None
+) -> None:
+    ctx = activity_context()
+    ctx.inputs.temperature_places = {"sensor.patio": "outdoor"}
+    ctx.inputs.statistics = {
+        "sensor.patio": outdoor("sensor.patio", "°C", {"2025-01-02": (24 * 31.0, 24)})
+    }
+    ctx.inputs.capabilities.add(Capability.ACTIVITY)
+    ctx.inputs.activity_sources = ("S3",)
+    if covered:
+        start, end = (START + timedelta(hours=hours) for hours in covered)
+        ctx.inputs.activity_coverage = Coverage(start, end, None, "Fixture")
+    ctx.inputs.activity = {
+        "switch.fan": EntityActivity("switch.fan", "Fan", days={"2025-01-02": changes})
+    }
+    fact = hottest_day(ctx)[0]
+    assert "changes" not in fact.details
+    assert fact.sources == ("S1", "S5")
+    assert quip(fact) is None
 
 
 def test_hottest_day_ties_choose_the_earlier_date_and_skip_without_outdoor_sensors() -> None:
