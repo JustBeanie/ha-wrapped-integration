@@ -15,7 +15,14 @@ from custom_components.ha_wrapped.engine.types import (
 )
 
 from .activity import _fact as activity_fact, _ranked_entities, merge_by_device
-from .home import ENERGY_FACTORS, PLACEHOLDER_YEAR, HomeInsight, _fact as statistic_fact, _inventory
+from .home import (
+    ENERGY_FACTORS,
+    PLACEHOLDER_YEAR,
+    HomeInsight,
+    _fact as statistic_fact,
+    _inventory,
+    _plausible,
+)
 
 
 def _partial_days(ctx: PeriodContext) -> set[str]:
@@ -421,6 +428,7 @@ def room_temperature_extremes(ctx: PeriodContext) -> list[Fact]:
         and item.maximum is not None
         and item.minimum_at
         and item.maximum_at
+        and _plausible(item)
     ]
 
 
@@ -467,7 +475,7 @@ def home_firsts(ctx: PeriodContext) -> list[Fact]:
             float(sum(row["value"] for row in rows)),
             "added",
             None,
-            "Your home's firsts this year",
+            "Your home's firsts",
             ctx.period,
             ("S5",),
             Coverage(

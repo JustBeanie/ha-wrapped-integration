@@ -143,6 +143,9 @@ class Inputs:
     # Configured grid/solar meters reduced over the same window one year earlier, for the
     # year-over-year comparison on `energy_totals`. Empty when that window has no data.
     prior_period: Period | None = None
+    # The part of this window that `prior_period` mirrors: an unfinished period stops at
+    # its last complete hour. None means the whole period.
+    compared_period: Period | None = None
     prior_statistics: dict[str, Statistic] = field(default_factory=dict)
     incomplete_energy: set[str] = field(default_factory=set)
     # Device meters measured inside another device meter (Energy dashboard

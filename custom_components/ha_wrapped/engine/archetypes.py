@@ -30,6 +30,10 @@ VACUUM_RUNS_PER_DAY = 1
 HOME_DAYS_SHARE = 0.9
 MIN_HOME_DAYS = 14
 MIN_COMPARISON_COVERAGE = 0.9
+# A saving needs four weeks to compare and a drop of at least 1 % in the hourly rate. The rate,
+# not the total, so a leap day on one side can't pass for a saving.
+MIN_COMPARED_HOURS = 28 * 24
+MAX_SAVER_RATE = 0.99
 MAX_TRAITS = 2
 HOUR_TRAIT_STRENGTH = 1.0
 # Strength is "how far past the threshold", which grows without bound for counts: 191
@@ -113,6 +117,13 @@ def _automator(facts: list[Fact], by_id: dict[str, Fact]) -> Trait | None:
     )
 
 
+def _rate_fell(fact: Fact) -> bool:
+    hours, prior = fact.details.get("compared_hours"), fact.details.get("comparison_hours")
+    if not hours or not prior or fact.comparison is None or hours < MIN_COMPARED_HOURS:
+        return False
+    return bool(fact.value / hours <= fact.comparison / prior * MAX_SAVER_RATE)
+
+
 def _energy_saver(facts: list[Fact], by_id: dict[str, Fact]) -> Trait | None:
     for fact in facts:
         if (
@@ -120,9 +131,7 @@ def _energy_saver(facts: list[Fact], by_id: dict[str, Fact]) -> Trait | None:
             and fact.details.get("group") == "import"
             and fact.details.get("comparison_valid") is True
             and fact.comparison is not None
-            and fact.value < fact.comparison
-            and fact.coverage.fraction is not None
-            and fact.coverage.fraction >= MIN_COMPARISON_COVERAGE
+            and _rate_fell(fact)
         ):
             return Trait(
                 "Energy Saver",

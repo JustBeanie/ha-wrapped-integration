@@ -106,6 +106,26 @@ def prior_year(period: Period) -> Period:
     return Period(back(period.start), back(period.end), period.zone)
 
 
+def comparison_windows(period: Period, now: datetime) -> tuple[Period, Period]:
+    """Return the part of a window to compare, and the same span a year earlier.
+
+    An unfinished period stops at its last complete hour, so a partial window is never
+    set against a whole one.
+    """
+    full = prior_year(period)
+    if period.end <= now:
+        return period, full
+    hour = now.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    current = Period(period.start, max(period.start, hour), period.zone)
+    prior = prior_year(current)
+    local = current.end.astimezone(period.zone)
+    if (local.month, local.day) == (FEBRUARY, LEAP_DAY):
+        # Last year has no such day: take the same number of hours, within the full window.
+        end = min(full.end, prior.start + (current.end - current.start))
+        prior = Period(prior.start, end, period.zone)
+    return current, prior
+
+
 class StatisticsProvider:
     """Read long-term hourly statistics without materialising a whole year."""
 
@@ -196,7 +216,7 @@ class StatisticsProvider:
         await self._collect_prior(ctx, fingerprints)
 
     async def _collect_prior(self, ctx: PeriodContext, fingerprints: dict[str, object]) -> None:
-        """Reduce only configured grid/solar meters over last year's matching window.
+        """Reduce only configured grid/solar meters over the same span a year earlier.
 
         The same chunked, budgeted reads and checkpoints as the current period are used,
         so the extra cost is bounded by a handful of meters rather than every statistic.
@@ -211,20 +231,24 @@ class StatisticsProvider:
         )
         if ctx.scope != "home" or not ids:
             return
-        prior = PeriodContext(prior_year(ctx.period), Inputs(), ctx.scope, ctx.user_id)
+        compared, earlier = comparison_windows(ctx.period, dt_util.utcnow())
+        if earlier.end <= earlier.start:
+            return
+        prior = PeriodContext(earlier, Inputs(), ctx.scope, ctx.user_id)
         current = ctx.inputs.statistics
         selected = {
             sid: Statistic(sid, current[sid].name, current[sid].unit, current[sid].kind)
             for sid in ids
         }
         await self._collect(prior, selected, fingerprints)
+        ctx.inputs.compared_period = compared
         ctx.inputs.prior_period = prior.period
         ctx.inputs.prior_statistics = {sid: item for sid, item in selected.items() if item.samples}
         ctx.inputs.unavailable.update(prior.inputs.unavailable)
         if len(ctx.inputs.prior_statistics) < len(ids):
             ctx.inputs.unavailable["S1.prior_year"] = (
-                "Some configured energy meters have no statistics for the same window last "
-                "year, so their totals are not compared year over year."
+                "Some configured energy meters have no statistics for the same window a year "
+                "earlier, so their totals are not compared year over year."
             )
 
     async def _collect(

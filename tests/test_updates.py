@@ -54,6 +54,7 @@ def test_firsts_ignore_placeholders_other_years_and_report_local_dates() -> None
     [fact] = home_firsts(ctx)
     assert fact.value == 3
     assert fact.unit == "added"
+    assert fact.label == "Your home's firsts"  # Also months and custom periods, not "this year".
     assert fact.sources == ("S5",)
     assert fact.details["ranking"] == [
         {

@@ -20,7 +20,7 @@ Personal insights and daily retained evidence are described below.
 | `temperature_extremes` | Highest maximum and lowest minimum, with sensor names and local dates | S1 | C/F/K converted to °C; unclassified fallback when no eligible placement selections exist; selected placements replace this mixed card |
 | `indoor_temperature_extremes` | Highest maximum and lowest minimum among explicitly selected indoor sensors, with current rooms and local dates | S1/S5 | No location inference from entity names; selected sensors require valid temperature statistics and extrema dates; historical moves are unverified |
 | `outdoor_temperature_extremes` | Highest maximum and lowest minimum among explicitly selected outdoor sensors | S1/S5 | Same temperature-unit conversion and coverage rules; unknown or excluded sources cannot establish an outdoor reading |
-| `hottest_day` | Local calendar day with the highest mean of hourly outdoor means, averaged across the selected outdoor sensors, paired with that day's recorded state changes when activity is available | S1/S5, plus S3/S12 for the change count | Skipped when no outdoor sensor is selected; never uses coordinates or a weather entity. A sensor's day needs at least 18 hourly means, so partial days do not count. Ties choose the earlier date |
+| `hottest_day` | Local calendar day with the highest mean of hourly outdoor means, averaged across the selected outdoor sensors, paired with that day's recorded state changes when activity is available | S1/S5, plus S3/S12 for the change count | Skipped when no outdoor sensor is selected; never uses coordinates or a weather entity. A sensor's day needs at least 18 hourly means, so partial days do not count. The change count is shown only when changes were recorded and activity history spans the whole day. Ties choose the earlier date |
 | `humidity_range` | Lowest minimum and highest maximum from humidity statistics | S1 | A percent-valued sensor needs humidity classification |
 | `co2_peak` | Highest maximum from CO₂ statistics | S1 | A ppm sensor needs CO₂ classification; no health inference |
 | `devices_added` | Retained device entries created in the period | S5 | Ignore placeholder dates in 1970; entity creation churn is not counted; deleted devices may be missing |
@@ -56,14 +56,21 @@ the matching window one year earlier, shifted on the home's local calendar (29 F
 execution budget and month checkpoints as the current period, so the extra recorder work is
 bounded by the handful of configured meters rather than every statistic.
 
+An unfinished period (a December preview, or the current month) is compared only up to its
+last complete hour, and the earlier window stops at the same point on the calendar, so both
+sides cover the same span. A window ending on 29 February takes the same number of hours a
+year earlier. Coverage is judged on these compared windows.
+
 `comparison` holds the prior window's kWh and `details.comparison_valid` is `true` only when every
-meter in the group has prior-year statistics and both windows reach at least 90% hourly coverage
+meter in the group has prior-year statistics and both compared windows reach at least 90% hourly
+coverage
 (the same threshold the archetypes use). The fact then also carries `comparison_period` and
 `comparison_coverage`. Otherwise `comparison` stays `null`, `comparison_valid` is `false` and
 `comparison_reason` says why: no statistics for every meter last year, or coverage below 90% in
 either window. Missing prior-year meters are also listed under `unavailable` as `S1.prior_year`.
 The current-year total is still shown; nothing is estimated or extrapolated. Energy Saver is
-awarded only from a valid grid-import comparison where this year's import is lower.
+awarded only from a valid grid-import comparison of at least 28 days where import per hour is at
+least 1% lower.
 
 ## Retained recorder detail (M4 foundation)
 
@@ -308,7 +315,7 @@ behaved before how much was added to it.
 | Scope | Personality | Evidence |
 | --- | --- | --- |
 | Home | Tireless Automator | 75% automation share over at least 100 changes, or 1,000 automation runs a day |
-| Home | Energy Saver | Grid import fell against a validated matched prior period with at least 90% coverage |
+| Home | Energy Saver | Grid import per hour fell by at least 1% against a validated matched prior period, with at least 28 days and 90% coverage on both sides |
 | Home | Couch Command Center | At least 3 media hours a day |
 | Home | Spotless Floors | At least one vacuum run a day |
 | Home | Data Firehose | At least 100,000 recorded changes a day |
@@ -331,9 +338,9 @@ order, and their copy never contains a device, area or person name.
 | --- | --- | --- |
 | Home | 100 Automations (`automations_100`) | `automation_runs` ≥ 100 |
 | Home | 1,000 Automations (`automations_1000`) | `automation_runs` ≥ 1,000; replaces the 100 tier |
-| Home | 30-Day Streak (`steady_30`) | `automation_steadiest` ≥ 30: one automation triggered on at least 30 local days (not necessarily consecutive) |
+| Home | 30-Day Streak (`steady_30`) | `automation_streak` ≥ 30: one automation triggered on at least 30 consecutive local days |
 | Home | Million Changes (`changes_1m`) | `total_changes` ≥ 1,000,000 |
-| Home | Half Self-Sufficient (`self_sufficient_50`) | `self_sufficiency` ≥ 50% |
+| Home | Half Self-Sufficient (`self_sufficient_50`) | `self_sufficiency` ≥ 50% with at least 90% hourly coverage |
 | Home | 100 Cleans (`vacuum_100`) | `vacuum_runs` ≥ 100 |
 | Home | Backed Up (`backups_12`) | `backups_taken` ≥ 12 |
 | Personal | 1,000 Actions (`actions_1000`) | `my_actions` ≥ 1,000 |
