@@ -131,6 +131,20 @@ permission, the target user's eligibility, current consent/exclusions, source fi
 target version. Changed or invalid requests are discarded, with a generic administrator status
 message. It schedules one attempt; there is no polling or automatic failure-retry loop.
 
+The automatic schedule is separate. Every night at 00:10 it compares the due recaps with what can
+still be read, and makes only those that are missing: a run that failed, or a recap hidden by a
+later ownership, exclusion or consent change. The same check runs one minute after the last privacy
+or source change. That is at most one attempt per recap and check. A run someone stopped is not
+started again until Home Assistant restarts.
+
+### What makes a saved recap unreadable
+
+Each recap stores a hash of the consent it was made with. A change to exclusions, opt-outs, shared
+manual actions, temperature placement, time zone, or the owner of a person or phone hides every
+recap it affects. A user's calendar and to-do choices hide only their own. Phones adding or
+dropping sensors change nothing. Recaps saved by 1.2.0 or earlier are checked against the older
+hash, which also covers every phone sensor, until they are made again.
+
 The new attempt has a fresh `job_id` and `resumed: true`. It keeps the exact year, month or custom
 dates and reuses eligible completed statistics, presence, phone-activity and household checkpoints.
 Other providers read their saved daily reductions or available current/retained sources again.

@@ -70,7 +70,7 @@ rules:
   docs-use-cases: done
   dynamic-devices:
     status: exempt
-    comment: One fixed service device, created with its three entities; no discovered devices.
+    comment: One fixed service device, created with its five entities; no discovered devices.
   entity-category: done
   entity-device-class: done
   entity-disabled-by-default: done

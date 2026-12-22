@@ -84,7 +84,7 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `script_runs` | Retained `script_started` events, with top five entities | S4 | Does not depend on `call_service` being recorded |
 | `core_starts` | Retained `homeassistant_start` events | S4 | Includes cold starts and restarts; does not establish uptime |
 
-## Additional Home catalogue (M4, in progress)
+## Additional Home catalogue
 
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
