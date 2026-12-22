@@ -7,6 +7,7 @@ import {
   getStatus,
   latestJob,
   periodLabel,
+  recapQuery,
   samePeriod,
   subscribeJobs,
 } from "./api.js";
@@ -333,15 +334,9 @@ export class WrappedTile extends LitElement {
     const { hass, scope, request } = this;
     if (!hass?.fetchWithAuth)
       throw new Error("This image could not be saved to Media. Try again.");
-    const query = new URLSearchParams({
-      scope,
-      year: String(request.year),
-      title,
-      names: names ? "1" : "0",
-    });
-    if (request.month !== undefined) query.set("month", String(request.month));
-    if (request.start) query.set("start", request.start);
-    if (request.end) query.set("end", request.end);
+    const query = recapQuery(scope, request);
+    query.set("title", title);
+    query.set("names", names ? "1" : "0");
     const response = await hass.fetchWithAuth(
       `/api/ha_wrapped/media?${query.toString()}`,
       { method: "POST", body: file, headers: { "Content-Type": file.type } },
@@ -357,14 +352,16 @@ export class WrappedTile extends LitElement {
   private _saveMedia(): SaveToMedia | undefined {
     return this.hass?.fetchWithAuth ? this._save : undefined;
   }
+  /** Open the panel at the recap this card shows. */
   private _openLink(slot?: string): TemplateResult {
+    const href = `/wrapped?${recapQuery(this.scope, this.request).toString()}`;
     return html`<a
       class="open"
       slot=${ifDefined(slot)}
-      href="/wrapped"
+      href=${href}
       @click=${(event: Event) => {
         event.preventDefault();
-        history.pushState(null, "", "/wrapped");
+        history.pushState(null, "", href);
         window.dispatchEvent(
           new CustomEvent("location-changed", { detail: { replace: false } }),
         );

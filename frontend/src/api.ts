@@ -139,6 +139,18 @@ export const setNotifications = (
 export const linkedCard = (hash: string): string | undefined =>
   new URLSearchParams(hash.replace(/^#/, "")).get("card") ?? undefined;
 
+/** The query that names a recap, for the panel's address and the media upload. */
+export const recapQuery = (
+  scope: Scope,
+  period: PeriodRequest,
+): URLSearchParams => {
+  const query = new URLSearchParams({ scope, year: String(period.year) });
+  if (period.month !== undefined) query.set("month", String(period.month));
+  if (period.start) query.set("start", period.start);
+  if (period.end) query.set("end", period.end);
+  return query;
+};
+
 /** A notification carries a period, never an owner or an authorization decision. */
 export const notificationRequest = (
   search: string,
