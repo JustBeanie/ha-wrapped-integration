@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
+import logging
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
@@ -22,6 +23,7 @@ from custom_components.ha_wrapped.insights.household import HOUSEHOLD_INSIGHTS
 from custom_components.ha_wrapped.insights.observations import OBSERVATION_INSIGHTS
 from custom_components.ha_wrapped.insights.personal import PERSONAL_INSIGHTS
 from custom_components.ha_wrapped.insights.temperature import TEMPERATURE_INSIGHTS
+from custom_components.ha_wrapped.permissions import PermissionDeniedError
 from custom_components.ha_wrapped.privacy import PersonalSources
 from custom_components.ha_wrapped.providers.access import async_source_policy
 from custom_components.ha_wrapped.providers.activity import ActivityProvider
@@ -46,7 +48,7 @@ from custom_components.ha_wrapped.providers.rollups import (
 )
 from custom_components.ha_wrapped.providers.statistics import StatisticsProvider
 from custom_components.ha_wrapped.providers.updates import UpdateProvider
-from custom_components.ha_wrapped.work import async_worker
+from custom_components.ha_wrapped.work import WorkCancelledError, async_worker
 
 from .story import Candidate, assemble
 from .types import SKIP_REASONS, Inputs, Insight, Period, PeriodContext, Provider, Skip
@@ -55,6 +57,8 @@ if TYPE_CHECKING:
     from custom_components.ha_wrapped.checkpoints import CheckpointSession
     from custom_components.ha_wrapped.observation_storage import ObservationStorage
     from custom_components.ha_wrapped.rollup_storage import RollupStorage
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,15 +197,10 @@ async def generate(
         if missing:
             skipped[insight.id] = "Missing capabilities: " + ", ".join(sorted(missing))
         else:
-            try:
-                facts = await insight.compute(ctx)
-            except Skip as skip:
-                skipped[insight.id] = skip.message
-            else:
-                if facts:
-                    candidates.extend(Candidate(insight, fact) for fact in facts)
-                else:
-                    skipped[insight.id] = SKIP_REASONS["insufficient_data"]
+            found, reason = await _compute(insight, ctx)
+            candidates.extend(found)
+            if reason is not None:
+                skipped[insight.id] = reason
         progress(0.6 + 0.3 * (index + 1) / max(1, len(insights)))
         # Insights compute synchronously; yield so a year of them is many short
         # loop steps rather than one long one (SPEC §9: no call over 50 ms).
@@ -212,6 +211,22 @@ async def generate(
         tuple(sorted(ctx.inputs.capabilities)),
         ctx.inputs.unavailable,
     )
+
+
+async def _compute(insight: Insight, ctx: PeriodContext) -> tuple[list[Candidate], str | None]:
+    """Return one insight's candidates, or why it has none; one card can't cost the whole recap."""
+    try:
+        facts = await insight.compute(ctx)
+    except Skip as skip:
+        return [], skip.message
+    except (PermissionDeniedError, WorkCancelledError):
+        raise
+    except Exception as err:  # noqa: BLE001 -- unexpected data in one source; log no payload
+        _LOGGER.warning("Insight %s failed (%s)", insight.id, type(err).__name__)
+        return [], "This insight could not be worked out."
+    if not facts:
+        return [], SKIP_REASONS["insufficient_data"]
+    return [Candidate(insight, fact) for fact in facts], None
 
 
 def _entity_names(hass: HomeAssistant, inputs: Inputs) -> dict[str, str]:

@@ -168,13 +168,13 @@ class ObservationStorage(PeriodStorage[int, dict[str, Any], dict[str, Any]]):
     async def read(self, start: datetime, end: datetime) -> tuple[str | None, list[dict[str, Any]]]:
         """Stream only years intersecting the half-open UTC request, including local-year edges."""
         async with self._lock:
-            root = await self._index.async_load()
+            root = await self._load_root()
             if root is None:
                 return None, []
             result = []
             for year in root["years"]:
                 if start.year <= year <= end.year:
-                    data = await self._year(year).async_load()
+                    data = await self._load_year(self._year(year))
                     if data is not None:
                         result.append(data)
             return root["started"], result

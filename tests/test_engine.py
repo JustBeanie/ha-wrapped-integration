@@ -20,7 +20,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from sqlalchemy import create_engine
 
-from custom_components.ha_wrapped.engine.runner import generate, year_period
+from custom_components.ha_wrapped.engine.runner import _compute, generate, year_period
 from custom_components.ha_wrapped.engine.story import Candidate, assemble
 from custom_components.ha_wrapped.engine.types import (
     SKIP_REASONS,
@@ -510,3 +510,15 @@ async def test_insights_report_specific_skip_reasons(hass: HomeAssistant) -> Non
         "unknown": SKIP_REASONS["insufficient_data"],
         "empty": SKIP_REASONS["insufficient_data"],
     }
+
+
+async def test_one_broken_insight_does_not_cost_the_recap(caplog: pytest.LogCaptureFixture) -> None:
+    async def broken(_ctx: PeriodContext) -> list[Fact]:
+        raise ValueError("private payload")
+
+    ctx = PeriodContext(year_period(2025, ZoneInfo("UTC")), Inputs())
+    found, reason = await _compute(SimpleNamespace(id="broken", compute=broken), ctx)
+    assert found == []
+    assert reason == "This insight could not be worked out."
+    assert "ValueError" in caplog.text
+    assert "private payload" not in caplog.text
