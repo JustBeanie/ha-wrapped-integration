@@ -407,7 +407,7 @@ def card(insight_id: str, value: float, **details) -> Fact:
             card("gatekeeper", 40, kind="garage"),
             "Up and down 40 times. The garage door earned its keep.",
         ),
-        (card("phantom_load", 125), "Even with everything off: about 3 kWh a day, just idling."),
+        (card("phantom_load", 125), "At its quietest: a pace of about 3 kWh a day."),
         (card("door_left_open", 72), "Open for 3 days straight. Were you born in a barn?"),
         (card("door_left_open", 5), "5 hours open in one go. Shut the door, the heating's on!"),
         (card("weekend_house", 1.5), "1.5 times as busy at the weekend. Party house?"),
