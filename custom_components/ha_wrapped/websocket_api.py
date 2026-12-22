@@ -106,6 +106,7 @@ def ws_info(
         {
             "default_year": default_year(),
             "engine": ENGINE_REVISION,
+            "auto_generate": settings.auto_generate,
             "can_view_home": can_view_home(user, settings),
             "can_generate_home": user.is_admin,
             "has_user_wrapped": eligible_user(user) and user.id not in settings.excluded_users,

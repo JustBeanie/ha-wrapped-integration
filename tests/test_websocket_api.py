@@ -64,6 +64,7 @@ async def test_info_admin(hass: HomeAssistant, hass_ws_client: WebSocketGenerato
     assert resp["result"]["can_generate_home"] is True
     assert resp["result"]["is_admin"] is True
     assert resp["result"]["has_user_wrapped"] is True
+    assert resp["result"]["auto_generate"] is False  # Off in the test options.
 
 
 async def test_info_user(

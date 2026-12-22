@@ -124,7 +124,7 @@ performance run was #33, closed on 17 December 2026.
 
 - Per source/entity/month cache; bounded concurrency; pauses between recorder chunks.
 - One cancellable job at a time with progress over WebSocket; immutable, versioned recaps.
-- `sensor.ha_wrapped_status`, `button.ha_wrapped_generate`, `event.ha_wrapped`,
+- `sensor.ha_wrapped_status`, `button.ha_wrapped_generate`, `event.ha_wrapped_recap`,
   `ha_wrapped.generate` action.
 - Repair issues (unsupported schema, AI Task entity removed, roll-ups behind).
 - Share PNGs with name redaction; summary grid.
