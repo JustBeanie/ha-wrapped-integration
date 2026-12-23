@@ -98,3 +98,31 @@ test("Tab walks the story controls in order", async ({ page }) => {
     page.getByRole("button", { name: "Next", exact: true }),
   ).toBeFocused();
 });
+
+test("the arrow keys keep working when the focused part of a card goes away", async ({
+  page,
+}) => {
+  await page.goto("/preview.html");
+  const story = page.locator("ha-wrapped-story");
+  await story.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  await expect(heading(page, "Your energy, month by month")).toBeVisible();
+  await story.locator("summary").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(heading(page, "A week at home")).toBeVisible();
+  await expect(story).toBeFocused();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await expect(heading(page, "Your home at a glance")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Electricity from the grid" })
+    .press("Enter");
+  await expect(heading(page, "Electricity from the grid")).toBeVisible();
+  await expect(story).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(heading(page, "Your biggest energy users")).toBeVisible();
+  // Focus on the controls stays there.
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  await next.press("Enter");
+  await expect(heading(page, "Your energy, month by month")).toBeVisible();
+  await expect(next).toBeFocused();
+});

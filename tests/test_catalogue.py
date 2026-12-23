@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -183,6 +184,10 @@ def test_statistics_cards_preserve_units_timestamps_and_configured_groups() -> N
     assert peak_power(ctx)[0].value == 1500
     assert peak_power(ctx)[0].details["hour"] == START.isoformat()
     assert room_temperature_extremes(ctx)[0].details["minimum"] == -2
+    glitch = replace(ctx.inputs.statistics["temp"], minimum=-127)
+    ctx.inputs.statistics["temp"] = glitch
+    assert not room_temperature_extremes(ctx)  # A sensor error is never a record.
+    ctx.inputs.statistics["temp"] = replace(glitch, minimum=-2)
     ctx.inputs.energy["import"] = ("grid", "missing")
     ctx.inputs.energy["water"] = ("water", "gas")
     with pytest.raises(Skip) as skip:

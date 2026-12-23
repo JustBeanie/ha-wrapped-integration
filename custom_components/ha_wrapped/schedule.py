@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_call_later, async_track_time_change
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
@@ -21,11 +22,12 @@ from .const import DOMAIN
 from .helpers import InvalidRequestError
 from .models import AlreadyRunningError, JobState, RecapKey
 from .permissions import PermissionDeniedError, eligible_user
+from .privacy import SIGNAL_PRIVACY_CHANGED
 from .storage_helpers import VerifiedStore as Store
 from .work import async_join
 
 if TYPE_CHECKING:
-    from .models import JobManager, WrappedConfigEntry
+    from .models import Job, JobManager, WrappedConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 DECEMBER = 12
@@ -33,6 +35,8 @@ MAX_PHASES = 12
 MAX_TARGETS = 4096
 # Only the monthly schedule runs on other first days, and it queues one Home Wrapped.
 MAX_MONTHLY_TARGETS = 1
+# Every source checkbox saves by itself; wait until someone is done before remaking recaps.
+PRIVACY_SETTLE_SECONDS = 60
 
 
 def due_phase(now: datetime, zone: tzinfo) -> tuple[date, int, datetime] | None:
@@ -134,6 +138,9 @@ class ScheduleCoordinator:
         self._remove_timer: Callable[[], None] | None = None
         self._remove_start: Callable[[], None] | None = None
         self._remove_config: Callable[[], None] | None = None
+        self._remove_privacy: Callable[[], None] | None = None
+        self._remove_settle: Callable[[], None] | None = None
+        self._declined: set[str] = set()
         self._task: asyncio.Task[None] | None = None
         self._again = False
         self._timezone = hass.config.time_zone
@@ -172,6 +179,9 @@ class ScheduleCoordinator:
             self._remove_config = self.hass.bus.async_listen(
                 EVENT_CORE_CONFIG_UPDATE, self._config_changed
             )
+            self._remove_privacy = async_dispatcher_connect(
+                self.hass, SIGNAL_PRIVACY_CHANGED, self._privacy_changed
+            )
         if self.hass.is_running:
             self.async_request()
         elif self._remove_start is None:
@@ -183,12 +193,23 @@ class ScheduleCoordinator:
         self.async_request()
 
     @callback
-    def _scheduled(self, now: datetime) -> None:
-        local = now.astimezone(dt_util.get_default_time_zone())
-        if local.day == 1 and (
-            local.month in (1, DECEMBER) or self.jobs.settings.auto_generate_monthly
-        ):
-            self.async_request()
+    def _scheduled(self, _now: datetime) -> None:
+        """Start new work on the 1st; on other days only make up for missing recaps."""
+        self.async_request()
+
+    @callback
+    def _privacy_changed(self) -> None:
+        """Remake the recaps a privacy or source change just hid, once the changes settle."""
+        if self._remove_settle:
+            self._remove_settle()
+        self._remove_settle = async_call_later(
+            self.hass, PRIVACY_SETTLE_SECONDS, self._privacy_settled
+        )
+
+    @callback
+    def _privacy_settled(self, _now: datetime) -> None:
+        self._remove_settle = None
+        self.async_request()
 
     @callback
     def _config_changed(self, _event: Event) -> None:
@@ -236,7 +257,7 @@ class ScheduleCoordinator:
         return phases
 
     async def _run(self) -> None:
-        timezone = self.hass.config.time_zone
+        timezone, failed = self.hass.config.time_zone, False
         try:
             for day, boundary, keys, monthly in await self._phases():
                 for key in keys:
@@ -249,25 +270,36 @@ class ScheduleCoordinator:
                     if key.scope == "user" and key.user_id in self.jobs.settings.excluded_users:
                         continue
                     receipt = digest([key.as_dict(), timezone])
-                    if await self.storage.contains(day.isoformat(), receipt):
-                        continue
+                    done = await self.storage.contains(day.isoformat(), receipt)
                     try:
-                        await self._generate(key, boundary, monthly)
+                        # A receipt alone isn't enough: a later privacy change hides the recap.
+                        if receipt in self._declined or (
+                            done and await self.jobs.async_get_recap(key) is not None
+                        ):
+                            continue
+                        job = await self._generate(key, boundary, monthly)
+                        if job is not None and job.stopped_by_user:
+                            self._declined.add(receipt)
+                        failed |= job is not None and job.state is JobState.ERROR
                         recap = await self.jobs.async_get_recap(key)
                     except (PermissionDeniedError, InvalidRequestError):
                         continue
-                    if recap is not None and recap.generated >= boundary:
+                    if not done and recap is not None and recap.generated >= boundary:
                         await self.storage.mark(day.isoformat(), receipt)
-            self.error = None
+            self.error = (
+                "An automatic Wrapped could not be made. It is tried again every night."
+                if failed
+                else None
+            )
         except (OSError, ValueError, HomeAssistantError) as err:
             self.error = "Automatic Wrapped generation is unavailable. Try generating manually."
             _LOGGER.warning("Wrapped schedule unavailable (%s)", type(err).__name__)
 
-    async def _generate(self, key: RecapKey, boundary: datetime, monthly: bool) -> None:
+    async def _generate(self, key: RecapKey, boundary: datetime, monthly: bool) -> Job | None:
         try:
             recap = await self.jobs.async_get_recap(key)
             if recap is not None and recap.generated >= boundary:
-                return
+                return None
             while self._active(monthly):
                 try:
                     job = self.jobs.async_start(key)
@@ -275,12 +307,13 @@ class ScheduleCoordinator:
                 except AlreadyRunningError:
                     await self.jobs.async_wait_stopped()
             else:
-                return
+                return None
             await self.jobs.async_wait_stopped()
             if job.state is not JobState.READY:
                 _LOGGER.warning("An automatic Wrapped generation did not complete")
         except (PermissionDeniedError, InvalidRequestError):
-            return
+            return None
+        return job
 
     @callback
     def async_stop(self) -> None:
@@ -296,6 +329,12 @@ class ScheduleCoordinator:
         if self._remove_config:
             self._remove_config()
             self._remove_config = None
+        if self._remove_privacy:
+            self._remove_privacy()
+            self._remove_privacy = None
+        if self._remove_settle:
+            self._remove_settle()
+            self._remove_settle = None
 
     async def async_wait_stopped(self) -> None:
         """Join the queue after the job manager has drained on unload/shutdown."""

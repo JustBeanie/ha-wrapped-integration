@@ -329,3 +329,41 @@ def test_check_media() -> None:
     check_media("video/mp4", MP4)
     with pytest.raises(MediaRejectedError, match="not_that_type"):
         check_media("video/mp4", PNG)
+
+
+async def test_upload_that_outlives_an_opt_out_is_refused(
+    hass: HomeAssistant,
+    setup_integration: MockConfigEntry,
+    hass_client: ClientSessionGenerator,
+    hass_admin_user: User,
+) -> None:
+    key = RecapKey("user", 2025, hass_admin_user.id)
+    await _recap(hass, setup_integration, key)
+    jobs = setup_integration.runtime_data.jobs
+    client = await hass_client()
+
+    async def slow_body(*_: Any) -> bytes:
+        await jobs.async_set_opt_out(hass_admin_user.id, True)
+        return PNG
+
+    with patch("custom_components.ha_wrapped.media_http._async_read_capped", slow_body):
+        response = await _upload(client, scope="user")
+    assert response.status == HTTPStatus.FORBIDDEN
+    assert await jobs.media.async_items() == []
+
+
+async def test_failed_purge_and_full_disk_are_reported_and_retryable(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_client: ClientSessionGenerator
+) -> None:
+    await _recap(hass, setup_integration, RecapKey("home", 2025))
+    client = await hass_client()
+    media = setup_integration.runtime_data.jobs.media
+    assert (await _upload(client)).status == HTTPStatus.OK
+    [item] = await media.async_items()
+    with patch.object(media._store, "async_save", side_effect=OSError):
+        assert (await _upload(client)).status == HTTPStatus.INSUFFICIENT_STORAGE
+        with pytest.raises(OSError):  # noqa: PT011 -- the storage error itself
+            await media.async_purge()
+    assert await media.async_items() == [item]
+    await media.async_purge()
+    assert not media.path(item).exists()

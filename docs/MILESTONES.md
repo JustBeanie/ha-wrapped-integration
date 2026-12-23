@@ -2,10 +2,9 @@
 
 Each milestone has an exit check and a matching [GitHub milestone](https://github.com/JustBeanie/ha-wrapped-integration/milestones) with its issues. The spec is in [SPEC.md](SPEC.md).
 
-**Where it's at (2026-12-17):** 1.2.0 fixes the blocking time-zone loads flagged in the HACS
-review and closes the remaining Platinum gaps. 1.1.0 finished **1.1: Video and media** (#89–#96).
-M0–M6 are built; two checks stay open on real hardware: the Companion app pass (#20, M3) and the
-performance budgets on the 5 GB instance (#33, M5). The HACS default listing is in review (#40).
+**Where it's at (2026-12-22):** 1.2.0 is out and in the HACS default list. The next release makes
+the automatic New Year recaps recover on their own and fixes playback in busy homes. M0–M6 are
+built; one check stays open on real hardware: the Companion app pass (#20, M3).
 
 **Standing rule from M1 on:** every merge keeps the integration at **Platinum** on Home Assistant's
 quality scale ([SPEC §11.1](SPEC.md#111-quality-scale-platinum)). `quality_scale.yaml` has no `todo`
@@ -73,8 +72,7 @@ deterministic ranking and versioned per-year storage are implemented. Tests use 
 helpers over seeded SQLite fixtures and verify numeric results, sparse data, units, permissions,
 reloads and failed writes. The insight calculations and limitations are in [INSIGHTS.md](INSIGHTS.md).
 M2 is merged and its reproducible saved-year exit check is verified; the GitHub milestone is
-closed. The M3 player and completed M4 slices are also merged. M0's measurements are complete;
-the remaining performance work is #33.
+closed. The M3 player and completed M4 slices are also merged. M0's measurements are complete.
 
 ## M3: Story player
 
@@ -120,13 +118,13 @@ is not reconstructed. Optional native HA selectors support
 indoor/outdoor sensors, separate classified extrema with current room names, provider exclusions,
 conflict validation and cache invalidation. The "reliable vs noisy" pair became steadiest and
 noisiest automation, because success isn't recorded (#28). The real-instance
-performance run (#33) remains a separate exit check.
+performance run was #33, closed on 17 December 2026.
 
 ## M5: Scale + polish
 
 - Per source/entity/month cache; bounded concurrency; pauses between recorder chunks.
 - One cancellable job at a time with progress over WebSocket; immutable, versioned recaps.
-- `sensor.ha_wrapped_status`, `button.ha_wrapped_generate`, `event.ha_wrapped`,
+- `sensor.ha_wrapped_status`, `button.ha_wrapped_generate`, `event.ha_wrapped_recap`,
   `ha_wrapped.generate` action.
 - Repair issues (unsupported schema, AI Task entity removed, roll-ups behind).
 - Share PNGs with name redaction; summary grid.

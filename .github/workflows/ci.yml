@@ -17,14 +17,19 @@ jobs:
   lint:
     name: Lint and types
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
           activate-environment: true
       - name: Install
-        run: uv pip install pytest-homeassistant-custom-component==0.13.375 pytest-timeout mypy ruff
+        run: |
+          uv pip install pytest-homeassistant-custom-component==0.13.375 pytest-timeout==2.4.0 mypy==2.5.0 ruff==0.17.8
+          # Core's own pins: a newer transitive release (habluetooth 10) broke the test harness.
+          constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+          uv pip install --constraint "$constraints" pytest-homeassistant-custom-component==0.13.375
       - name: Ruff
         run: |
           ruff check .
@@ -42,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     # Both rows are required: hacs.json promises the minimum version. The old
     # minimum-version hang was a test awaiting a task that had already failed.
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -55,13 +60,17 @@ jobs:
             python: "3.14"
             harness: "0.13.375"
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python }}
           activate-environment: true
       - name: Install
-        run: uv pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-timeout pytest-cov
+        run: |
+          uv pip install pytest-homeassistant-custom-component==${{ matrix.harness }} pytest-timeout==2.4.0 pytest-cov
+          # Core's own pins: a newer transitive release (habluetooth 10) broke the test harness.
+          constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+          uv pip install --constraint "$constraints" pytest-homeassistant-custom-component==${{ matrix.harness }}
       - name: Install the frontend required by this Core version
         timeout-minutes: 10
         env:
@@ -80,7 +89,7 @@ jobs:
           PY
       - name: Pytest (coverage >= 95 %)
         # Hard step limit plus a per-test timeout, so a hang prints a traceback.
-        timeout-minutes: 20
+        timeout-minutes: 10
         run: python -m pytest -q --timeout=300
       - name: Native libraries for the real Core fixture
         timeout-minutes: 15
@@ -115,6 +124,7 @@ jobs:
   recorder-databases:
     name: Recorder (MariaDB and PostgreSQL)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       mariadb:
         image: mariadb:11.4
@@ -135,13 +145,17 @@ jobs:
           --health-cmd="pg_isready -U postgres -d ha_wrapped_fixture"
           --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
           activate-environment: true
       - name: Install
-        run: uv pip install pytest-homeassistant-custom-component==0.13.375 pytest-timeout pytest-cov pymysql psycopg2-binary
+        run: |
+          uv pip install pytest-homeassistant-custom-component==0.13.375 pytest-timeout==2.4.0 pytest-cov pymysql psycopg2-binary
+          # Core's own pins: a newer transitive release (habluetooth 10) broke the test harness.
+          constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+          uv pip install --constraint "$constraints" pytest-homeassistant-custom-component==0.13.375
       - name: Execute production recorder SELECTs on both databases (with coverage)
         env:
           WRAPPED_TEST_MARIADB_URL: mysql+pymysql://root:wrapped_test@127.0.0.1:3306/ha_wrapped_fixture
@@ -153,11 +167,12 @@ jobs:
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -189,13 +204,15 @@ jobs:
   hassfest:
     name: Hassfest
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
 
   hacs:
     name: HACS validation
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
         with:

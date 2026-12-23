@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 import json
 from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
@@ -713,3 +713,24 @@ async def test_backfill_deferred_to_startup_is_dropped_when_disabled(
         hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
         await hass.async_block_till_done(wait_background_tasks=True)
         run.assert_not_called()
+
+
+async def test_partly_purged_yesterday_does_not_replace_the_complete_saved_day(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, freezer: object
+) -> None:
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2025-01-04 12:00:00")
+    coordinator = setup_integration.runtime_data.rollups
+    hass.config_entries.async_update_entry(
+        setup_integration, options={**setup_integration.options, CONF_ROLLUPS: True}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    oldest = datetime(2025, 1, 3, 9, tzinfo=UTC)
+    with (
+        patch.object(ActivityProvider, "async_oldest", return_value=oldest),
+        patch.object(coordinator, "_capture") as capture,
+    ):
+        await coordinator._run("UTC", {"2025-01-03"})
+        capture.assert_not_called()
+        await coordinator._run("UTC", set())
+        capture.assert_called_once()

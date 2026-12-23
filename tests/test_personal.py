@@ -389,15 +389,21 @@ def test_home_archetypes_need_valid_comparisons() -> None:
         ctx.period,
         (),
         covered,
-        {"group": "import", "comparison_valid": True},
+        {
+            "group": "import",
+            "comparison_valid": True,
+            "compared_hours": 8760,
+            "comparison_hours": 8760,
+        },
         100,
     )
     assert choose(ctx, [fact])["headline"] == "Energy Saver"
     for invalid in (
         replace(fact, comparison=None),
         replace(fact, comparison=80),
+        replace(fact, details={**fact.details, "comparison_valid": False}),
         replace(fact, details={"group": "import"}),
-        replace(fact, details={"group": "solar", "comparison_valid": True}),
+        replace(fact, details={**fact.details, "group": "solar"}),
         replace(fact, coverage=replace(covered, fraction=None)),
         replace(fact, coverage=replace(covered, fraction=0.89)),
     ):

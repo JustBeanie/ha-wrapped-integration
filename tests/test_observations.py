@@ -531,3 +531,13 @@ async def test_concurrent_configure_attaches_listeners_once(
     assert hass.bus.async_listeners()[dr.EVENT_DEVICE_REGISTRY_UPDATED] == before + 1
     coordinator.async_stop()
     assert hass.bus.async_listeners().get(dr.EVENT_DEVICE_REGISTRY_UPDATED, 0) == before
+
+
+async def test_corrupt_journal_costs_only_its_own_cards(
+    hass: HomeAssistant, hass_storage: dict
+) -> None:
+    key = f"{DOMAIN}/broken/observations/index"
+    hass_storage[key] = {"version": 1, "key": key, "data": {"years": "2025"}}
+    ctx = activity_context()
+    await ObservationProvider(hass, SourcePolicy(), ObservationStorage(hass, "broken")).collect(ctx)
+    assert ctx.inputs.unavailable["S13"] == "Live observation storage could not be read."

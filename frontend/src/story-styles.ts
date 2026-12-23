@@ -23,6 +23,12 @@ export const storyStyles = [
       font-size: 16px;
       line-height: 1.5;
     }
+    .stale {
+      color: var(--error-color, #b00020);
+      font-size: 16px;
+      line-height: 1.5;
+      margin: 12px 0 0;
+    }
     ::selection {
       background: var(--wrapped-gold);
       color: var(--wrapped-ink);
@@ -311,6 +317,19 @@ export const storyStyles = [
       border: 2px solid currentColor;
       background: transparent;
       color: inherit;
+    }
+    .share-now {
+      font: inherit;
+      font-weight: 800;
+      min-height: 44px;
+      padding: 10px 26px;
+      margin-top: 24px;
+      align-self: flex-start;
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      background: var(--fg);
+      color: var(--bg);
     }
     .guess button.reveal {
       background: var(--fg);

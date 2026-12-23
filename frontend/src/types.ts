@@ -13,7 +13,11 @@ export interface HassConnection {
   subscribeMessage<T>(
     callback: (event: T) => void,
     message: Record<string, unknown>,
+    options?: { resubscribe?: boolean },
   ): Promise<() => Promise<void>>;
+  /** "ready" fires after every reconnect; the connection object stays the same. */
+  addEventListener(type: "ready", listener: () => void): void;
+  removeEventListener(type: "ready", listener: () => void): void;
 }
 
 export interface HomeAssistant {
@@ -44,6 +48,8 @@ export interface WrappedInfo {
   privacy_revision: number;
   /** The engine revision new recaps get; older recaps can be regenerated for new cards. */
   engine?: number;
+  /** Whether year recaps are made on their own in December and January. */
+  auto_generate?: boolean;
 }
 
 export type JobState = "generating" | "ready" | "error" | "cancelled";
@@ -151,6 +157,8 @@ export interface StoryCard {
   ai?: AiCopy;
   /** Set on the copy shown when AI narration is on. */
   narrated?: boolean;
+  /** The plain card behind that copy; AI text may name people, so hidden names use this. */
+  plain?: StoryCard;
   visual: string;
   headline: string;
   insight_id?: string;
@@ -174,6 +182,7 @@ export interface StoryCard {
 export interface Status {
   jobs: Job[];
   running: boolean;
+  schedule?: { enabled: boolean; running: boolean; error: string | null };
   recovery?: { pending: boolean; restoring: boolean; error: string | null };
   recorder?: {
     dialect: string;

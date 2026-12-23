@@ -9,9 +9,9 @@ import {
   getNarrationPreview,
   getStatus,
   periodLabel,
-  subscribeJobs,
   setOptOut,
 } from "./api.js";
+import { followJobs } from "./live.js";
 import { brand } from "./styles.js";
 import "./sources.js";
 import "./notifications.js";
@@ -33,6 +33,9 @@ import type {
   Status,
   WrappedInfo,
 } from "./types.js";
+
+/** The part of the address that picks the Home Assistant panel. */
+const panelPath = (): string => window.location.pathname.split("/")[1] ?? "";
 
 export class WrappedPanel extends LitElement {
   static override properties = {
@@ -247,23 +250,49 @@ export class WrappedPanel extends LitElement {
   private _hashChanged = (): void => {
     this._card = linkedCard(window.location.hash);
   };
+  private _path = "";
+  private _search = "";
+  /** The address changed while the panel was open: show the recap it names. */
+  private _navigated = (event: Event): void => {
+    // Home Assistant announces every navigation, including the one that leaves this panel.
+    if (panelPath() !== this._path) return;
+    this._hashChanged();
+    const { search } = window.location;
+    const info = this._info;
+    // Without a new address (closing a dialog also pops history), keep what the user picked,
+    // unless they followed a link to a recap again.
+    if (
+      search === this._search &&
+      (event.type === "popstate" || !info || !notificationRequest(search, info))
+    )
+      return;
+    this._search = search;
+    // Until the info arrives there is nothing to change; it reads the address then.
+    if (info) this._select(info);
+  };
   private _requestedOptOut = false;
   private _owner = "";
   private _connection: HomeAssistant["connection"] | undefined;
-  private _unsubscribe: Promise<() => Promise<void>> | undefined;
+  private _stopJobs: (() => void) | undefined;
   private _statusEpoch = 0;
   override connectedCallback(): void {
     super.connectedCallback();
     this._hashChanged();
+    this._path = panelPath();
+    this._search = window.location.search;
     window.addEventListener("hashchange", this._hashChanged);
+    window.addEventListener("location-changed", this._navigated);
+    window.addEventListener("popstate", this._navigated);
     // Reattaching (HA reusing a cached panel) brings no new hass; subscribe again.
     if (!this._connection) this.requestUpdate();
   }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener("hashchange", this._hashChanged);
-    void this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
-    this._unsubscribe = undefined;
+    window.removeEventListener("location-changed", this._navigated);
+    window.removeEventListener("popstate", this._navigated);
+    this._stopJobs?.();
+    this._stopJobs = undefined;
     this._connection = undefined;
     this._statusEpoch++;
   }
@@ -291,55 +320,72 @@ export class WrappedPanel extends LitElement {
       this.isConnected &&
       this.hass?.connection === hass.connection &&
       this.hass.user.id === owner;
-    void getInfo(hass)
-      .then((info) => {
-        if (
-          this.hass?.user.id !== owner ||
-          this.hass.connection !== hass.connection ||
-          !this.isConnected
-        )
-          return;
-        this._info = info;
-        this._year = info.default_year;
-        this._scope = info.can_view_home ? "home" : "user";
-        this._start = `${String(info.default_year)}-01-01`;
-        this._end = `${String(info.default_year)}-12-31`;
-        const link = notificationRequest(window.location.search, info);
-        if (link) {
-          this._scope = link.scope;
-          this._year = link.request.year;
-          if (link.request.month !== undefined) {
-            this._kind = "month";
-            this._month = link.request.month;
-          } else if (link.request.start && link.request.end) {
-            this._kind = "custom";
-            this._start = link.request.start;
-            const last = new Date(`${link.request.end}T00:00:00Z`);
-            last.setUTCDate(last.getUTCDate() - 1);
-            this._end = last.toISOString().slice(0, 10);
-          } else this._kind = "year";
-        }
-        if (info.is_admin) void this._refreshStatus();
-      })
-      .catch((err: unknown) => {
-        if (this.hass?.user.id === owner) this._error = errorMessage(err);
-      });
-    void this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
-    this._unsubscribe = subscribeJobs(
-      hass,
-      () => {
+    void this._loadInfo(hass);
+    this._stopJobs?.();
+    this._stopJobs = followJobs(hass, {
+      job: () => {
         if (!current()) return;
         if (this._view === "status" && this._info?.is_admin)
           void this._refreshStatus();
       },
-      () => {
+      privacy: () => {
         if (!current()) return;
         void this._refreshPrivacy();
       },
-    );
-    this._unsubscribe.catch((err: unknown) => {
-      if (current()) this._error = errorMessage(err);
+      live: () => {
+        if (!current()) return;
+        this._error = "";
+        void this._loadInfo(hass);
+      },
+      failed: (err) => {
+        if (current()) this._error = errorMessage(err);
+      },
     });
+  }
+  /** Load what this user may see. Later calls keep the recap the user is looking at. */
+  private async _loadInfo(hass: HomeAssistant): Promise<void> {
+    const current = (): boolean =>
+      this.isConnected &&
+      this.hass?.connection === hass.connection &&
+      this.hass.user.id === hass.user.id;
+    try {
+      const info = await getInfo(hass);
+      if (!current()) return;
+      const first = !this._info;
+      this._info = info;
+      if (first) this._select(info);
+      if (info.is_admin && (first || this._view === "status"))
+        void this._refreshStatus();
+    } catch (err) {
+      if (current()) this._error = errorMessage(err);
+    }
+  }
+  /** Pick the recap the address names, or the default one. */
+  private _select(info: WrappedInfo): void {
+    const before = JSON.stringify([this._scope, this._period()]);
+    this._kind = "year";
+    this._year = info.default_year;
+    this._scope = info.can_view_home ? "home" : "user";
+    this._start = `${String(info.default_year)}-01-01`;
+    this._end = `${String(info.default_year)}-12-31`;
+    const link = notificationRequest(window.location.search, info);
+    if (link) {
+      this._scope = link.scope;
+      this._year = link.request.year;
+      if (link.request.month !== undefined) {
+        this._kind = "month";
+        this._month = link.request.month;
+      } else if (link.request.start && link.request.end) {
+        this._kind = "custom";
+        this._start = link.request.start;
+        const last = new Date(`${link.request.end}T00:00:00Z`);
+        last.setUTCDate(last.getUTCDate() - 1);
+        this._end = last.toISOString().slice(0, 10);
+      }
+      this._view = "story";
+    }
+    if (JSON.stringify([this._scope, this._period()]) !== before)
+      this._recap = null;
   }
   private async _refreshPrivacy(): Promise<void> {
     const hass = this.hass;
@@ -530,6 +576,7 @@ export class WrappedPanel extends LitElement {
             ></ha-wrapped-job-controls>
           </section>`,
       )}
+      ${status?.schedule?.error ? html`<p class="error" role="alert">${status.schedule.error}</p>` : nothing}
       ${status?.recovery?.restoring ? html`<p role="status">Checking interrupted generation before resuming…</p>` : nothing}
       ${status?.recovery?.error ? html`<p class="error" role="alert">${status.recovery.error}</p>` : nothing}
       ${
@@ -794,6 +841,7 @@ export class WrappedPanel extends LitElement {
                             mode="story"
                             .start=${this._card}
                             .engine=${info.engine ?? 0}
+                            .automatic=${info.auto_generate ?? false}
                             ?can-generate=${this._scope === "user" || info.can_generate_home}
                             @recap-loaded=${(e: CustomEvent<Recap | null>) => {
                               this._recap = e.detail;

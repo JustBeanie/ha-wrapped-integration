@@ -7,9 +7,11 @@ import {
   getStatus,
   latestJob,
   periodLabel,
+  recapQuery,
   samePeriod,
-  subscribeJobs,
+  soFarNote,
 } from "./api.js";
+import { followJobs } from "./live.js";
 import { hasNarration, narratedCards } from "./narration.js";
 import { brand } from "./styles.js";
 import { displayValue, displayUnit, displayContext } from "./visuals.js";
@@ -36,6 +38,7 @@ export class WrappedTile extends LitElement {
     autoplay: { type: Boolean },
     inCard: { type: Boolean, attribute: "in-card" },
     engine: { type: Number },
+    automatic: { type: Boolean },
     start: { attribute: false },
     _recap: { state: true },
     _job: { state: true },
@@ -111,6 +114,10 @@ export class WrappedTile extends LitElement {
         opacity: 0.8;
         min-height: 0;
       }
+      .so-far {
+        flex-basis: 100%;
+        margin: 0;
+      }
       a.open:not([slot]) {
         display: inline-block;
         padding: 12px 0;
@@ -161,6 +168,8 @@ export class WrappedTile extends LitElement {
   inCard = false;
   /** The current engine revision; a recap made by an older one gets a quiet note. */
   engine = 0;
+  /** Whether year recaps are made on their own, for the note on an unfinished one. */
+  automatic = false;
   /** The id of the card the story opens at; an unknown id opens at the first card. */
   start: string | undefined;
   private _recap: Recap | null = null;
@@ -185,7 +194,8 @@ export class WrappedTile extends LitElement {
   private _epoch = 0;
   private _connection: HomeAssistant["connection"] | undefined;
   private _owner = "";
-  private _unsubscribe: Promise<() => Promise<void>> | undefined;
+  private _stopJobs: (() => void) | undefined;
+  private _feedFailed = false;
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._epoch++;
@@ -194,8 +204,9 @@ export class WrappedTile extends LitElement {
     this._key = "";
   }
   private _closeSubscription(): void {
-    void this._unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
-    this._unsubscribe = undefined;
+    this._stopJobs?.();
+    this._stopJobs = undefined;
+    this._feedFailed = false;
     this._connection = undefined;
   }
   protected override willUpdate(): void {
@@ -207,38 +218,7 @@ export class WrappedTile extends LitElement {
       this._closeSubscription();
       this._connection = hass.connection;
       this._owner = hass.user.id;
-      const owner = hass.user.id;
-      const current = (): boolean =>
-        this.isConnected &&
-        this.hass?.connection === hass.connection &&
-        this.hass.user.id === owner;
-      this._unsubscribe = subscribeJobs(
-        hass,
-        (job) => {
-          if (
-            !current() ||
-            job.scope !== this.scope ||
-            !samePeriod(job, this.request) ||
-            (job.scope === "user" && job.user_id !== this.hass?.user.id)
-          )
-            return;
-          this._jobRevision++;
-          this._job = latestJob(this._job, job);
-          if (job.state === "ready") void this._load();
-          if (job.state === "error")
-            this._error =
-              "Generation failed. Try again or check Home Assistant's logs.";
-        },
-        () => {
-          if (!current()) return;
-          this._recap = null;
-          this._job = null;
-          void this._load();
-        },
-      );
-      this._unsubscribe.catch((err: unknown) => {
-        if (current()) this._error = errorMessage(err);
-      });
+      this._follow(hass);
     }
     const key = `${hass.user.id}:${this.scope}:${JSON.stringify(this.request)}`;
     if (key !== this._key) {
@@ -251,6 +231,46 @@ export class WrappedTile extends LitElement {
       void this._load();
       void this._refreshJob();
     }
+  }
+  private _follow(hass: HomeAssistant): void {
+    const owner = hass.user.id;
+    const current = (): boolean =>
+      this.isConnected &&
+      this.hass?.connection === hass.connection &&
+      this.hass.user.id === owner;
+    this._stopJobs = followJobs(hass, {
+      job: (job) => {
+        if (
+          !current() ||
+          job.scope !== this.scope ||
+          !samePeriod(job, this.request) ||
+          (job.scope === "user" && job.user_id !== this.hass?.user.id)
+        )
+          return;
+        this._jobRevision++;
+        this._job = latestJob(this._job, job);
+        if (job.state === "ready") void this._load();
+        if (job.state === "error")
+          this._error =
+            "Generation failed. Try again or check Home Assistant's logs.";
+      },
+      privacy: () => {
+        if (!current()) return;
+        this._recap = null;
+        this._job = null;
+        void this._load();
+      },
+      live: () => {
+        if (!current()) return;
+        void this._load(true);
+        void this._refreshJob();
+      },
+      failed: (err) => {
+        if (!current()) return;
+        this._feedFailed = true;
+        this._error = errorMessage(err);
+      },
+    });
   }
   private async _refreshJob(): Promise<void> {
     const hass = this.hass;
@@ -284,14 +304,17 @@ export class WrappedTile extends LitElement {
         this._jobError = "Generation status could not be loaded. Try again.";
     }
   }
-  private async _load(): Promise<void> {
+  /** With `keep`, a recap already on screen stays there while it is checked for changes. */
+  private async _load(keep = false): Promise<void> {
     if (!this.hass) return;
     const epoch = ++this._epoch;
-    this._loading = true;
+    if (!keep || !this._recap) this._loading = true;
     try {
       const recap = await getRecap(this.hass, this.scope, this.request);
       if (epoch !== this._epoch || !this.isConnected) return;
-      this._recap = recap;
+      // The same recap again must not send the story back to its first card.
+      if (JSON.stringify(recap) !== JSON.stringify(this._recap))
+        this._recap = recap;
       this._error = "";
       this.dispatchEvent(
         new CustomEvent("recap-loaded", {
@@ -305,6 +328,15 @@ export class WrappedTile extends LitElement {
     } finally {
       if (epoch === this._epoch) this._loading = false;
     }
+  }
+  private _retry(): void {
+    if (this._feedFailed && this.hass) {
+      this._stopJobs?.();
+      this._feedFailed = false;
+      this._follow(this.hass);
+      void this._refreshJob();
+    }
+    void this._load(true);
   }
   private async _generate(): Promise<void> {
     if (!this.hass || this._pending) return;
@@ -324,46 +356,43 @@ export class WrappedTile extends LitElement {
       if (session === this._session) this._pending = false;
     }
   }
-  /** Same array between renders; absent where the frontend can't make authenticated uploads. */
-  private _saver: { hass: HomeAssistant; save: SaveToMedia } | undefined;
-  private _saveMedia(): SaveToMedia | undefined {
-    const hass = this.hass;
-    if (!hass?.fetchWithAuth) return undefined;
-    if (this._saver?.hass === hass) return this._saver.save;
-    const fetchWithAuth = hass.fetchWithAuth.bind(hass);
-    const save: SaveToMedia = async (file, { title, names }) => {
-      const query = new URLSearchParams({
-        scope: this.scope,
-        year: String(this.request.year),
-        title,
-        names: names ? "1" : "0",
-      });
-      if (this.request.month !== undefined)
-        query.set("month", String(this.request.month));
-      if (this.request.start) query.set("start", this.request.start);
-      if (this.request.end) query.set("end", this.request.end);
-      const response = await fetchWithAuth(
-        `/api/ha_wrapped/media?${query.toString()}`,
-        { method: "POST", body: file, headers: { "Content-Type": file.type } },
+  /**
+   * One closure for the tile's lifetime: Home Assistant replaces `hass` on every state update,
+   * and a new function each time would re-render the story for nothing. It reads the current
+   * hass, scope and period when called.
+   */
+  private readonly _save: SaveToMedia = async (file, { title, names }) => {
+    const { hass, scope, request } = this;
+    if (!hass?.fetchWithAuth)
+      throw new Error("This image could not be saved to Media. Try again.");
+    const query = recapQuery(scope, request);
+    query.set("title", title);
+    query.set("names", names ? "1" : "0");
+    const response = await hass.fetchWithAuth(
+      `/api/ha_wrapped/media?${query.toString()}`,
+      { method: "POST", body: file, headers: { "Content-Type": file.type } },
+    );
+    if (!response.ok)
+      throw new Error(
+        response.status === 413
+          ? "That file is too large to save to Media."
+          : "This image could not be saved to Media. Try again.",
       );
-      if (!response.ok)
-        throw new Error(
-          response.status === 413
-            ? "That file is too large to save to Media."
-            : "This image could not be saved to Media. Try again.",
-        );
-    };
-    this._saver = { hass, save };
-    return save;
+  };
+  /** Absent where the frontend can't make authenticated uploads. */
+  private _saveMedia(): SaveToMedia | undefined {
+    return this.hass?.fetchWithAuth ? this._save : undefined;
   }
+  /** Open the panel at the recap this card shows. */
   private _openLink(slot?: string): TemplateResult {
+    const href = `/wrapped?${recapQuery(this.scope, this.request).toString()}`;
     return html`<a
       class="open"
       slot=${ifDefined(slot)}
-      href="/wrapped"
+      href=${href}
       @click=${(event: Event) => {
         event.preventDefault();
-        history.pushState(null, "", "/wrapped");
+        history.pushState(null, "", href);
         window.dispatchEvent(
           new CustomEvent("location-changed", { detail: { replace: false } }),
         );
@@ -387,13 +416,21 @@ export class WrappedTile extends LitElement {
     const busy = this._pending || this._job?.state === "generating";
     const top = recap?.cards.find((card) => card.fact);
     const story = Boolean(recap) && this.mode === "story" && !this._loading;
+    const soFar =
+      recap && !this._loading
+        ? soFarNote(recap, this.request, {
+            language: this.hass?.language ?? "en",
+            automatic: this.automatic,
+            canGenerate: this.canGenerate,
+          })
+        : "";
     return html`${
         this._error
           ? html`<p class="error" role="alert">
               ${this._error}
               <button
                 @click=${() => {
-                  void this._load();
+                  this._retry();
                 }}
               >
                 Retry
@@ -433,6 +470,10 @@ export class WrappedTile extends LitElement {
                         New in this version: regenerate for the latest cards.
                       </p>`
                     : nothing
+                }${
+                  soFar && this.inCard
+                    ? html`<p slot="menu" class="note">${soFar}</p>`
+                    : nothing
                 }${this.canGenerate ? this._generateButton(busy, "menu") : nothing}${
                   this.inCard ? this._openLink("menu") : nothing
                 }</ha-wrapped-story
@@ -457,6 +498,7 @@ export class WrappedTile extends LitElement {
               </section>`
       }
       <div class="actions">
+        ${soFar && !this.inCard ? html`<p class="so-far">${soFar}</p>` : nothing}
         ${this.canGenerate && !story ? this._generateButton(busy) : nothing}
         ${this.inCard && !story ? this._openLink() : nothing}
         ${this._pending && !this._job ? html`<p role="status">Starting generation…</p>` : nothing}

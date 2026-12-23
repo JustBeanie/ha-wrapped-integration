@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for stopping by. HA Wrapped 1.1.0 is out and the recaps are live. Ideas for new cards,
+Thanks for stopping by. Ideas for new cards,
 bug reports and small fixes are all welcome.
 
 ## Ways to help

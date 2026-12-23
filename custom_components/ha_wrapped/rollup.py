@@ -197,10 +197,14 @@ class RollupCoordinator:
         zone = dt_util.get_default_time_zone()
         today = dt_util.utcnow().astimezone(zone).date()
         cursor = oldest.astimezone(zone).date()
+        yesterday = today - timedelta(days=1)
+        if yesterday.isoformat() in saved and oldest > day_period(yesterday, zone).start:
+            # The recorder already purged part of yesterday; keep the complete saved day.
+            cursor = today
         while cursor < today and self.jobs.settings.rollups_enabled:
             day = cursor.isoformat()
             # Refresh yesterday for delayed recorder commits; older completed days are immutable.
-            if cursor == today - timedelta(days=1) or day not in saved:
+            if cursor == yesterday or day not in saved:
                 async with self.jobs.work_lock:
                     await self._capture(cursor, zone)
                 self.backfilled += 1

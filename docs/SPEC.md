@@ -153,16 +153,15 @@ Kept deliberately small:
 | `button.ha_wrapped_generate` | Starts a Home Wrapped generation for the default period (admin) |
 | `event.ha_wrapped_recap` | Fires `recap_ready` with period and scope, for user automations ("tell me when it's ready") |
 
-Plus a service `ha_wrapped.generate` (`period`, `scope`, `user_id`) for automations and scripts.
+Plus a service `ha_wrapped.generate` (`scope`, `year`, `month`, `start`, `end`, `user_id`) for automations and scripts.
 
 ### 4.2 Options (options flow)
 
-Options land with the feature they control. M1 ships the first three (visibility, admins viewing
-users, excluded users); they apply immediately without a reload.
+Changes apply immediately without a reload. Ready notifications are a per-user setting in the
+panel, not an option here.
 
 | Option | Default | Notes |
 |---|---|---|
-| `period_default` | `year` | `year`, `month` or `custom` |
 | `auto_generate` | on | Preview recap on 1 Dec, final on 1 Jan |
 | `auto_generate_monthly` | off | Previous month's Home Wrapped on the 1st of each month |
 | `home_wrapped_visibility` | `admins` | `admins` or `everyone` |
@@ -172,8 +171,8 @@ users, excluded users); they apply immediately without a reload.
 | `rollups` | on | Nightly roll-ups so next year covers the full year (§5.4) |
 | `ai_task_entity` | none | AI Task entity selector. Empty = AI off. "Use default" uses the user's preferred AI Task entity |
 | `ai_include_names` | off | Send real names instead of placeholders (§7) |
-| `ai_tone` | `warm` | `warm`, `dry`, `playful` |
-| `notify_when_ready` | off | Per-user notify targets |
+| `ai_tone` | `friendly` | `friendly`, `playful`, `plain` |
+| `indoor_temperature_sensors` / `outdoor_temperature_sensors` | none | Sensor placement for the temperature cards |
 
 ## 5. Data access strategy
 

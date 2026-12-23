@@ -262,7 +262,7 @@ def _gatekeeper(fact: Fact) -> str | None:
 
 def _phantom_load(fact: Fact) -> str | None:
     daily = fact.value * HOURS_PER_DAY / 1000
-    return f"Even with everything off: about {_count(daily)} kWh a day, just idling."
+    return f"At its quietest: a pace of about {_count(daily)} kWh a day."
 
 
 def _door_left_open(fact: Fact) -> str | None:

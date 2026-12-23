@@ -1,11 +1,5 @@
 # HA Wrapped user guide
 
-> **Status: early preview (M4/M5 in progress).** Home Wrapped computes and saves a recap using available data,
-> then plays it in the panel or dashboard card. Choose a year, month or custom dates. Personal
-> insights use owned presence/phone data, attributed actions and selected lists. Real companion-app
-> validation is still tracked separately. See
-> [MILESTONES.md](MILESTONES.md).
-
 HA Wrapped turns your home's history into a year-in-review story. **Home Wrapped** covers the
 whole house. **My Wrapped** covers one person's year. It runs entirely inside Home Assistant and
 makes no network calls of its own.
@@ -50,7 +44,7 @@ immediately, with no reload.
 | Leave these areas out | none | Exclude entities in these areas; an entity's own area overrides its device's area |
 | Entity ID patterns to leave out | none | Match IDs with `*` and `?`, for example `sensor.phone_*` |
 | Keep nightly rollups | On | Save completed days of activity and owned presence/phone activity beyond recorder retention. Off stops collection; existing saved history remains available |
-| Generate seasonal recaps automatically | On | Create previews on 1 December and final recaps on 1 January at 00:10 in your home's timezone. Catches up after a restart or when turned on. Privacy exclusions still apply. Off stops queued automatic work |
+| Generate seasonal recaps automatically | On | Create previews on 1 December and final recaps on 1 January at 00:10 in your home's timezone. Catches up after a restart or when turned on, and tries again every night if a run failed. Privacy exclusions still apply. Off stops queued automatic work |
 | Generate a monthly Home Wrapped automatically | Off | On the 1st of each month at 00:10, make Home Wrapped for the month that just ended. See [Monthly recaps](#monthly-recaps) |
 | Indoor temperature sensors | none | Select sensors measuring indoor air; current Home Assistant area assignments provide room names |
 | Outdoor temperature sensors | none | Select sensors measuring outdoor air; a sensor can belong to only one placement list |
@@ -88,6 +82,11 @@ selections replace the mixed, unclassified temperature card. A placement
 change invalidates cached recaps; regenerate the period to apply the new choices. Exclusions
 still take priority, and selected entity IDs are redacted from diagnostics.
 
+### Recaps made early
+
+A recap made before its period ended says so under the story: when it was made and, for the
+current year with automatic recaps on, that the final one follows once the year is over.
+
 ### Monthly recaps
 
 Any month can be generated and played at any time: pick **Month** in the period menu, or call
@@ -110,7 +109,8 @@ own preference, persists through reloads, blocks personal generation and reads, 
 saved personal recap versions. Clearing the preference allows future generation; it does not
 restore deleted recaps. An administrator's exclusion still applies after you clear your own.
 
-Home recaps need regeneration after privacy changes. Open panels and dashboard cards clear their
+Privacy changes hide the recaps they affect until they are made again. With automatic recaps on,
+HA Wrapped does that itself about a minute after the last change; otherwise, regenerate. Open panels and dashboard cards clear their
 cached stories when notified. A running job checks the current privacy policy before publishing.
 If saving or cleanup fails, the panel refreshes the stored preference and offers a retry beside
 the control; an opt-out already saved remains enforced while cleanup is retried.
@@ -138,8 +138,8 @@ Open **Wrapped → My Wrapped privacy → Sources for My Wrapped**. Person and m
 use Home Assistant's user mapping. Unknown or other users' ownership is never assumed. Choose
 only your own readable calendars and to-do lists; HA does not reliably expose their owner.
 Every checkbox saves immediately. A failed save restores the previous selection and offers retry.
-Selections persist through reloads; source or consent changes invalidate existing recaps, so
-regenerate to use them. The controls are unavailable while your data is excluded or opted out.
+Selections persist through reloads. Changing calendars or to-do lists hides only your own recaps
+until they are made again; other people's stay as they are. The controls are unavailable while your data is excluded or opted out.
 
 My Wrapped can show retained home/away time, named zones, observed away stretches, your attributed
 entity/room changes, typical first/latest action and busiest weekday. Phone steps and recognized
@@ -154,7 +154,8 @@ titles are not saved in recap inputs or facts.
 
 **Include my manual changes in the household comparison** is off by default. Your share appears
 only when every identifiable participant has enabled it and attribution can be resolved. Other
-users' names and individual counts are not shown. Clearing consent invalidates existing stories.
+users' names and individual counts are not shown. Changing this consent hides everyone's recaps until they are made
+again.
 Assist command counts are unavailable in v1: retained recorder events provide no source and no
 supported per-user pipeline hook was found.
 
@@ -261,7 +262,7 @@ to their source cards.
 
 ### Share images
 
-Share image (in the ⋯ menu) opens a preview of the current card as a 1080 × 1350 PNG. Names are hidden by
+Share image (in the ⋯ menu, and as **Share this card** on the personality and closing cards) opens a preview of the current card as a 1080 × 1350 PNG. Names are hidden by
 default: headlines that would name a device, room, calendar or list are replaced by a generic
 one, and ranked rows become "Light 1", "Room 2" and so on. Tick Show names to include them.
 Summary grid switches to one image of every story card; tiles that share the grid's dark
@@ -301,7 +302,7 @@ is uploaded, to your own Home Assistant.
 Each fact includes coverage. Charts offer a Chart values table for exact numbers and assistive
 technology. The admin Generation status view shows progress, recorder support, coverage by source
 and insight, skipped reasons, and a button to regenerate the selected period. AI send preview
-explains that narration is currently off; no facts are sent.
+shows what the next regeneration would send, or says that narration is off.
 
 ## Native entities
 

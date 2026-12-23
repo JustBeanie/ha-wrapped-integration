@@ -46,6 +46,7 @@ export const generate = async (
   return result.job;
 };
 
+/** One subscription on the current socket; live.ts subscribes again after a reconnect. */
 export const subscribeJobs = (
   hass: HomeAssistant,
   onJob: (job: Job) => void,
@@ -57,6 +58,7 @@ export const subscribeJobs = (
       if (event.job) onJob(event.job);
     },
     { type: "ha_wrapped/subscribe" },
+    { resubscribe: false },
   );
 
 export const cancelJob = async (
@@ -139,6 +141,18 @@ export const setNotifications = (
 export const linkedCard = (hash: string): string | undefined =>
   new URLSearchParams(hash.replace(/^#/, "")).get("card") ?? undefined;
 
+/** The query that names a recap, for the panel's address and the media upload. */
+export const recapQuery = (
+  scope: Scope,
+  period: PeriodRequest,
+): URLSearchParams => {
+  const query = new URLSearchParams({ scope, year: String(period.year) });
+  if (period.month !== undefined) query.set("month", String(period.month));
+  if (period.start) query.set("start", period.start);
+  if (period.end) query.set("end", period.end);
+  return query;
+};
+
 /** A notification carries a period, never an owner or an authorization decision. */
 export const notificationRequest = (
   search: string,
@@ -209,6 +223,28 @@ export const periodLabel = (period: PeriodRequest, language = "en"): string => {
         year: "numeric",
       })
     : String(period.year);
+};
+
+/** Says a recap was made before its period ended; empty for a complete one. */
+export const soFarNote = (
+  recap: Recap,
+  request: PeriodRequest,
+  { language = "en", automatic = false, canGenerate = false } = {},
+): string => {
+  const end = recap.cards.find((card) => card.period)?.period?.end;
+  if (!end || Date.parse(recap.generated) >= Date.parse(end)) return "";
+  const made = new Date(recap.generated).toLocaleDateString(language, {
+    dateStyle: "long",
+  });
+  const label = periodLabel(request, language);
+  if (Date.parse(end) <= Date.now())
+    return `Made on ${made}, before ${label} was over.${canGenerate ? " Regenerate for the full story." : ""}`;
+  const wholeYear = !request.month && !request.start;
+  return `The story so far, made on ${made}.${
+    automatic && wholeYear
+      ? ` The final ${label} recap is made automatically once the year is over.`
+      : ""
+  }`;
 };
 
 /** Exactly what AI narration sends for this recap; nothing is sent by asking. */

@@ -39,7 +39,7 @@ class ObservationProvider:
             return
         try:
             started, years = await self.storage.read(ctx.period.start, ctx.period.end)
-        except OSError:
+        except (OSError, ValueError):
             ctx.inputs.unavailable[self.id] = "Live observation storage could not be read."
             return
         first = dt_util.parse_datetime(started) if started else None

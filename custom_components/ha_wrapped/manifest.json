@@ -9,6 +9,7 @@
     "media_source",
     "todo"
   ],
+  "categories": ["productivity_information"],
   "codeowners": ["@JustBeanie"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "recorder", "websocket_api"],

@@ -42,6 +42,8 @@ class PrivacyPreferences:
         self.opted_out: frozenset[str] = frozenset()
         self.revision = 0
         self.sources: dict[str, PersonalSources] = {}
+        # Changes that touch only one user's own recaps; `revision` covers everybody's.
+        self.source_revisions: dict[str, int] = {}
 
     async def _load(self) -> None:
         if not self._loaded:
@@ -55,6 +57,9 @@ class PrivacyPreferences:
                     bool(value.get("share_manual_actions", False)),
                 )
                 for user_id, value in data.get("sources", {}).items()
+            }
+            self.source_revisions = {
+                user_id: int(value) for user_id, value in data.get("source_revisions", {}).items()
             }
             self._loaded = True
 
@@ -76,26 +81,37 @@ class PrivacyPreferences:
                     "opted_out": sorted(updated),
                     "revision": revision,
                     "sources": {key: value.as_dict() for key, value in self.sources.items()},
+                    "source_revisions": self.source_revisions,
                 }
             )
             self.opted_out, self.revision = frozenset(updated), revision
 
     async def async_set_sources(self, user_id: str, sources: PersonalSources) -> None:
-        """Change an authenticated user's selections without changing their opt-out."""
+        """Change an authenticated user's selections without changing their opt-out.
+
+        Calendars and to-do lists appear only in the owner's recaps. Sharing manual actions
+        feeds other users' comparisons, so that change invalidates every recap.
+        """
         async with self._lock:
             await self._load()
-            if self.sources.get(user_id, PersonalSources()) == sources:
+            previous = self.sources.get(user_id, PersonalSources())
+            if previous == sources:
                 return
             updated = {**self.sources, user_id: sources}
-            revision = self.revision + 1
+            revision, own = self.revision, dict(self.source_revisions)
+            if previous.share_manual_actions != sources.share_manual_actions:
+                revision += 1
+            else:
+                own[user_id] = own.get(user_id, 0) + 1
             await self._store.async_save(
                 {
                     "opted_out": sorted(self.opted_out),
                     "revision": revision,
                     "sources": {key: value.as_dict() for key, value in updated.items()},
+                    "source_revisions": own,
                 }
             )
-            self.sources, self.revision = updated, revision
+            self.sources, self.revision, self.source_revisions = updated, revision, own
 
     async def async_remove(self) -> None:
         """Remove this entry's preferences when the integration is deleted."""

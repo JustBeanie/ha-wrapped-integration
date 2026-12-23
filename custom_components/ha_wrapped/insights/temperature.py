@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from typing import Any, cast
 
 from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext
@@ -71,6 +71,17 @@ MIN_DAY_HOURS = 18
 """A sensor's day counts only with this many hourly means, so partial days never win."""
 
 
+def _fully_recorded(ctx: PeriodContext, day: date) -> bool:
+    """Whether retained activity history spans the whole local day."""
+    coverage = ctx.inputs.activity_coverage
+    if coverage is None or coverage.start is None or coverage.end is None:
+        return False
+    zone = ctx.period.zone
+    return coverage.start <= datetime.combine(day, time.min, zone) and (
+        coverage.end >= datetime.combine(day + timedelta(days=1), time.min, zone)
+    )
+
+
 def hottest_day(ctx: PeriodContext) -> list[Fact]:
     """Find the local date with the highest daily mean across selected outdoor sensors."""
     stats = [
@@ -98,8 +109,14 @@ def hottest_day(ctx: PeriodContext) -> list[Fact]:
         "hours are skipped.",
     }
     sources: tuple[str, ...] = ("S1", "S5")
-    if Capability.ACTIVITY in ctx.inputs.capabilities:
-        details["changes"] = sum(item.days.get(day, 0) for item in ctx.inputs.activity.values())
+    changes = sum(item.days.get(day, 0) for item in ctx.inputs.activity.values())
+    # A day with no history, or only part of one, says nothing about how busy home was.
+    if (
+        Capability.ACTIVITY in ctx.inputs.capabilities
+        and changes > 0
+        and _fully_recorded(ctx, when)
+    ):
+        details["changes"] = changes
         sources = (*sources, *ctx.inputs.activity_sources)
     return [
         _fact(

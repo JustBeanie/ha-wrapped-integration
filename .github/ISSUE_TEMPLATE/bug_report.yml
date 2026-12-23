@@ -17,7 +17,7 @@ body:
     id: app_version
     attributes:
       label: HA Wrapped version
-      placeholder: "0.1.0"
+      placeholder: "1.2.0"
     validations:
       required: true
   - type: input

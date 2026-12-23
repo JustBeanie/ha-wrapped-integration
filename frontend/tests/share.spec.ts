@@ -358,3 +358,24 @@ test("zone names stay hidden even when the card carries them as data", async ({
   expect(copy[0]?.rows.map((row) => row.label)).toEqual(["Place 1", "Place 2"]);
   expect(copy[1]?.rows.map((row) => row.label)).toEqual(["Home", "Workshop"]);
 });
+
+test("hidden names keep AI narration out of the intro and outro", async ({
+  page,
+}) => {
+  await page.goto("/preview.html?ai");
+  await openMenu(page);
+  await story(page)
+    .getByRole("button", { name: "Share image", exact: true })
+    .click();
+  const image = preview(page);
+  await expect(image).toHaveAttribute(
+    "alt",
+    /A year of small moments, recorded by your home\./,
+  );
+  expect(await image.getAttribute("alt")).not.toContain("Here is how");
+  await story(page).getByRole("checkbox", { name: "Show names" }).check();
+  await expect(image).toHaveAttribute(
+    "alt",
+    /Here is how your home spent 2025\./,
+  );
+});

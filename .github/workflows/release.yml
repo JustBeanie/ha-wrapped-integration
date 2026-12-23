@@ -11,13 +11,18 @@ jobs:
   release:
     name: Publish release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: "3.14"
+      - name: Tagged commit is on master
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/master
       - name: Versions match the tag; notes from the CHANGELOG
         run: python -m tools.release.check "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
       - name: Publish
@@ -26,7 +31,7 @@ jobs:
         # A release drafted in the GitHub UI creates the tag too; then only its notes are set.
         run: |
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
               --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

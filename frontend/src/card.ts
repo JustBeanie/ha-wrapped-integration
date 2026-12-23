@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import { errorMessage, getInfo, subscribeJobs } from "./api.js";
+import { errorMessage, getInfo } from "./api.js";
+import { followJobs } from "./live.js";
 import { brand } from "./styles.js";
 import type { CardConfig, HomeAssistant, Scope, WrappedInfo } from "./types.js";
 
@@ -23,6 +24,25 @@ export class WrappedCard extends LitElement {
         color: var(--error-color, #b00020);
         padding: 16px;
       }
+      button {
+        font: inherit;
+        border: 1px solid var(--divider-color, #a1a7b2);
+        border-radius: 8px;
+        background: var(--card-background-color, #fff);
+        color: var(--primary-text-color, #14213d);
+        padding: 11px 16px;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--wrapped-knot);
+        outline-offset: 3px;
+      }
+      @media (forced-colors: active) {
+        button:focus-visible {
+          outline-color: Highlight;
+        }
+      }
     `,
   ];
   hass?: HomeAssistant;
@@ -33,7 +53,7 @@ export class WrappedCard extends LitElement {
   };
   private _info: WrappedInfo | null = null;
   private _error = "";
-  private _unsubscribe: Promise<() => Promise<void>> | undefined;
+  private _stopJobs: (() => void) | undefined;
   override connectedCallback(): void {
     super.connectedCallback();
     // Moving between views reconnects without a new hass; subscribe again.
@@ -41,8 +61,8 @@ export class WrappedCard extends LitElement {
   }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    void this._unsubscribe?.then((stop) => stop()).catch(() => undefined);
-    this._unsubscribe = undefined;
+    this._stopJobs?.();
+    this._stopJobs = undefined;
     this._owner = "";
     this._connection = undefined;
   }
@@ -92,17 +112,19 @@ export class WrappedCard extends LitElement {
     this._connection = hass.connection;
     this._info = null;
     this._error = "";
-    void this._unsubscribe?.then((stop) => stop()).catch(() => undefined);
-    this._unsubscribe = subscribeJobs(
-      hass,
-      () => undefined,
-      () => {
+    this._stopJobs?.();
+    this._stopJobs = followJobs(hass, {
+      job: () => undefined,
+      privacy: () => {
         this._info = null;
         void this._refreshInfo(hass);
       },
-    );
-    this._unsubscribe.catch((err: unknown) => {
-      this._error = errorMessage(err);
+      live: () => {
+        void this._refreshInfo(hass);
+      },
+      failed: (err) => {
+        this._error = errorMessage(err);
+      },
     });
     void this._refreshInfo(hass);
   }
@@ -113,8 +135,10 @@ export class WrappedCard extends LitElement {
           this.hass?.user.id === hass.user.id &&
           this.hass.connection === hass.connection &&
           this.isConnected
-        )
+        ) {
           this._info = info;
+          this._error = "";
+        }
       })
       .catch((err: unknown) => {
         if (
@@ -125,11 +149,23 @@ export class WrappedCard extends LitElement {
       });
   }
   protected override render(): TemplateResult {
-    if (this._error)
-      return html`<ha-card
-        ><p class="error" role="alert">${this._error}</p></ha-card
-      >`;
     const info = this._info;
+    // A card that has loaded keeps its story; the tile inside reports later errors.
+    if (this._error && !info)
+      return html`<ha-card
+        ><p class="error" role="alert">
+          ${this._error}
+          <button
+            @click=${() => {
+              this._connection = undefined;
+              this._error = "";
+              this.requestUpdate();
+            }}
+          >
+            Retry
+          </button>
+        </p></ha-card
+      >`;
     if (!this.hass || !info)
       return html`<ha-card
         ><p class="body" role="status">Loading Wrapped…</p></ha-card
@@ -149,6 +185,7 @@ export class WrappedCard extends LitElement {
           ?can-generate=${scope === "user" || info.can_generate_home}
           in-card
           .engine=${info.engine ?? 0}
+          .automatic=${info.auto_generate ?? false}
         ></ha-wrapped-tile></div
     ></ha-card>`;
   }

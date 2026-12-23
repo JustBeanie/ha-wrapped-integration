@@ -21,6 +21,7 @@ export function narratedCards(recap: Recap): StoryCard[] {
       headline: card.ai.headline ?? card.headline,
       ...(subline === undefined ? {} : { subline }),
       narrated: true,
+      plain: card,
     };
   });
   const order = recap.narration?.order ?? [];

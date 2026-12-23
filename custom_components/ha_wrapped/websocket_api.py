@@ -100,18 +100,19 @@ def ws_info(
     settings = entry.runtime_data.settings
     # Runtime settings fold in personal opt-outs; this flag reports the admin's list alone.
     admin_excluded = Settings.from_options(entry.options).excluded_users
-    user = connection.user
+    user, privacy = connection.user, entry.runtime_data.jobs.privacy
     connection.send_result(
         msg["id"],
         {
             "default_year": default_year(),
             "engine": ENGINE_REVISION,
+            "auto_generate": settings.auto_generate,
             "can_view_home": can_view_home(user, settings),
             "can_generate_home": user.is_admin,
             "has_user_wrapped": eligible_user(user) and user.id not in settings.excluded_users,
             "is_admin": user.is_admin,
-            "user_opted_out": user.id in entry.runtime_data.jobs.privacy.opted_out,
-            "privacy_revision": entry.runtime_data.jobs.privacy.revision,
+            "user_opted_out": user.id in privacy.opted_out,
+            "privacy_revision": privacy.revision + privacy.source_revisions.get(user.id, 0),
             "can_set_privacy": eligible_user(user),
             "user_excluded_by_admin": user.id in admin_excluded,
         },
