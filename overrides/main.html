@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ page.title | e }} · HA Wrapped</title>
+  <meta name="description" content="{{ config.site_description | e }}">
+  <link rel="canonical" href="{{ page.canonical_url }}">
+  <link rel="icon" href="{{ 'images/logo.svg' | url }}">
+  <link rel="stylesheet" href="{{ 'wrapped.css' | url }}">
+  <script src="{{ 'wrapped.js' | url }}" defer></script>
+</head>
+<body>
+<a href="#content" class="skip">Skip to content</a>
+<header>
+  <div class="bar wrap">
+    <a class="brand" href="{{ base_url }}/"><img src="{{ 'images/logo.svg' | url }}" width="42" height="42" alt="">HA Wrapped</a>
+    <nav aria-label="Main">
+      <a href="{{ nav.pages[1].url | url }}">Get started</a>
+      <a href="{{ nav.pages[4].url | url }}">Privacy</a>
+      <a href="{{ nav.pages[-1].url | url }}">Help</a>
+    </nav>
+    <button id="find" aria-label="Search documentation" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Search</span><kbd>/</kbd></button>
+    <a class="repo" href="{{ config.repo_url }}">GitHub ↗</a>
+    <button id="menu" aria-expanded="false" aria-controls="mobile">Menu</button>
+  </div>
+  <nav id="mobile" class="wrap" hidden aria-label="All guides">
+    {% for item in nav.pages %}<a href="{{ item.url | url }}">{{ item.title }}</a>{% endfor %}
+    <a href="{{ config.repo_url }}">GitHub ↗</a>
+  </nav>
+</header>
+<dialog id="search" aria-label="Search guides" data-root="{{ base_url }}/">
+  <form method="dialog"><input type="search" aria-label="Search guides" placeholder="Search guides" autofocus><button>Close</button></form>
+  <div role="status"></div><ul></ul>
+</dialog>
+{% if page.is_homepage %}
+<main class="wrap" id="content">
+  <section class="intro">
+    <div class="lead">
+      {{ page.content }}
+      <div class="actions"><a class="button" href="{{ 'start/' | url }}">Install HA Wrapped <span>→</span></a><a href="{{ 'stories/' | url }}">Explore the story</a></div>
+      <p class="requires">Home Assistant 2026.1 or newer with Recorder enabled</p>
+    </div>
+    <figure aria-label="Sample recap" tabindex="0">
+      <div class="viewer">
+        <div class="steps" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="slides">
+          <img src="{{ 'images/story-intro.png' | url }}" alt="Your Home Wrapped, 2026">
+          <img hidden src="{{ 'images/story-changes.png' | url }}" alt="14 million recorded state changes, about 3.6 per second since October 20. Historical completeness is unknown.">
+          <img hidden src="{{ 'images/story-energy.png' | url }}" alt="2,153 kWh of grid electricity imported. About 22 kWh per day since August 29, with 27% coverage.">
+        </div>
+        <div class="controls" hidden>
+          <button aria-label="Previous slide">‹</button><button aria-label="Play story">▶</button><button aria-label="Next slide">›</button>
+        </div>
+      </div>
+      <figcaption>Sample recap <span aria-live="polite">1 of 3</span></figcaption>
+    </figure>
+  </section>
+  <section class="guides" id="guides">
+    <h2>Explore the guides</h2>
+    <div class="links">
+      {% set summaries = ["Install the integration and generate your first recap.", "Read a story, save a card, or export a video.", "Add a teaser or loop a story on a wall tablet.", "Choose what counts and who can see it.", "Schedule monthly recaps and manage AI narration.", "Understand missing days and recording limits.", "Use sensors and generate recaps from automations.", "Fix setup issues or remove the integration."] %}
+      {% for item in nav.pages[1:] %}
+      <a href="{{ item.url | url }}"><strong>{{ item.title }} <span>→</span></strong>{{ summaries[loop.index0] }}</a>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% else %}
+<main class="wrap reading" id="content">
+  <nav class="side" aria-label="Documentation">
+  {% for item in nav.pages %}<a href="{{ item.url | url }}" {% if item.active %}aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}
+  </nav>
+  <article>
+    {{ page.content }}
+    <nav class="turn">{% if page.previous_page %}<a href="{{ page.previous_page.url | url }}">← {{ page.previous_page.title }}</a>{% endif %}{% if page.next_page %}<a href="{{ page.next_page.url | url }}">{{ page.next_page.title }} →</a>{% endif %}</nav>
+  </article>
+  <nav class="outline" aria-label="On this page">
+  {% for section in page.toc %}{% if section.children %}<strong>On this page</strong>{% for heading in section.children %}
+    <a href="#{{ heading.id }}">{{ heading.title }}</a>
+    {% for child in heading.children %}<a href="#{{ child.id }}">{{ child.title }}</a>{% endfor %}
+  {% endfor %}{% endif %}{% endfor %}
+  </nav>
+</main>
+{% endif %}
+<footer class="wrap"><a href="{{ config.repo_url }}/releases">Release notes</a><a href="{{ config.repo_url }}/issues">Report an issue ↗</a></footer>
+</body>
+</html>
