@@ -1,4 +1,4 @@
-import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as s, o as c, p as l, r as u, s as d } from "./core-DWmpx5o2.js";
+import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as s, o as c, p as l, r as u, s as d } from "./core-BxuJegp6.js";
 // src/share.ts
 var f = 1080, p = 1350, m = {
 	activity: "An activity insight",
@@ -60,7 +60,7 @@ function b(e) {
 }
 function x(e) {
 	let t = getComputedStyle(e), n = y.map((e) => t.getPropertyValue(e).trim()).find(Boolean) ?? "";
-	return v = b(n) ? `${n}, ${_}` : _, v;
+	return v = b(n) ? `${n}, ${_}` : _;
 }
 var S = 88, C = 904;
 function w(e, t) {
