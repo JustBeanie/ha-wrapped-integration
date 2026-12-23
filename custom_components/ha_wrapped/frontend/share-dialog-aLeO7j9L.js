@@ -1,4 +1,4 @@
-import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as s, o as c, p as l, r as u, s as d } from "./core-BxuJegp6.js";
+import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as s, o as c, p as l, r as u, s as d } from "./core-FFnwA-Y2.js";
 // src/share.ts
 var f = 1080, p = 1350, m = {
 	activity: "An activity insight",
@@ -288,17 +288,14 @@ var A = (e) => new Promise((t, n) => {
 		if (!e) return;
 		let t = ++this._drawing;
 		this._error = "";
-		let n = document.createElement("canvas");
-		x(this), this._saved = "";
-		let r;
-		if (this._grid) {
+		let n = document.createElement("canvas"), r, i;
+		if (x(this), this._saved = "", this._grid) {
 			let e = this._summary, t = e?.card_ids ?? [], i = this.cards.filter((e) => t.includes(e.id)).map((e) => g(e, this._names, this.language, this.cards));
 			this._title = e?.headline ?? "My year at a glance", r = k(n, this._title, i, this.footer);
 		} else {
 			let t = g(e, this._names, this.language, this.cards);
 			this._title = t.headline, r = O(n, t, this.footer, this.language);
 		}
-		let i;
 		try {
 			i = await A(n);
 		} catch (e) {
