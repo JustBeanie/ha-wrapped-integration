@@ -15,3 +15,5 @@ tools/dev/.dev-credentials
 frontend/test-results/
 frontend/playwright-report/
 .impeccable/review/
+/build/
+/site/

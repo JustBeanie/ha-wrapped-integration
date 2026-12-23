@@ -110,3 +110,24 @@ files disagree.
 
 This project follows the [Code of Conduct](CODE_OF_CONDUCT.md) and the
 [Low-Cortisol Project Standard](CHILL.md). Keep it chill.
+
+## Documentation site
+
+Install the docs requirements in a Python virtual environment and run the local server.
+
+```sh
+python -m pip install -r requirements-docs.txt
+python -m mkdocs serve
+```
+
+Open http://127.0.0.1:8000/ and check the story controls and search. Run
+`python -m mkdocs build --strict` before submitting changes.
+
+Edit [the user guide](docs/USER-GUIDE.md) for shared instructions. The
+[build hook](docs/site.py) maps each level-two heading to one page and
+adds site examples. Update that map if you add or rename a section.
+The homepage and theme live in `guide/` and `overrides/`. The build
+uses the logo from `brand/` and the screenshots from `docs/images/`.
+
+Pull requests build the site without publishing. Select GitHub Actions
+as the Pages source before the first deployment from `master`.
