@@ -1,10 +1,10 @@
-"""Yearly preview/final generation, serialized with manual work and restart recovery."""
+"""Seasonal and optional monthly generation, serialized with manual work and restart recovery."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import date, datetime, time, tzinfo
+from datetime import date, datetime, time, timedelta, tzinfo
 import logging
 import re
 from typing import TYPE_CHECKING, Any
@@ -29,8 +29,10 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 DECEMBER = 12
-MAX_PHASES = 4
+MAX_PHASES = 12
 MAX_TARGETS = 4096
+# Only the monthly schedule runs on other first days, and it queues one Home Wrapped.
+MAX_MONTHLY_TARGETS = 1
 
 
 def due_phase(now: datetime, zone: tzinfo) -> tuple[date, int, datetime] | None:
@@ -42,6 +44,33 @@ def due_phase(now: datetime, zone: tzinfo) -> tuple[date, int, datetime] | None:
     if local < boundary:
         return None
     return day, local.year if month == DECEMBER else local.year - 1, boundary
+
+
+def due_month(now: datetime, zone: tzinfo) -> tuple[date, RecapKey, datetime] | None:
+    """Catch up the previous calendar month, starting at 00:10 local on this month's first day."""
+    local = now.astimezone(zone)
+    day = date(local.year, local.month, 1)
+    boundary = datetime.combine(day, time(0, 10), zone)
+    if local < boundary:
+        return None
+    last = day - timedelta(days=1)
+    return day, RecapKey("home", last.year, month=last.month), boundary
+
+
+def _seasonal(day: str) -> bool:
+    """Validate a phase date: seasonal first days, or other first days for monthly work."""
+    try:
+        parsed = date.fromisoformat(day)
+    except ValueError:
+        raise ValueError("Invalid schedule receipt date") from None
+    if parsed.isoformat() != day or parsed.day != 1:
+        raise ValueError("Invalid schedule receipt date")
+    return parsed.month in (1, DECEMBER)
+
+
+def _receipt_limit(day: str) -> int:
+    """Seasonal first days hold every recipient; other first days are monthly-only."""
+    return MAX_TARGETS if _seasonal(day) else MAX_MONTHLY_TARGETS
 
 
 class ScheduleStorage:
@@ -69,13 +98,9 @@ class ScheduleStorage:
             )
         ):
             raise ValueError("Invalid schedule receipts")
-        for day in data:
-            try:
-                parsed = date.fromisoformat(day)
-            except ValueError:
-                raise ValueError("Invalid schedule receipt date") from None
-            if parsed.isoformat() != day or parsed.month not in (1, DECEMBER) or parsed.day != 1:
-                raise ValueError("Invalid schedule receipt date")
+        for day, keys in data.items():
+            if len(keys) > _receipt_limit(day):
+                raise ValueError("Invalid schedule receipts")
         return data
 
     async def contains(self, day: str, key: str) -> bool:
@@ -83,10 +108,14 @@ class ScheduleStorage:
         return key in (await self._load()).get(day, ())
 
     async def mark(self, day: str, key: str) -> None:
-        """Record a verified completion; retain only the four newest seasonal phases."""
+        """Record a verified completion; retain only the twelve newest phase dates.
+
+        A monthly-only day keeps just its newest receipt, so a time zone change replaces it.
+        """
         data = await self._load()
-        data[day] = sorted(set(data.get(day, ())) | {key})
-        if len(data[day]) > MAX_TARGETS:
+        seasonal = _seasonal(day)
+        data[day] = sorted(set(data.get(day, ())) | {key}) if seasonal else [key]
+        if len(data[day]) > _receipt_limit(day):
             raise ValueError("Schedule receipt bound exceeded")
         await self._store.async_save({item: data[item] for item in sorted(data)[-MAX_PHASES:]})
 
@@ -96,7 +125,7 @@ class ScheduleStorage:
 
 
 class ScheduleCoordinator:
-    """One seasonal queue; completed receipts and saved publications survive restarts."""
+    """One queue for seasonal and monthly work; receipts and publications survive restarts."""
 
     def __init__(self, hass: HomeAssistant, entry: WrappedConfigEntry, jobs: JobManager) -> None:
         """Use normal generation, authorization, recovery and publication boundaries."""
@@ -115,18 +144,24 @@ class ScheduleCoordinator:
     def status(self) -> dict[str, Any]:
         """Expose queue health without recipient IDs or preference contents."""
         return {
-            "enabled": self.jobs.settings.auto_generate,
+            "enabled": self._enabled(),
             "running": self._task is not None and not self._task.done(),
             "error": self.error,
         }
 
-    def _active(self) -> bool:
-        return not self._stopped and self.jobs.settings.auto_generate
+    def _enabled(self) -> bool:
+        settings = self.jobs.settings
+        return settings.auto_generate or settings.auto_generate_monthly
+
+    def _active(self, monthly: bool = False) -> bool:
+        settings = self.jobs.settings
+        enabled = settings.auto_generate_monthly if monthly else settings.auto_generate
+        return not self._stopped and enabled
 
     @callback
     def async_configure(self) -> None:
-        """Apply the option immediately without replacing a running generation."""
-        if not self.jobs.settings.auto_generate:
+        """Apply the options immediately without replacing a running generation."""
+        if not self._enabled():
             self.async_stop()
             return
         self._stopped = False
@@ -150,7 +185,9 @@ class ScheduleCoordinator:
     @callback
     def _scheduled(self, now: datetime) -> None:
         local = now.astimezone(dt_util.get_default_time_zone())
-        if local.day == 1 and local.month in (1, DECEMBER):
+        if local.day == 1 and (
+            local.month in (1, DECEMBER) or self.jobs.settings.auto_generate_monthly
+        ):
             self.async_request()
 
     @callback
@@ -168,7 +205,7 @@ class ScheduleCoordinator:
             self._again = True
             return
         self._task = self.entry.async_create_background_task(
-            self.hass, self._run(), "ha_wrapped seasonal generation", eager_start=False
+            self.hass, self._run(), "ha_wrapped scheduled generation", eager_start=False
         )
         self._task.add_done_callback(self._finished)
 
@@ -176,53 +213,62 @@ class ScheduleCoordinator:
     def _finished(self, task: asyncio.Task[None]) -> None:
         if self._task is task:
             self._task = None
-        if self._again and self._active():
+        if self._again and not self._stopped and self._enabled():
             self._again = False
             self.async_request()
 
-    async def _run(self) -> None:
-        phase = due_phase(dt_util.utcnow(), dt_util.get_default_time_zone())
-        if phase is None:
-            return
-        day, year, boundary = phase
-        timezone = self.hass.config.time_zone
-        try:
+    async def _phases(self) -> list[tuple[date, datetime, list[RecapKey], bool]]:
+        """List due work: seasonal Home and My Wrapped first, then last month's Home Wrapped."""
+        now, zone = dt_util.utcnow(), dt_util.get_default_time_zone()
+        phases: list[tuple[date, datetime, list[RecapKey], bool]] = []
+        if self.jobs.settings.auto_generate and (season := due_phase(now, zone)) is not None:
+            day, year, boundary = season
             users = await self.hass.auth.async_get_users()
             keys = [RecapKey("home", year)] + [
                 RecapKey("user", year, user.id)
                 for user in sorted(users, key=lambda user: user.id)
                 if eligible_user(user)
             ]
-            for key in keys:
-                if not self._active() or self.hass.config.time_zone != timezone:
-                    break
-                await self.jobs.async_wait_stopped()
-                if not self._active() or self.hass.config.time_zone != timezone:
-                    break
-                await self.jobs.privacy.async_load()
-                if key.scope == "user" and key.user_id in self.jobs.settings.excluded_users:
-                    continue
-                receipt = digest([key.as_dict(), timezone])
-                if await self.storage.contains(day.isoformat(), receipt):
-                    continue
-                try:
-                    await self._generate(key, boundary)
-                    recap = await self.jobs.async_get_recap(key)
-                except (PermissionDeniedError, InvalidRequestError):
-                    continue
-                if recap is not None and recap.generated >= boundary:
-                    await self.storage.mark(day.isoformat(), receipt)
+            phases.append((day, boundary, keys, False))
+        if self.jobs.settings.auto_generate_monthly and (month := due_month(now, zone)):
+            day, key, boundary = month
+            phases.append((day, boundary, [key], True))
+        return phases
+
+    async def _run(self) -> None:
+        timezone = self.hass.config.time_zone
+        try:
+            for day, boundary, keys, monthly in await self._phases():
+                for key in keys:
+                    if not self._active(monthly) or self.hass.config.time_zone != timezone:
+                        break
+                    await self.jobs.async_wait_stopped()
+                    if not self._active(monthly) or self.hass.config.time_zone != timezone:
+                        break
+                    await self.jobs.privacy.async_load()
+                    if key.scope == "user" and key.user_id in self.jobs.settings.excluded_users:
+                        continue
+                    receipt = digest([key.as_dict(), timezone])
+                    if await self.storage.contains(day.isoformat(), receipt):
+                        continue
+                    try:
+                        await self._generate(key, boundary, monthly)
+                        recap = await self.jobs.async_get_recap(key)
+                    except (PermissionDeniedError, InvalidRequestError):
+                        continue
+                    if recap is not None and recap.generated >= boundary:
+                        await self.storage.mark(day.isoformat(), receipt)
             self.error = None
         except (OSError, ValueError, HomeAssistantError) as err:
             self.error = "Automatic Wrapped generation is unavailable. Try generating manually."
             _LOGGER.warning("Wrapped schedule unavailable (%s)", type(err).__name__)
 
-    async def _generate(self, key: RecapKey, boundary: datetime) -> None:
+    async def _generate(self, key: RecapKey, boundary: datetime, monthly: bool) -> None:
         try:
             recap = await self.jobs.async_get_recap(key)
             if recap is not None and recap.generated >= boundary:
                 return
-            while self._active():
+            while self._active(monthly):
                 try:
                     job = self.jobs.async_start(key)
                     break

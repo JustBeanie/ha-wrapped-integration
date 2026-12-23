@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 import heapq
 from typing import Any
 
@@ -100,6 +100,35 @@ def media_sources(ctx: PeriodContext) -> list[Fact]:
         ranking=ranking[:5],
         method="App name, otherwise source, while playing; "
         "missing labels and recording gaps are omitted.",
+    )
+
+
+def heating_cooling_hours(ctx: PeriodContext) -> list[Fact]:
+    """Add reported heating and cooling time; idle, off and unknown actions never count."""
+    totals = {
+        action: sum(
+            item.seconds.get(action, 0.0)
+            for item in ctx.inputs.activity.values()
+            if item.entity_id.startswith("climate.")
+        )
+        / 3600
+        for action in ("heating", "cooling")
+    }
+    return activity_fact(
+        ctx,
+        "heating_cooling_hours",
+        sum(totals.values()),
+        "hours",
+        "Recorded heating and cooling hours",
+        ranking=[
+            {"label": action.capitalize(), "value": hours}
+            for action, hours in sorted(totals.items(), key=lambda row: (-row[1], row[0]))
+            if hours > 0
+        ],
+        heating_hours=totals["heating"],
+        cooling_hours=totals["cooling"],
+        method="Time thermostats reported an HVAC action of heating or cooling, summed "
+        "across thermostats. Idle, off, fan-only and unknown time is excluded.",
     )
 
 
@@ -209,6 +238,74 @@ def automation_noisiest(ctx: PeriodContext) -> list[Fact]:
         ranking=ranking,
         method="Mean recorded triggers per day on which the automation triggered at all; "
         "automations active on fewer than 7 days are not ranked.",
+    )
+
+
+def _longest_streak(days: dict[str, int]) -> tuple[int, date] | None:
+    """Longest run of consecutive local dates with a trigger; ties keep the earlier start."""
+    best: tuple[int, date] | None = None
+    start = previous = date.min
+    for day in sorted(date.fromisoformat(key) for key, count in days.items() if count > 0):
+        if (day - previous).days != 1:
+            start = day
+        previous = day
+        length = (day - start).days + 1
+        if best is None or length > best[0]:
+            best = (length, start)
+    return best
+
+
+def automation_streak(ctx: PeriodContext) -> list[Fact]:
+    """Rank automations by their longest run of consecutive days with a recorded trigger."""
+    streaks: list[tuple[int, date, str]] = []
+    for entity_id, counts in ctx.inputs.event_days.get("automation_triggered", {}).items():
+        best = _longest_streak(counts)
+        if best is not None and best[0] >= MIN_ACTIVE_DAYS:
+            streaks.append((*best, entity_id))
+    streaks.sort(key=lambda row: (-row[0], row[1], row[2]))
+    ranking: list[dict[str, Any]] = [
+        {
+            "label": ctx.name(entity_id),
+            "subject": entity_id,
+            "value": length,
+            "start": start.isoformat(),
+            "end": (start + timedelta(days=length - 1)).isoformat(),
+        }
+        for length, start, entity_id in streaks[:5]
+    ]
+    return activity_fact(
+        ctx,
+        "automation_streak",
+        ranking[0]["value"] if ranking else 0,
+        "days",
+        "Your longest automation streak",
+        sources=ctx.inputs.event_sources,
+        ranking=ranking,
+        method="Consecutive local days with at least one recorded trigger; a day without one "
+        "ends the streak, and streaks shorter than 7 days are not ranked.",
+    )
+
+
+def lights_on_hours(ctx: PeriodContext) -> list[Fact]:
+    """Sum recorded light on-time per current area; unassigned lights are left out."""
+    hours: dict[str, float] = {}
+    for item in ctx.inputs.activity.values():
+        area = ctx.inputs.rooms.get(item.entity_id)
+        if area and item.entity_id.startswith("light.") and item.seconds.get("on", 0) > 0:
+            hours[area] = hours.get(area, 0.0) + item.seconds["on"] / 3600
+    ranking: list[dict[str, Any]] = [
+        {"label": area, "value": value}
+        for area, value in sorted(hours.items(), key=lambda x: (-x[1], x[0]))
+    ][:5]
+    return activity_fact(
+        ctx,
+        "lights_on_hours",
+        ranking[0]["value"] if ranking else 0,
+        "hours",
+        "Lights-on hours by room",
+        ranking=ranking,
+        method="Recorded on-time of each room's lights, added together, so two lamps on "
+        "for an hour count two hours. Recording gaps and unassigned lights are left out.",
     )
 
 
@@ -508,10 +605,13 @@ CATALOGUE_INSIGHTS = tuple(
         ("automation_cadence", "automation", Capability.ACTIVITY, automation_cadence),
         ("automation_steadiest", "automation", Capability.ACTIVITY, automation_steadiest),
         ("automation_noisiest", "automation", Capability.ACTIVITY, automation_noisiest),
+        ("automation_streak", "automation", Capability.ACTIVITY, automation_streak),
+        ("lights_on_hours", "activity", Capability.ACTIVITY, lights_on_hours),
         ("biggest_energy_month", "energy", Capability.STATISTICS, biggest_energy_month),
         ("peak_power", "energy", Capability.STATISTICS, peak_power),
         ("utility_totals", "energy", Capability.STATISTICS, utility_totals),
         ("room_temperature_extremes", "comfort", Capability.STATISTICS, room_temperature_extremes),
+        ("heating_cooling_hours", "comfort", Capability.ACTIVITY, heating_cooling_hours),
         ("areas_created", "devices", Capability.REGISTRIES, areas_created),
         ("home_firsts", "devices", Capability.REGISTRIES, home_firsts),
         ("recording_time", "system", Capability.SYSTEM_HISTORY, recording_time),

@@ -6,18 +6,17 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
-### Added
+### Changed
 
-- **Insights:** *Your home's firsts this year* dates the first device, integration and area added
-  in the period (#124).
-- **Insights:** *Updates installed* counts `update.*` entities turning off with a changed
-  installed version, so skipped updates don't count. It reads retained recorder history only and
-  skips with a reason outside the purge window (#126).
+- **Install docs:** HA Wrapped is in the HACS default list, so the README and user guide now say to
+  search for it in HACS instead of adding a custom repository first. The roadmap no longer lists
+  the default listing as open.
 
-## [1.2.0] - 2026-12-17
+## [1.2.0] - 2026-12-18
 
-Ready for the HACS default review: no blocking time-zone loads, status details as their own
-sensors, and every module at 95 % test coverage or more.
+Ready for the HACS default review: no blocking time-zone loads, a faster startup, new insights
+and story touches, status details as their own sensors, and every module at 95 % test coverage
+or more.
 
 ### Added
 
@@ -47,6 +46,29 @@ sensors, and every module at 95 % test coverage or more.
 - A `#card=<id>` link (for example `/wrapped#card=top`) opens the story at that card, so
   notifications and dashboard tiles can point at one card; an unknown id opens at card 1 (#119).
 
+- **Story:** a short blurred *Your home's personality is…* teaser before the personality card (a tap,
+  Enter or Space reveals it at once) and a one-shot confetti burst in the story colours on the closing
+  summary; both are skipped with Reduced motion and left out of share images and videos (#128).
+- **Read aloud:** an optional, off-by-default ⋯ More options toggle that narrates each card with the
+  browser's own speech engine (no TTS entities or HA services), following next, previous, pause and
+  auto-advance (#141).
+- **Insights:** *Your home's firsts this year* dates the first device, integration and area added
+  in the period (#124).
+- **Insights:** *Updates installed* counts `update.*` entities turning off with a changed
+  installed version, so skipped updates don't count. It reads retained recorder history only and
+  skips with a reason outside the purge window (#126).
+- **Lights-on hours by room:** a card ranking rooms by how long their lights were on, counting
+  only recorded time and leaving out unassigned and excluded lights (#122).
+- **Longest automation streak:** the most consecutive days an automation triggered at least once,
+  shown once a streak reaches a week (#123).
+- **Heating and cooling hours:** a new card adds up the time thermostats reported heating or
+  cooling. Idle, off and unknown time doesn't count (#125).
+- **Hottest day:** a new card finds the day with the highest mean outdoor temperature from your
+  selected outdoor sensors, with how many changes your home recorded that day (#127).
+- **Monthly recaps:** a new option, **Generate a monthly Home Wrapped automatically** (off by
+  default), makes Home Wrapped for the previous month on the 1st of each month at 00:10 and
+  catches up after a restart (#140).
+
 ### Changed
 
 - Story playback pauses while the browser tab is hidden or the card is off screen, and resumes
@@ -66,6 +88,13 @@ sensors, and every module at 95 % test coverage or more.
 - A failed setup no longer leaves the sidebar panel and card loader registered.
 - Only the newest 3 versions of each recap are kept; regenerating no longer grows storage without
   limit (#110).
+
+- **Faster loading:** the share and video dialogs and the card editor now load on first use instead
+  of shipping in the main bundle, which drops from 145 kB to 117 kB (36.6 to 30.1 kB gzipped).
+  `ha-wrapped.js` is now a small entry beside content-hashed chunk files (#136).
+- **Skip reasons:** Gatekeeper, Phantom load, Door left open, Weekend house, Weekend you, Door Dash
+  and Checklist Champion now say why they were skipped, such as several grid import meters, saved
+  days from before unlocks or arrivals were tracked, or too few observed weekend days.
 
 ### Fixed
 
@@ -93,6 +122,15 @@ sensors, and every module at 95 % test coverage or more.
   without a length are capped while they are read.
 - Unreadable recaps return a storage error over the WebSocket API instead of an unhandled one.
 - Storage verification and per-user purges run off the event loop.
+
+- The single-instance abort message now uses Home Assistant's current wording. A test now
+  fails CI when `translations/en.json` drifts from `strings.json`.
+
+- The Wrapped sidebar panel keeps getting live updates when Home Assistant detaches and
+  reattaches it, instead of going quiet until a reload (#137).
+
+- High contrast (forced colors) mode keeps story progress segments, chart bars, summary tiles,
+  badges and focus rings visible, drawn with system colors and borders (#117).
 
 ## [1.1.0] - 2026-12-04
 

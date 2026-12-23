@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/JustBeanie/ha-wrapped-integration/releases"><img src="https://img.shields.io/github/v/release/JustBeanie/ha-wrapped-integration?style=flat-square&color=FFB627" alt="Latest release"></a>
   <a href="https://developers.home-assistant.io/docs/core/integration-quality-scale/"><img src="https://img.shields.io/badge/quality-platinum-8E9AAF?style=flat-square&logo=homeassistant&logoColor=white" alt="Quality scale target: Platinum"></a>
-  <img src="https://img.shields.io/badge/HACS-custom-41BDF5?style=flat-square" alt="HACS: custom">
+  <img src="https://img.shields.io/badge/HACS-default-41BDF5?style=flat-square" alt="HACS: default">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-14213D?style=flat-square" alt="License: MIT"></a>
 </p>
 
@@ -55,6 +55,8 @@ each person who lives there.
 - **Seasonal recaps.** Automatic previews arrive on 1 December and final recaps on 1 January,
   using your home's timezone. Turn this off in the integration's options. Each person can opt in
   to a ready message on their own registered Companion app devices under **My Wrapped privacy**.
+- **Monthly recaps.** Generate any month on demand, or turn on the monthly option to get last
+  month's Home Wrapped on the 1st of each month.
 - **Fun to watch.** Every topic has its own colour, slides move, numbers count up, and cards add
   playful lines like "About 3.6 things changed every second". Your home even gets a personality:
   Night Shift, Tireless Automator, Couch Command Center and more, only when the data backs it up.
@@ -66,8 +68,7 @@ each person who lives there.
 
 ## How it works
 
-1. Install **HA Wrapped** with HACS and restart Home Assistant. Until it appears in the HACS default
-   list, add it as a custom repository first:
+1. Search for **HA Wrapped** in HACS, download it and restart Home Assistant:
    [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=JustBeanie&repository=ha-wrapped-integration&category=integration)
 2. Add the integration under **Settings → Devices & services**.
 3. Open **Wrapped** in the sidebar, or add the Wrapped card to a dashboard. Each person sees their own recap.
@@ -89,13 +90,12 @@ your Companion app's existing delivery setup and contain a generic message and a
 
 ## Roadmap
 
-1.1 is out, with story videos and recaps in the Media panel.
+1.2 is out, with a faster startup, new insights and story touches, and a place in the HACS
+default list.
 
-Still open from earlier milestones: the HACS default listing
-([#40](https://github.com/JustBeanie/ha-wrapped-integration/issues/40)), a Companion app check
-([#20](https://github.com/JustBeanie/ha-wrapped-integration/issues/20)) and the performance budgets
-on a large home ([#33](https://github.com/JustBeanie/ha-wrapped-integration/issues/33)). Everything
-built so far is in the [changelog](CHANGELOG.md).
+Still open from earlier milestones: a Companion app check
+([#20](https://github.com/JustBeanie/ha-wrapped-integration/issues/20)). Everything built so far is
+in the [changelog](CHANGELOG.md).
 
 The full design is in the [spec](docs/SPEC.md).
 

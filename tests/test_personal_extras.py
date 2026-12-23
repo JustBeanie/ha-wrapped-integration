@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, State
 import pytest
 
 from custom_components.ha_wrapped.engine.types import (
+    SKIP_REASONS,
     Coverage,
     EntityActivity,
     Inputs,
@@ -21,6 +22,7 @@ from custom_components.ha_wrapped.engine.types import (
     Period,
     PeriodContext,
     Presence,
+    Skip,
 )
 from custom_components.ha_wrapped.insights.personal import (
     PERSONAL_INSIGHTS,
@@ -128,7 +130,10 @@ def test_door_dash_skips_without_evidence(hass: HomeAssistant) -> None:
     assert not my_door_dash(ctx)  # No presence source.
     ctx.inputs.presence = reduce(hass, ctx, [(0, "home"), (2, "not_home")])
     ctx.inputs.presence.coverage = Coverage(ctx.period.start, ctx.period.end, None, "test")
-    assert not my_door_dash(ctx)  # Never observed coming home.
+    with pytest.raises(Skip) as skip:
+        my_door_dash(ctx)  # Never observed coming home.
+    assert skip.value.reason == "no_arrivals"
+    assert skip.value.message != SKIP_REASONS["insufficient_data"]
     gap = reduce(hass, ctx, [(0, "not_home")])
     assert gap.last_known == "away"
     with patch(
@@ -183,7 +188,10 @@ def test_saved_days_join_a_stay_across_midnight_but_not_a_gap() -> None:
     ctx = day()
     ctx.inputs.presence = legacy
     legacy.coverage = Coverage(ctx.period.start, ctx.period.end, None, "test")
-    assert not my_door_dash(ctx)
+    with pytest.raises(Skip) as skip:
+        my_door_dash(ctx)
+    assert skip.value.reason == "arrivals_not_tracked"
+    assert skip.value.message != SKIP_REASONS["insufficient_data"]
 
 
 async def test_checklist_champion_streaks_counts_only(hass: HomeAssistant) -> None:
@@ -217,7 +225,10 @@ async def test_checklist_champion_streaks_counts_only(hass: HomeAssistant) -> No
     empty.inputs.todos["todo.mine"] = InventoryCount(
         "todo.mine", "Mine", 0, Coverage(MIDNIGHT, MIDNIGHT, None, "test")
     )
-    assert not my_checklist_champion(empty)  # Nothing completed.
+    with pytest.raises(Skip) as skip:
+        my_checklist_champion(empty)  # Nothing completed.
+    assert skip.value.reason == "no_tasks_completed"
+    assert skip.value.message != SKIP_REASONS["insufficient_data"]
     blocked = day()
     await PersonalInventoryProvider(
         hass, policy(blocked=frozenset({"todo.mine", "todo.chores"})), sources
@@ -231,7 +242,10 @@ def test_weekend_share_uses_local_dates_and_observed_days() -> None:
     ctx.inputs.activity["light.kitchen"] = EntityActivity(
         "light.kitchen", "Kitchen", days={"2025-01-01": 6, "2025-01-02": 2}
     )
-    assert not my_weekend(ctx)  # No weekend observed: never a claimed zero.
+    with pytest.raises(Skip) as skip:
+        my_weekend(ctx)  # No weekend observed: never a claimed zero.
+    assert skip.value.reason == "weekend_one_side_unobserved"
+    assert skip.value.message != SKIP_REASONS["insufficient_data"]
     ctx.inputs.activity["switch.fan"] = EntityActivity(
         "switch.fan", "Fan", days={"2025-01-04": 2, "2025-01-05": 0}
     )

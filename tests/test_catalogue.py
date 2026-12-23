@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 import pytest
 
+from custom_components.ha_wrapped.engine.redact import share
 from custom_components.ha_wrapped.engine.types import Coverage, EntityActivity, Skip, Statistic
 from custom_components.ha_wrapped.insights.catalogue import (
     CATALOGUE_INSIGHTS,
@@ -19,9 +20,12 @@ from custom_components.ha_wrapped.insights.catalogue import (
     automation_cadence,
     automation_noisiest,
     automation_steadiest,
+    automation_streak,
     biggest_energy_month,
     coffee_cycles,
     doorbell_rings,
+    heating_cooling_hours,
+    lights_on_hours,
     media_sources,
     motion_per_area,
     peak_power,
@@ -100,6 +104,36 @@ def test_activity_cards_do_not_invent_absent_days_or_source_labels() -> None:
     assert coffee_cycles(ctx)[0].value == 5
     ctx.inputs.activity["vacuum.robot"].cleaning_complete = False
     assert not vacuum_runs(ctx)
+
+
+def test_heating_and_cooling_hours_count_only_reported_actions() -> None:
+    ctx = activity_context()
+    ctx.inputs.activity_coverage = Coverage(START, ctx.period.end, None, "Fixture observations")
+    ctx.inputs.activity_sources = ("S3",)
+    ctx.inputs.activity = {
+        "climate.hall": EntityActivity(
+            "climate.hall", "Private hall", seconds={"heating": 3 * 3600, "cooling": 1800}
+        ),
+        "climate.loft": EntityActivity("climate.loft", "Loft", seconds={"heating": 3600}),
+        # A switch named like a heater is not a thermostat action.
+        "switch.heater": EntityActivity("switch.heater", "Heater", seconds={"heating": 9000}),
+    }
+    fact = heating_cooling_hours(ctx)[0]
+    assert fact.value == 4.5
+    assert fact.unit == "hours"
+    assert fact.label == "Recorded heating and cooling hours"
+    assert fact.details["heating_hours"] == 4
+    assert fact.details["cooling_hours"] == 0.5
+    assert fact.details["ranking"] == [
+        {"label": "Heating", "value": 4},
+        {"label": "Cooling", "value": 0.5},
+    ]
+    assert share(fact, "comfort") == {"headline": fact.label, "rows": ["Heating", "Cooling"]}
+    text = f"{fact.label} {fact.details['method']}".lower()
+    assert not any(word in text for word in ("cost", "comfort", "kwh", "saved"))
+    ctx.inputs.activity["climate.hall"].seconds = {"heat": 7200, "idle": 3600}
+    ctx.inputs.activity["climate.loft"].seconds = {"off": 3600}
+    assert not heating_cooling_hours(ctx)  # Modes, idle and off are never run time.
 
 
 async def test_missing_sources_omit_every_additional_card() -> None:
@@ -291,3 +325,84 @@ def test_automation_steadiness_and_noise_need_a_week_and_never_claim_success() -
     ctx.inputs.event_days["automation_triggered"] = {"automation.idle": {"2025-03-01": 0}}
     assert not automation_steadiest(ctx)
     assert not automation_noisiest(ctx)
+
+
+def test_automation_streak_counts_unbroken_trigger_days() -> None:
+    ctx = activity_context()
+    ctx.inputs.activity_coverage = Coverage(START, ctx.period.end, None, "Fixture observations")
+    ctx.inputs.event_sources = ("S4",)
+    march = [f"2025-03-{day:02d}" for day in range(1, 32)]
+    ctx.inputs.event_days = {
+        "automation_triggered": {
+            # 25 active days, but a missing March 11 and a zero-count March 21 split them.
+            "automation.gappy": {
+                **dict.fromkeys(march[:10], 3),
+                **dict.fromkeys(march[11:20], 1),
+                "2025-03-21": 0,
+                **dict.fromkeys(march[21:27], 5),
+            },
+            # Two 8-day runs: the earlier one is kept.
+            "automation.twice": {**dict.fromkeys(march[0:8], 1), **dict.fromkeys(march[20:28], 1)},
+            # Ties with "twice" on length but starts later.
+            "automation.later": dict.fromkeys(march[5:13], 9),
+            # The streak crosses a month boundary.
+            "automation.porch": {**dict.fromkeys(march[18:], 1), "2025-04-01": 1, "2025-04-02": 1},
+            # Six consecutive days is not a streak.
+            "automation.short": dict.fromkeys(march[:6], 50),
+        }
+    }
+    fact = automation_streak(ctx)[0]
+    assert fact.value == 15
+    assert fact.unit == "days"
+    assert fact.sources == ("S4",)
+    assert [
+        (row["subject"], row["value"], row["start"], row["end"]) for row in fact.details["ranking"]
+    ] == [
+        ("automation.porch", 15, "2025-03-19", "2025-04-02"),
+        ("automation.gappy", 10, "2025-03-01", "2025-03-10"),
+        ("automation.twice", 8, "2025-03-01", "2025-03-08"),
+        ("automation.later", 8, "2025-03-06", "2025-03-13"),
+    ]
+    assert "not ranked" in fact.details["method"]
+    ctx.inputs.event_days["automation_triggered"] = {
+        "automation.short": dict.fromkeys(march[:6], 50),
+        "automation.split": {**dict.fromkeys(march[:6], 1), **dict.fromkeys(march[7:13], 1)},
+    }
+    assert not automation_streak(ctx)
+
+
+def test_lights_on_hours_rank_assigned_rooms_only() -> None:
+    ctx = activity_context()
+    ctx.inputs.activity_coverage = Coverage(START, ctx.period.end, None, "Fixture observations")
+    ctx.inputs.activity_sources = ("S3",)
+    ctx.inputs.activity = {
+        "light.kitchen_a": EntityActivity(
+            "light.kitchen_a", "Kitchen A", seconds={"on": 7200, "off": 3600}
+        ),
+        "light.kitchen_b": EntityActivity("light.kitchen_b", "Kitchen B", seconds={"on": 1800}),
+        "light.hall": EntityActivity("light.hall", "Hall", seconds={"on": 3600}),
+        "light.garden": EntityActivity("light.garden", "Garden", seconds={"on": 3600}),
+        # Unassigned lights, other domains and off-only lights never rank.
+        "light.loose": EntityActivity("light.loose", "Loose", seconds={"on": 99_999}),
+        "switch.kettle": EntityActivity("switch.kettle", "Kettle", seconds={"on": 99_999}),
+        "light.cellar": EntityActivity("light.cellar", "Cellar", seconds={"off": 3600}),
+    }
+    ctx.inputs.rooms = {
+        "light.kitchen_a": "Kitchen",
+        "light.kitchen_b": "Kitchen",
+        "light.hall": "Hall",
+        "light.garden": "Garden",
+        "switch.kettle": "Kitchen",
+        "light.cellar": "Cellar",
+    }
+    fact = lights_on_hours(ctx)[0]
+    assert fact.value == 2.5
+    assert fact.unit == "hours"
+    assert fact.details["ranking"] == [
+        {"label": "Kitchen", "value": 2.5},
+        {"label": "Garden", "value": 1.0},
+        {"label": "Hall", "value": 1.0},
+    ]
+    assert "Loose" not in str(fact.as_dict())
+    ctx.inputs.rooms = {"light.loose": ""}
+    assert not lights_on_hours(ctx)

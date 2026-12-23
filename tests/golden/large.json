@@ -673,9 +673,12 @@
     "automation_cadence": "Missing capabilities: activity",
     "automation_steadiest": "Missing capabilities: activity",
     "automation_noisiest": "Missing capabilities: activity",
+    "automation_streak": "Missing capabilities: activity",
+    "lights_on_hours": "Missing capabilities: activity",
     "peak_power": "Insufficient matching data or coverage for this period.",
     "utility_totals": "Insufficient matching data or coverage for this period.",
     "room_temperature_extremes": "Insufficient matching data or coverage for this period.",
+    "heating_cooling_hours": "Missing capabilities: activity",
     "areas_created": "Missing capabilities: registries",
     "home_firsts": "Missing capabilities: registries",
     "recording_time": "Missing capabilities: system_history",
@@ -693,7 +696,8 @@
     "devices_removed": "Missing capabilities: observations",
     "core_version_changes": "Missing capabilities: observations",
     "indoor_temperature_extremes": "Insufficient matching data or coverage for this period.",
-    "outdoor_temperature_extremes": "Insufficient matching data or coverage for this period."
+    "outdoor_temperature_extremes": "Insufficient matching data or coverage for this period.",
+    "hottest_day": "Insufficient matching data or coverage for this period."
   },
   "capabilities": [
     "statistics"

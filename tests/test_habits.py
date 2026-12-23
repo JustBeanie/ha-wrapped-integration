@@ -20,6 +20,7 @@ import pytest
 from custom_components.ha_wrapped.engine.archetypes import choose
 from custom_components.ha_wrapped.engine.fun import quip
 from custom_components.ha_wrapped.engine.types import (
+    SKIP_REASONS,
     Capability,
     Coverage,
     EntityActivity,
@@ -27,6 +28,7 @@ from custom_components.ha_wrapped.engine.types import (
     Inputs,
     Period,
     PeriodContext,
+    Skip,
     Statistic,
 )
 from custom_components.ha_wrapped.insights.habits import (
@@ -51,6 +53,16 @@ from custom_components.ha_wrapped.rollup_data import (
 from .test_activity import START, activity_context
 
 HOUR = 3600
+
+
+def skip_reason(insight, ctx: PeriodContext) -> str:
+    """Return the SKIP_REASONS key an insight raises, failing if it returns instead."""
+    with pytest.raises(Skip) as skip:
+        insight(ctx)
+    assert skip.value.reason in SKIP_REASONS
+    return skip.value.reason
+
+
 GAP_START, GAP_END = 4, 5
 DOOR = "binary_sensor.door"
 TIMELINE = {
@@ -189,8 +201,8 @@ async def test_saved_days_keep_unlocks_and_open_runs(
     old = activity_context()
     reduce_activity(old, legacy, policy, {})
     assert not old.inputs.activity["lock.front"].unlocks_complete
-    assert not gatekeeper(old)
-    assert not door_left_open(old)
+    assert skip_reason(gatekeeper, old) == "unlocks_not_counted"
+    assert skip_reason(door_left_open, old) == "open_runs_not_recorded"
     assert "S12.open_runs" in old.inputs.unavailable
     personal = PeriodContext(captured.period, Inputs(), "user", "01" * 16)
     reduce_activity(personal, data, SourcePolicy(scope="user", user_id="01" * 16), {})
@@ -270,6 +282,8 @@ def test_gatekeeper_never_sums_locks_and_garages() -> None:
     assert (garage.value, len(garage.details["ranking"])) == (3, 1)
     ctx.inputs.activity["garage"].unlocks_complete = False
     assert [fact.details["kind"] for fact in gatekeeper(ctx)] == ["lock"]
+    ctx.inputs.activity["front"].unlocks_complete = False
+    assert skip_reason(gatekeeper, ctx) == "unlocks_not_counted"
 
 
 def test_weekend_house_compares_only_observed_days() -> None:
@@ -282,22 +296,32 @@ def test_weekend_house_compares_only_observed_days() -> None:
     assert fact.details["weekend_days"] == fact.details["weekday_days"] == 4
     # Missing weekdays are not zeros; too few observed days in a group skips the card.
     del ctx.inputs.activity["light"].days["2025-01-06"]
-    assert not weekend_house(ctx)
+    assert skip_reason(weekend_house, ctx) == "weekend_too_few_days"
     # A partly observed weekend day does not count either.
     ctx.inputs.activity["light"].days["2025-01-10"] = 10
     ctx.inputs.activity_coverage = Coverage(
         START + timedelta(days=11, hours=6), ctx.period.end, None, "Fixture"
     )
+    assert skip_reason(weekend_house, ctx) == "weekend_too_few_days"
+    ctx.inputs.activity_coverage = None  # Nothing observed is ordinary missing data.
     assert not weekend_house(ctx)
+    # Quiet weekdays leave nothing to divide by: ordinary missing data, not a short history.
+    quiet = habits_context(light=EntityActivity("light.a", "A", days={**weekend, **weekdays}))
+    quiet.inputs.activity["light"].days.update(dict.fromkeys(weekdays, 0))
+    assert not weekend_house(quiet)
 
 
 async def test_each_card_skips_without_its_input() -> None:
     ctx = habits_context()
     for insight in HABIT_INSIGHTS:
-        assert await insight.compute(ctx) == []
+        if insight.id != "phantom_load":
+            assert await insight.compute(ctx) == []
+    assert skip_reason(phantom_load, ctx) == "grid_meter_not_configured"
     door = EntityActivity(DOOR, "Door", device_class="motion")
     door.add_open_runs([(START.timestamp(), START.timestamp() + HOUR)])
     assert not door_left_open(habits_context(door=door))
+    closed = habits_context(door=EntityActivity(DOOR, "Door", device_class="door"))
+    assert skip_reason(door_left_open, closed) == "no_open_intervals"
 
 
 def grid(**values) -> Statistic:
@@ -308,16 +332,22 @@ def test_phantom_load_needs_one_configured_meter_and_a_floor() -> None:
     ctx = habits_context()
     stat = grid()
     ctx.inputs.statistics = {"sensor.grid": stat}
-    assert not phantom_load(ctx)  # No Energy preferences: no grid import to read.
+    # No Energy preferences: no grid import to read.
+    assert skip_reason(phantom_load, ctx) == "grid_meter_not_configured"
+    ctx.inputs.energy = {"import": ("sensor.missing",)}
+    assert skip_reason(phantom_load, ctx) == "import_meters_missing"
     ctx.inputs.energy = {"import": ("sensor.grid",)}
-    assert not phantom_load(ctx)  # No adjacent hours: no floor.
+    # No adjacent hours: no floor.
+    assert skip_reason(phantom_load, ctx) == "grid_floor_hours_missing"
     stat.floor, stat.floor_at = 0.0, START
-    assert not phantom_load(ctx)  # Zero import cannot reveal the standby draw.
+    # Zero import cannot reveal the standby draw.
+    assert skip_reason(phantom_load, ctx) == "grid_floor_zero"
     stat.floor = 0.25
     fact = phantom_load(ctx)[0]
     assert (fact.value, fact.unit, fact.details["hour"]) == (250, "W", START.isoformat())
     ctx.inputs.energy = {"import": ("sensor.grid", "sensor.night")}
-    assert not phantom_load(ctx)  # Separate meters' floors are never added.
+    # Separate meters' floors are never added.
+    assert skip_reason(phantom_load, ctx) == "grid_meters_multiple"
 
 
 async def test_real_statistics_floor_skips_hours_next_to_gaps(

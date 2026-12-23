@@ -361,8 +361,15 @@ sequentially through the normal job manager, authorization, cancellation, recove
 paths. A manual job is allowed to finish first. Disabling the option stops queued automatic work;
 the accepted job keeps its normal controls.
 
-A bounded, verified ledger records successful scope/period/timezone receipts for the four newest
-seasons. Its keys contain hashes rather than recipient names or facts. A publication made since
+`auto_generate_monthly` is off by default and independent of `auto_generate`. At 00:10 on the
+1st of each month in the home timezone it requests Home Wrapped for the previous calendar month
+(`RecapKey("home", year, month=…)`); startup and enabling catch up only that month. It joins the
+same sequential queue after any due seasonal work, so on 1 January the annual final runs before
+December's monthly recap. Thin months publish normally: insights without enough data land in
+`skipped`.
+
+A bounded, verified ledger records successful scope/period/timezone receipts for the twelve newest
+phase dates (the 1st of a month). Its keys contain hashes rather than recipient names or facts. A publication made since
 the season's boundary also satisfies that season, including after a crash between publication and
 receipt writing. Preview and final use the same annual recap key, so the final creates a new
 version and preserves the preview. Failed or cancelled jobs are not successful receipts. Current

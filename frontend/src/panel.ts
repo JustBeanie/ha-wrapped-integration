@@ -141,6 +141,14 @@ export class WrappedPanel extends LitElement {
         outline: 3px solid var(--wrapped-knot);
         outline-offset: 3px;
       }
+      @media (forced-colors: active) {
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        summary:focus-visible {
+          outline-color: Highlight;
+        }
+      }
       h1 {
         font-size: 28px;
         font-weight: 800;
@@ -248,6 +256,8 @@ export class WrappedPanel extends LitElement {
     super.connectedCallback();
     this._hashChanged();
     window.addEventListener("hashchange", this._hashChanged);
+    // Reattaching (HA reusing a cached panel) brings no new hass; subscribe again.
+    if (!this._connection) this.requestUpdate();
   }
   override disconnectedCallback(): void {
     super.disconnectedCallback();

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import cast
+from datetime import date, datetime
+from typing import Any, cast
 
 from custom_components.ha_wrapped.engine.types import Capability, Fact, PeriodContext
 
@@ -67,6 +67,54 @@ def outdoor_extremes(ctx: PeriodContext) -> list[Fact]:
     return temperature_extremes(ctx, "outdoor")
 
 
+MIN_DAY_HOURS = 18
+"""A sensor's day counts only with this many hourly means, so partial days never win."""
+
+
+def hottest_day(ctx: PeriodContext) -> list[Fact]:
+    """Find the local date with the highest daily mean across selected outdoor sensors."""
+    stats = [
+        item
+        for sid, item in ctx.inputs.statistics.items()
+        if ctx.inputs.temperature_places.get(sid) == "outdoor"
+        and item.kind == "temperature"
+        and _plausible(item)
+        and item.days
+    ]
+    means: dict[str, list[float]] = {}
+    for item in stats:
+        for day, (total, hours) in item.days.items():
+            if hours >= MIN_DAY_HOURS:
+                means.setdefault(day, []).append(_celsius(total / hours, item.unit))
+    if not means:
+        return []
+    day = min(means, key=lambda key: (-sum(means[key]) / len(means[key]), key))
+    when = date.fromisoformat(day)
+    details: dict[str, Any] = {
+        "date": day,
+        "sensors": len(means[day]),
+        "method": "Mean of hourly outdoor statistics for each local day, averaged across "
+        f"your selected outdoor sensors. Days with fewer than {MIN_DAY_HOURS} recorded "
+        "hours are skipped.",
+    }
+    sources: tuple[str, ...] = ("S1", "S5")
+    if Capability.ACTIVITY in ctx.inputs.capabilities:
+        details["changes"] = sum(item.days.get(day, 0) for item in ctx.inputs.activity.values())
+        sources = (*sources, *ctx.inputs.activity_sources)
+    return [
+        _fact(
+            ctx,
+            "hottest_day",
+            round(sum(means[day]) / len(means[day]), 6),
+            "°C",
+            f"Your hottest day: {when:%A}, {when:%B} {when.day}",
+            stats,
+            sources=sources,
+            **details,
+        )
+    ]
+
+
 TEMPERATURE_INSIGHTS = (
     HomeInsight(
         "indoor_temperature_extremes",
@@ -80,4 +128,5 @@ TEMPERATURE_INSIGHTS = (
         frozenset({Capability.STATISTICS}),
         outdoor_extremes,
     ),
+    HomeInsight("hottest_day", "comfort", frozenset({Capability.STATISTICS}), hottest_day),
 )

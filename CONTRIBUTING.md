@@ -79,7 +79,9 @@ HA Wrapped is held to Home Assistant's **Platinum** integration quality level
 
 - `ruff check`, `ruff format --check` and `mypy --strict` clean
 - tests for what you changed, keeping coverage at 95 % or more (100 % for config and options flows)
-- every user-facing string in `strings.json` and `translations/en.json`, every icon in `icons.json`
+- every user-facing string in `strings.json`, every icon in `icons.json`. `translations/en.json`
+  must match `strings.json` with its `[%key:...]` references resolved; `tests/test_translations.py`
+  fails on any key or text drift
 - `quality_scale.yaml` still free of `todo` rules
 - hassfest and HACS validation green
 - for frontend changes: TypeScript strict and ESLint clean, and the rebuilt bundle committed
@@ -89,6 +91,20 @@ It installs the frontend version required by each Core release's own manifest be
 This avoids installing an unrelated latest frontend and downloading a second wheel during a
 bounded lifecycle check. The explicit frontend setup step has its own download timeout;
 the verifier keeps its existing per-process deadlines.
+
+## Releasing
+
+1. Set the new version in `custom_components/ha_wrapped/manifest.json`, `pyproject.toml`,
+   `frontend/package.json` and `frontend/package-lock.json` (`npm version X.Y.Z --no-git-tag-version`
+   in `frontend/` does both of the last two).
+2. Rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD`, add a fresh empty
+   `## [Unreleased]` above it, and update the link references at the bottom.
+3. Merge that, then tag master: `git tag vX.Y.Z && git push origin vX.Y.Z`, or create the
+   release on GitHub with a new `vX.Y.Z` tag on master and leave the notes empty.
+
+The Release workflow checks that every file agrees with the tag and publishes the GitHub release
+with the CHANGELOG section as its notes. `tests/test_release_check.py` also fails any PR where the
+files disagree.
 
 ## Be kind
 

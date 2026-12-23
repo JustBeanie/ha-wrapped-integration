@@ -6,8 +6,11 @@ appear under `skipped` with a reason; missing data never becomes a fabricated ze
 of a whole year. The reason is `Missing capabilities: …` when a required source is absent, or the
 specific reason an insight reports by raising `Skip(key)` with a key from `SKIP_REASONS` in
 `engine/types.py` (for example `import_meters_missing` for `biggest_energy_month` or
-`automation_too_few_days` for the automation rankings). Any other empty result, or an unknown key,
-keeps the generic "Insufficient matching data or coverage for this period." Personal insights and daily retained evidence are described below.
+`automation_too_few_days` for the automation rankings; `phantom_load` reports
+`grid_meter_not_configured`, `grid_meters_multiple`, `grid_floor_hours_missing` or
+`grid_floor_zero`, and `weekend_house` reports `weekend_too_few_days`). Any other empty result, or
+an unknown key, keeps the generic "Insufficient matching data or coverage for this period."
+Personal insights and daily retained evidence are described below.
 
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
@@ -17,6 +20,7 @@ keeps the generic "Insufficient matching data or coverage for this period." Pers
 | `temperature_extremes` | Highest maximum and lowest minimum, with sensor names and local dates | S1 | C/F/K converted to °C; unclassified fallback when no eligible placement selections exist; selected placements replace this mixed card |
 | `indoor_temperature_extremes` | Highest maximum and lowest minimum among explicitly selected indoor sensors, with current rooms and local dates | S1/S5 | No location inference from entity names; selected sensors require valid temperature statistics and extrema dates; historical moves are unverified |
 | `outdoor_temperature_extremes` | Highest maximum and lowest minimum among explicitly selected outdoor sensors | S1/S5 | Same temperature-unit conversion and coverage rules; unknown or excluded sources cannot establish an outdoor reading |
+| `hottest_day` | Local calendar day with the highest mean of hourly outdoor means, averaged across the selected outdoor sensors, paired with that day's recorded state changes when activity is available | S1/S5, plus S3/S12 for the change count | Skipped when no outdoor sensor is selected; never uses coordinates or a weather entity. A sensor's day needs at least 18 hourly means, so partial days do not count. Ties choose the earlier date |
 | `humidity_range` | Lowest minimum and highest maximum from humidity statistics | S1 | A percent-valued sensor needs humidity classification |
 | `co2_peak` | Highest maximum from CO₂ statistics | S1 | A ppm sensor needs CO₂ classification; no health inference |
 | `devices_added` | Retained device entries created in the period | S5 | Ignore placeholder dates in 1970; entity creation churn is not counted; deleted devices may be missing |
@@ -90,10 +94,13 @@ history into an annual estimate. My Wrapped and nightly retention roll-ups are d
 | `automation_cadence` | Highest recorded automation trigger count on a local day | S4/S12 | Cadence does not prove successful completion or reliability |
 | `automation_steadiest` | Automation that triggered on the most days, with its total triggers | S4/S12 | Steady is not reliable: a trigger shows a run, not success. Needs ≥ 7 active days |
 | `automation_noisiest` | Highest mean triggers per active day | S4/S12 | Per *active* day, so one burst can't win. Needs ≥ 7 active days |
+| `automation_streak` | Each automation's longest run of consecutive local days with at least one trigger, with its start and end dates | S4/S12 | A day without a recorded trigger ends the streak, including a day lost to downtime; ties go to the earlier start. Needs a streak of ≥ 7 days |
+| `lights_on_hours` | Recorded `on` hours of `light` entities, summed per current area | S3/S12 | Only verified recording sessions count, so gaps add nothing; two lamps on for an hour count two hours; unassigned and excluded lights are left out; light groups in an area add to their members |
 | `biggest_energy_month` | Largest monthly grid-import delta, or separate labelled meters without Energy preferences | S1/S6 | Missing hours are not extrapolated; incomplete configured groups are omitted |
 | `peak_power` | Per-meter largest hourly power maximum, normalized to W | S1 | Reports the hour; the exact instant is not retained; separate meters' peaks are never summed |
 | `utility_totals` | Configured gas/water meter deltas in a common unit | S1/S6 | Never guesses meter roles from names or combines incompatible units; a missing configured meter suppresses its group |
 | `room_temperature_extremes` | Min/max and local dates for each area's configured temperature sensor | S1/S5 | Uses current area configuration; does not infer indoor/outdoor placement |
+| `heating_cooling_hours` | Hours `climate` entities reported an `hvac_action` of `heating` or `cooling`, summed across thermostats, with a heating/cooling split | S3/S12 | Only that one attribute scalar is selected. Idle, off, fan, drying and unknown actions, a thermostat switched off and recording gaps are excluded. Run time only: no comfort, energy or cost claim. The history fallback reads no attributes, so the card is unavailable there |
 | `areas_created` | Retained area creation dates in the period | S5 | Placeholder dates and excluded areas are omitted; deleted areas may be missing |
 | `home_firsts` | Earliest retained creation date in the period of a device, an integration and an area, each with how many of that kind were added | S5 | Uses the same eligible devices, config entries and areas as `devices_added`, `integrations_added` and `areas_created`: placeholder 1970 dates and excluded items are ignored. Skips when none was added; deleted records may be missing |
 | `recording_time` | Sum of verified recorder sessions, in hours | S3.sessions/S12 | A lower bound on HA running time, not host uptime; crashed sessions and gaps are omitted |
@@ -182,7 +189,8 @@ placement invalidates persisted recap caches, and diagnostics redact selected en
 The catalogue's "most reliable vs most noisy" pair is defined from what the recorder can show.
 Neither traces nor failures are recorded, so no card claims an automation *worked*:
 `automation_steadiest` counts days with a trigger, and `automation_noisiest` the mean triggers per
-active day. Both ignore automations active on fewer than 7 days.
+active day. Both ignore automations active on fewer than 7 days. `automation_streak` is the
+longest unbroken run of trigger days, which also shows a run, not success.
 
 Queries use the recorder's connection and executor, and issue only SELECT statements. The
 integration does not ask for database credentials. SQL aggregation is enabled only for tested

@@ -32,6 +32,8 @@ SAFE_HEADLINES = frozenset(
         "automation_cadence",
         "automation_steadiest",
         "automation_noisiest",
+        "automation_streak",
+        "lights_on_hours",
         "utility_totals",
         "areas_created",
         "home_firsts",
@@ -50,6 +52,8 @@ SAFE_HEADLINES = frozenset(
         "core_version_changes",
         "indoor_temperature_extremes",
         "outdoor_temperature_extremes",
+        "hottest_day",
+        "heating_cooling_hours",
         "my_actions",
         "my_favourite_entity",
         "my_room",
@@ -87,6 +91,7 @@ NAMED_HEADLINES = {
 # Ranking rows without a subject whose labels are names, and what to call them instead.
 NAMED_ROWS = {
     "motion_per_area": "Room",
+    "lights_on_hours": "Room",
     "my_room": "Room",
     "my_zones": "Place",
     "top_consumer": "Device",
@@ -98,6 +103,7 @@ SAFE_ROWS = frozenset(
         "my_weekday",
         "my_phone_activity",
         "core_version_changes",
+        "heating_cooling_hours",
         "home_firsts",
     }
 )

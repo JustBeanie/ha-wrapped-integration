@@ -7,7 +7,7 @@
     },
     "abort": {
       "recorder_not_ready": "The recorder isn't ready yet. Try again once Home Assistant has finished starting.",
-      "single_instance_allowed": "Already configured. Only a single configuration possible."
+      "single_instance_allowed": "Already configured. Only a single configuration is possible."
     }
   },
   "options": {
@@ -23,6 +23,7 @@
           "excluded_entity_patterns": "Entity ID patterns to leave out",
           "rollups": "Keep nightly rollups",
           "auto_generate": "Generate seasonal recaps automatically",
+          "auto_generate_monthly": "Generate a monthly Home Wrapped automatically",
           "indoor_temperature_sensors": "Indoor temperature sensors",
           "outdoor_temperature_sensors": "Outdoor temperature sensors",
           "ai_task_entity": "AI Task entity for narration",
@@ -38,6 +39,7 @@
           "excluded_entity_patterns": "Use * for any characters and ? for one character, for example sensor.phone_*.",
           "rollups": "Keep daily activity, presence and live system observations for future recaps. Off stops collection; saved history stays until you remove the integration.",
           "auto_generate": "Create previews on 1 December and final recaps on 1 January at 00:10 in your home's timezone. Catch up after restart or when enabled. Existing privacy exclusions still apply. Turning this off stops queued automatic work.",
+          "auto_generate_monthly": "Off by default. Create Home Wrapped for the previous month on the 1st of each month at 00:10 in your home's timezone, and catch up after restart or when enabled. Cards without enough data for the month are left out.",
           "indoor_temperature_sensors": "Use sensors that measure indoor air. Home Assistant area assignments provide room names.",
           "outdoor_temperature_sensors": "Use sensors that measure outdoor air. Current placement applies to the recap; sensor moves during the period are not tracked.",
           "ai_task_entity": "Optional. Leave empty to keep recaps fully local. When set, new recaps send a redacted fact sheet to this AI Task entity and store an AI-written version beside the plain one. The status view shows exactly what is sent.",
