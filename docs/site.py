@@ -100,5 +100,5 @@ def on_files(files, config):
         files.append(File.generated(config, slug + ".md", content=page))
     if sections:
         raise ValueError(f"Unassigned guide sections: {list(sections)}")
-    for path in [ROOT / "brand/logo.svg", *(ROOT / "docs/images").glob("*.png")]:
+    for path in [ROOT / "brand/logo.svg", ROOT / "brand/social-preview.png", *(ROOT / "docs/images").glob("*.png")]:
         files.append(File.generated(config, "images/" + path.name, abs_src_path=str(path)))

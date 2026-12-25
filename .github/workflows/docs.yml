@@ -8,6 +8,7 @@ on:
       - "guide/**"
       - "overrides/**"
       - "brand/logo.svg"
+      - "brand/social-preview.png"
       - "mkdocs.yml"
       - "requirements-docs.txt"
       - ".github/workflows/docs.yml"
