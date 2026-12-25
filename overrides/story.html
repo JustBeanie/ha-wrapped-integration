@@ -1,0 +1,126 @@
+{# The sample recap on the home page. All numbers are made up. #}
+{% macro depth(giant="") %}<span class="glow a"></span><span class="glow b"></span><span class="ring"></span>{% if giant %}<span class="giant" aria-hidden="true">{{ giant }}</span>{% endif %}{% endmacro %}
+{% macro note(text, url, label) %}<div class="note rise" style="--d:.66"><p>{{ text }}</p><a href="{{ url | url }}">{{ label }}</a></div>{% endmacro %}
+<section class="deck" id="content" aria-label="Sample recap">
+  <div class="segments" aria-hidden="true"><div class="wrap">{% for _ in range(9) %}<i></i>{% endfor %}</div></div>
+
+  <div class="layer gift coral" data-tone="ink">
+    <div class="surface">
+      {{ depth("2026") }}
+      <div class="wrap face">
+        <div>
+          <p class="headline grand rise" style="--d:.1">Your Home Wrapped</p>
+          <p class="fun rise" style="--d:.3">A year of small moments, recorded by your home.</p>
+        </div>
+        <p class="note rise" style="--d:.45">This is a sample recap with made-up numbers. Keep scrolling to play it.</p>
+      </div>
+      <div class="wrapping">
+        <div class="half left"></div><div class="half right"></div><div class="band"></div>
+        <div class="bow" aria-hidden="true"><svg viewBox="146 52 220 132" fill="none" stroke="#ff6b57" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M250 116 214 172M262 116 298 172"/>
+          <path d="M256 112C222 62 160 66 168 104 174 132 222 124 256 112ZM256 112C290 62 352 66 344 104 338 132 290 124 256 112Z"/>
+          <circle cx="256" cy="112" r="24" fill="#e2473a" stroke="none"/></svg></div>
+        <p class="hint" aria-hidden="true">Scroll to unwrap</p>
+        <div class="lead"><div class="wrap">
+          {{ page.content }}
+          <div class="actions"><a class="button" href="{{ 'start/' | url }}">Install HA Wrapped</a><a href="#guides">Skip to the guides</a></div>
+          <p class="requires">Home Assistant 2026.1 or newer with Recorder enabled</p>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layer sun" data-tone="ink"><div class="surface">
+    {{ depth() }}
+    <div class="wrap face"><div>
+      <h2 class="rise" style="--d:.3">Grid electricity imported</h2>
+      <p class="metric rise" style="--d:.42"><span data-count="4812">4,812</span> <small>kWh</small></p>
+      <div class="bars rise" style="--d:.5" role="img" aria-label="Electricity by month, highest in January and lowest in May">
+        {% for month, value in [("Jan",520),("Feb",470),("Mar",410),("Apr",330),("May",290),("Jun",360),("Jul",455),("Aug",440),("Sep",340),("Oct",330),("Nov",400),("Dec",467)] %}<span><i style="--h:{{ (value / 5.2) | round(1) }}%;--n:{{ loop.index0 }}"></i>{{ month[0] }}</span>{% endfor %}
+      </div>
+      <p class="fun rise" style="--d:.62">About 13 kWh a day.</p>
+    </div>
+    {{ note("Every number is calculated from what your home recorded. Each card says how much of the period it covers, and missing days stay missing.", "history/", "See where the numbers come from") }}
+    </div></div></div>
+
+  <div class="layer grape" data-tone="cream"><div class="surface">
+    {{ depth() }}
+    <div class="wrap face"><div class="dial">
+      <svg class="rise" style="--d:.4" viewBox="8 8 224 224" role="img" aria-label="Activity by hour, busiest at 22:00">
+        {% for r in [22,16,14,12,12,20,38,56,52,40,36,42,48,40,38,42,54,70,82,88,94,98,100,66] %}<line pathLength="1" x1="120" y1="68" x2="120" y2="{{ 64 - r * 0.42 }}" transform="rotate({{ loop.index0 * 15 }} 120 120)" style="--n:{{ loop.index0 }}"/>{% endfor %}
+        <text x="120" y="102" text-anchor="middle">00</text><text x="147" y="124" text-anchor="middle">06</text><text x="120" y="147" text-anchor="middle">12</text><text x="93" y="124" text-anchor="middle">18</text>
+      </svg>
+      <div>
+        <h2 class="rise" style="--d:.35">Your busiest recorded hour: 22:00</h2>
+        <p class="fun rise" style="--d:.55">41K changes at 22:00. A true night shift.</p>
+      </div>
+    </div>
+    {{ note("Flip through with Next, the arrow keys, a tap or a swipe. Press play and the story runs itself.", "stories/", "Learn the story controls") }}
+    </div></div></div>
+
+  <div class="layer lagoon" data-tone="cream"><div class="surface">
+    {{ depth() }}
+    <div class="wrap face"><div>
+      <h2 class="rise" style="--d:.35">Outdoor temperature extremes</h2>
+      <div class="span"><p style="--from:-40vw">Low<b><span data-count="-9">−9</span> °C</b>January 3</p><p style="--from:60vw">High<b><span data-count="36">36</span> °C</b>July 14</p></div>
+    </div>
+    {{ note("Tell HA Wrapped which sensors sit indoors and which sit outdoors, and leave out any entity, room or person you like.", "settings/", "Browse the settings") }}
+    </div></div></div>
+
+  <div class="layer cherry" data-tone="cream"><div class="surface">
+    {{ depth() }}
+    <div class="wrap face"><div>
+      <h2 class="rise" style="--d:.35">Your most-changed lights and switches</h2>
+      <ol class="masks rise" style="--d:.5">
+        {% for name, value in [("Kitchen island","6,204"),("Hallway","5,118"),("Desk lamp","3,870"),("Porch","2,415"),("Reading nook","1,962")] %}<li><b>{{ loop.index }}</b><span style="--n:{{ loop.index0 }}"><s aria-hidden="true">{{ name }}</s><em>Light {{ loop.index }}</em></span><strong>{{ value }}</strong></li>{% endfor %}
+      </ol>
+    </div>
+    {{ note("Share any card as an image or export the story as a video. Names are hidden until you choose to show them.", "stories/", "Share a recap") }}
+    </div></div></div>
+
+  <div class="layer sky" data-tone="cream"><div class="surface">
+    {{ depth("me") }}
+    <div class="wrap face"><div>
+      <h2 class="rise" style="--d:.35">Your typical first action of the day</h2>
+      <p class="metric rise" style="--d:.5">07:30</p>
+      <p class="fun rise" style="--d:.6">My Wrapped tells each person their own story.</p>
+    </div>
+    {{ note("Nobody else reads your My Wrapped. Even administrators can’t, unless that option is turned on.", "privacy/", "Check who sees what") }}
+    </div></div></div>
+
+  <div class="layer lime" data-tone="ink"><div class="surface">
+    {{ depth() }}
+    <div class="wrap face"><div>
+      <h2 class="rise" style="--d:.35">A vacuum’s recorded cleaning area</h2>
+      <p class="metric rise" style="--d:.5"><span data-count="8640">8,640</span> <small>m²</small></p>
+      <p class="fun rise" style="--d:.6">That one belongs on the kitchen tablet.</p>
+    </div>
+    {{ note("Add the Wrapped card to any dashboard. Hide the buttons, turn on autoplay, and it loops all day.", "dashboard/", "Set up the dashboard card") }}
+    </div></div></div>
+
+  <div class="layer sun" data-tone="ink"><div class="surface">
+    {{ depth() }}
+    <div class="wrap face"><div>
+      <p class="kicker rise" style="--d:.35">Your home’s personality is…</p>
+      <div class="veil">
+        <svg class="star" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 4 47 33 76 40 47 47 40 76 33 47 4 40 33 33Z" fill="currentColor"/></svg>
+        <h2 class="grand">Night Shift</h2>
+        <p class="fun">Your home was busiest after dark.</p>
+        <ul class="badges"><li>Tireless Automator</li><li>Spotless Floors</li></ul>
+      </div>
+    </div>
+    {{ note("Your home only earns a personality the data backs up. AI narration is optional and only rewords the cards.", "settings/#ai-narration", "Read about AI narration") }}
+    </div></div></div>
+
+  <div class="layer night" data-tone="cream"><div class="surface">
+    {{ depth() }}
+    <div class="confetti" aria-hidden="true"></div>
+    <div class="wrap face"><div>
+      <h2 class="rise" style="--d:.35">Your home at a glance</h2>
+      <dl class="glance rise" style="--d:.5">
+        {% for name, value in [("Grid electricity","4,812 kWh"),("Busiest hour","22:00"),("Outdoor high","36 °C"),("Top light","6,204"),("Cleaning area","8,640 m²"),("Personality","Night Shift")] %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      </dl>
+    </div>
+    <div class="note rise" style="--d:.66"><p>That was a made-up home. Yours has its own story, and it has been recording it all along.</p><a class="button" href="{{ 'start/' | url }}">Unwrap your own</a></div>
+    </div></div></div>
+</section>
