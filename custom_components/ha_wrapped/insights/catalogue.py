@@ -22,6 +22,8 @@ from .home import (
     _fact as statistic_fact,
     _inventory,
     _plausible,
+    compare,
+    prior_extremes,
 )
 
 
@@ -390,25 +392,38 @@ def utility_totals(ctx: PeriodContext) -> list[Fact]:
             continue
         value = sum(item.total for item in stats)
         if value > 0:
+            fact = statistic_fact(
+                ctx,
+                "utility_totals",
+                value,
+                stats[0].unit,
+                f"Recorded {group} consumption",
+                stats,
+                sources=("S1", "S6"),
+                group=group,
+            )
             facts.append(
-                statistic_fact(
-                    ctx,
-                    "utility_totals",
-                    value,
-                    stats[0].unit,
-                    f"Recorded {group} consumption",
-                    stats,
-                    sources=("S1", "S6"),
-                    group=group,
-                )
+                compare(ctx, fact, stats, lambda prior: (sum(item.total for item in prior), {}))
             )
     return facts
 
 
 def room_temperature_extremes(ctx: PeriodContext) -> list[Fact]:
     """Use only area-configured temperature sensors as room evidence."""
-    return [
-        statistic_fact(
+    facts = []
+    for sid, area in ctx.inputs.area_temperatures.items():
+        item = ctx.inputs.statistics.get(sid)
+        if (
+            item is None
+            or item.kind != "temperature"
+            or item.minimum is None
+            or item.maximum is None
+            or not item.minimum_at
+            or not item.maximum_at
+            or not _plausible(item)
+        ):
+            continue
+        fact = statistic_fact(
             ctx,
             "room_temperature_extremes",
             item.maximum,
@@ -421,15 +436,8 @@ def room_temperature_extremes(ctx: PeriodContext) -> list[Fact]:
             maximum_date=item.maximum_at.astimezone(ctx.period.zone).date().isoformat(),
             method="Current area temperature sensor; indoor/outdoor placement is not inferred.",
         )
-        for sid, area in ctx.inputs.area_temperatures.items()
-        if (item := ctx.inputs.statistics.get(sid)) is not None
-        and item.kind == "temperature"
-        and item.minimum is not None
-        and item.maximum is not None
-        and item.minimum_at
-        and item.maximum_at
-        and _plausible(item)
-    ]
+        facts.append(compare(ctx, fact, [item], prior_extremes))
+    return facts
 
 
 def areas_created(ctx: PeriodContext) -> list[Fact]:

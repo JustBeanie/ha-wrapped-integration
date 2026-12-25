@@ -16,7 +16,7 @@ from custom_components.ha_wrapped.engine.types import (
     Skip,
 )
 
-from .home import HomeInsight, statistics_coverage
+from .home import HomeInsight, compare, statistics_coverage
 
 SATURDAY = 5
 
@@ -367,7 +367,7 @@ def my_longest_away(ctx: PeriodContext) -> list[Fact]:
 def my_steps(ctx: PeriodContext) -> list[Fact]:
     """Report each owned phone/wearable separately; overlapping devices are not summed."""
     return [
-        fact
+        compare(ctx, fact, [item], lambda prior: (prior[0].total, {}))
         for item in ctx.inputs.statistics.values()
         if item.kind == "steps"
         for fact in _fact(

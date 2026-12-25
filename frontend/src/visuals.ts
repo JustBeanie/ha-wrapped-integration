@@ -65,6 +65,26 @@ const valueTable = (
     </table>
   </details>`;
 
+/** The same window a year earlier, only when the server judged the comparison valid. */
+export function yearEarlier(card: StoryCard, language = "en"): string {
+  const fact = card.fact;
+  if (fact?.details.comparison_valid !== true || fact.comparison === null)
+    return "";
+  const unit = displayUnit(card);
+  const prior = `${number(fact.comparison, language)} ${unit}`.trim();
+  const low = fact.details.comparison_minimum;
+  if (typeof low === "number")
+    return `A year earlier: low ${number(low, language)} ${unit}, high ${prior}.`;
+  // A percentage of a temperature means nothing, and nothing can grow from zero.
+  if (unit === "°C" || fact.comparison <= 0) return `A year earlier: ${prior}.`;
+  const change = Math.round((fact.value / fact.comparison - 1) * 100);
+  const words =
+    change === 0
+      ? "about the same"
+      : `${number(Math.abs(change), language)}% ${change < 0 ? "less" : "more"} this time`;
+  return `A year earlier: ${prior}, so ${words}.`;
+}
+
 export function visual(
   card: StoryCard,
   cards: StoryCard[],
