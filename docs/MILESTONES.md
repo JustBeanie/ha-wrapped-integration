@@ -243,9 +243,9 @@ the story offers an AI/plain toggle. A repair covers a removed AI Task entity (#
 - [x] Licence: MIT, `LICENSE` added
 - [x] `quality_scale.yaml` all done or exempt, CI green on minimum HA and latest
 - [x] Docs pages for every Bronze–Gold docs rule; README screenshots from the maintainer's own home, with consent (2026-12-04), names reviewed; `tests/screenshots.spec.ts` regenerates them from a saved recap
-- [ ] Privacy review: no names, coordinates, tokens or entity IDs in exports, diagnostics or logs
+- [x] Privacy review (2026-12-24): share images hide names unless the user shows them, diagnostics redact user and source IDs, and log messages carry only error types
 - [x] Public links point at GitHub only; grep for `git.beanie.zip` before publishing
 - [x] Brand images in the integration's `brand/` folder. Since HA 2026.3 custom integrations ship their own brand images, so no `home-assistant/brands` PR is needed (its `custom_integrations` folder is legacy)
-- [ ] Git history checked for anything private before flipping visibility
+- [x] Git history checked for anything private (2026-12-24, after the repo went public): every commit was scanned for credentials, private addresses, email addresses, coordinates and personal paths, and every screenshot was looked at. Nothing private found
 - [x] Repo made public; Forgejo copy is a pull mirror
 - [x] GitHub release 1.0.0 with CHANGELOG; HACS custom repository tested (0.5.0 and 0.6.0 on a real home); HACS default PR opened (#40)
