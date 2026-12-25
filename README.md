@@ -97,8 +97,8 @@ your Companion app's existing delivery setup and contain a generic message and a
 
 ## Roadmap
 
-1.2 is out, with a faster startup, new insights and story touches, and a place in the HACS
-default list.
+1.3 is out: New Year recaps recover on their own, stories play smoothly in busy homes, and
+year-over-year comparisons are fairer.
 
 Still open from earlier milestones: a Companion app check
 ([#20](https://github.com/JustBeanie/ha-wrapped-integration/issues/20)). Everything built so far is

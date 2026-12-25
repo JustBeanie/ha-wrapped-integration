@@ -2,8 +2,8 @@
 
 Each milestone has an exit check and a matching [GitHub milestone](https://github.com/JustBeanie/ha-wrapped-integration/milestones) with its issues. The spec is in [SPEC.md](SPEC.md).
 
-**Where it's at (2026-12-22):** 1.2.0 is out and in the HACS default list. The next release makes
-the automatic New Year recaps recover on their own and fixes playback in busy homes. M0–M6 are
+**Where it's at (2026-12-22):** 1.3.0 makes the automatic New Year recaps recover on their own and
+fixes playback in busy homes. 1.2.0 put HA Wrapped in the HACS default list. M0–M6 are
 built; one check stays open on real hardware: the Companion app pass (#20, M3).
 
 **Standing rule from M1 on:** every merge keeps the integration at **Platinum** on Home Assistant's

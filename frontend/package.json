@@ -1,7 +1,7 @@
 {
   "name": "ha-wrapped-frontend",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "description": "Sidebar panel and dashboard card for HA Wrapped, built into one bundle.",
   "license": "MIT",

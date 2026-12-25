@@ -6,7 +6,10 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
-Gets New Year recaps through reliably: failed and hidden ones are made again on their own.
+## [1.3.0] - 2026-12-24
+
+Gets New Year recaps through reliably: failed and hidden ones are made again on their own. More
+cards are compared with last year, and full-year data ranks higher.
 
 ### Added
 
@@ -314,7 +317,8 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/JustBeanie/ha-wrapped-integration/releases/tag/v1.0.0
