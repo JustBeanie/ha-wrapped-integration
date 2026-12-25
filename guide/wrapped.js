@@ -13,10 +13,14 @@ for (const code of document.querySelectorAll("pre code")) {
     try {
       await navigator.clipboard.writeText(code.textContent);
       button.textContent = "Copied";
+      button.classList.add("copied");
     } catch {
       button.textContent = "Select code to copy";
     }
-    setTimeout(() => { button.textContent = "Copy"; }, 2500);
+    setTimeout(() => {
+      button.textContent = "Copy";
+      button.classList.remove("copied");
+    }, 2500);
   };
   code.before(button);
 }
