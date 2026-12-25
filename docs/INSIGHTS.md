@@ -14,7 +14,7 @@ Personal insights and daily retained evidence are described below.
 
 | Insight ID | Calculation | Sources | Limits |
 | --- | --- | --- | --- |
-| `energy_totals` | Differences in HA's normalised cumulative sum, in kWh; grid import/export and solar use configured meter groups. Configured groups are also compared with the same local window one year earlier (see [Year-over-year energy](#year-over-year-energy)) | S1, S6 when configured | Without Energy preferences, each energy meter gets its own labelled fact; meters are never added together into a guessed household total, and per-meter facts are not compared |
+| `energy_totals` | Differences in HA's normalised cumulative sum, in kWh; grid import/export and solar use configured meter groups. Configured groups are also compared with the same local window one year earlier (see [Year-over-year comparisons](#year-over-year-comparisons)) | S1, S6 when configured | Without Energy preferences, each energy meter gets its own labelled fact; meters are never added together into a guessed household total, and per-meter facts are not compared |
 | `self_sufficiency` | `100 × (consumption − grid import) / consumption`, where consumption is import + solar + battery discharge − export − battery charge | S1, S6 | Requires complete configured flows, positive consumption and matching observed windows on every input; reports energy covered without grid imports during this period, without tracing the original source of stored charge |
 | `top_consumer` | Highest recorded kWh among configured individual-device meters; includes the top five. A meter measured inside another (Energy dashboard `included_in_stat`, such as a PC behind a UPS) is subtracted from its parent, and a parent with nothing left over is not ranked | S1, S6 | Wh/kWh/MWh are normalised; unconfigured devices are not guessed |
 | `temperature_extremes` | Highest maximum and lowest minimum, with sensor names and local dates | S1 | C/F/K converted to °C; unclassified fallback when no eligible placement selections exist; selected placements replace this mixed card |
@@ -43,31 +43,44 @@ inventory limitation; ranking treats this as uncertain evidence.
 
 Energy facts also include measured monthly totals for the M3 bar chart and exact-value table.
 The ranker scores magnitude and coverage, penalises repeated categories and subjects, and pins an
-available energy total. Ties use a stable hash seeded by period and scope. It selects at most
+available energy total. Statistics weigh in at their measured hourly coverage. Sources that can't
+count missing hours weigh between 0.25 and 0.5, by how much of the period their observed window
+spans, so a few retained weeks rank below a full year. A valid year-over-year comparison
+multiplies the score by 1.25. Ties use a stable hash seeded by period and scope. It selects at most
 14 insight cards; fewer available facts produce a shorter story. No facts produces a clear empty
 state. The story has an intro, ranked insights, a supported archetype when available, a summary
 and an outro. The archetype rules are listed below.
 
-### Year-over-year energy
+### Year-over-year comparisons
 
-For each configured grid import, export and solar group, S1 also reduces the same meters over
-the matching window one year earlier, shifted on the home's local calendar (29 February maps to
-28 February). It reads only those configured meters, with the same weekly chunks, per-read
-execution budget and month checkpoints as the current period, so the extra recorder work is
-bounded by the handful of configured meters rather than every statistic.
+S1 also reduces the sources below over the matching window one year earlier, shifted on the
+home's local calendar (29 February maps to 28 February):
+
+| Card | What is compared |
+| --- | --- |
+| `energy_totals` | Each configured grid import, export and solar group's total |
+| `utility_totals` | Each configured gas and water group's total |
+| `room_temperature_extremes`, `indoor_temperature_extremes`, `outdoor_temperature_extremes` | The same sensors' high, with their low in `details.comparison_minimum` |
+| `hottest_day` | The hottest daily mean across the same outdoor sensors, dated in `details.comparison_date` |
+| `my_steps` | The same step counter's total |
+
+Only those sources are read, with the same weekly chunks, per-read execution budget and month
+checkpoints as the current period, so the extra recorder work doesn't grow with every statistic
+in the home. `temperature_extremes`, the mixed card used when no sensors are placed, isn't
+compared: it would need every temperature sensor in the home read twice.
 
 An unfinished period (a December preview, or the current month) is compared only up to its
 last complete hour, and the earlier window stops at the same point on the calendar, so both
 sides cover the same span. A window ending on 29 February takes the same number of hours a
 year earlier. Coverage is judged on these compared windows.
 
-`comparison` holds the prior window's kWh and `details.comparison_valid` is `true` only when every
-meter in the group has prior-year statistics and both compared windows reach at least 90% hourly
-coverage
-(the same threshold the archetypes use). The fact then also carries `comparison_period` and
+`comparison` holds the prior window's value in the fact's own unit, and
+`details.comparison_valid` is `true` only when every source behind the fact has prior-year
+statistics and both compared windows reach at least 90% hourly coverage (the same threshold the archetypes use). The fact then also carries `comparison_period` and
 `comparison_coverage`. Otherwise `comparison` stays `null`, `comparison_valid` is `false` and
-`comparison_reason` says why: no statistics for every meter last year, or coverage below 90% in
-either window. Missing prior-year meters are also listed under `unavailable` as `S1.prior_year`.
+`comparison_reason` says why: no statistics for every source last year, coverage below 90% in
+either window, or prior readings that are physically implausible. The card shows that reason.
+Missing prior-year sources are also listed under `unavailable` as `S1.prior_year`.
 The current-year total is still shown; nothing is estimated or extrapolated. Energy Saver is
 awarded only from a valid grid-import comparison of at least 28 days where import per hour is at
 least 1% lower.

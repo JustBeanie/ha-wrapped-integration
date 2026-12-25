@@ -3,6 +3,13 @@
 </p>
 
 <p align="center">
+  <a href="https://justbeanie.github.io/ha-wrapped-integration/"><strong>Documentation</strong></a> ·
+  <a href="docs/USER-GUIDE.md#installation">Installation</a> ·
+  <a href="docs/USER-GUIDE.md#who-sees-what">Privacy</a> ·
+  <a href="docs/USER-GUIDE.md#troubleshooting">Troubleshooting</a>
+</p>
+
+<p align="center">
   <a href="https://www.buymeacoffee.com/JustBeanie"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" width="180" align="middle"></a>
   <a href="https://github.com/JustBeanie/chill-foss/blob/main/CHILL.md"><img src="docs/chill-button.svg" alt="Keep it chill: the Low-Cortisol Project Standard" width="180" align="middle"></a>
 </p>

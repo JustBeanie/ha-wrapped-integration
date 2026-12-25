@@ -15,9 +15,15 @@ Gets New Year recaps through reliably: failed and hidden ones are made again on 
 - A recap made before its period ended says so, and tells you when the final one is due.
 - The personality and closing cards have their own **Share this card** button.
 - **Generation status** shows why an automatic recap is missing.
+- Gas, water, room and placed temperature, hottest day and step cards are compared with the same
+  period a year earlier, when both years have at least 90% of their hours recorded.
+- Cards show the year-earlier figure, including the energy comparison that was worked out but never
+  shown. When there's no comparison, the card says why.
 
 ### Changed
 
+- Cards built on a full year of data rank above ones that only saw a few weeks, and a card with a
+  valid year-over-year comparison ranks a little higher.
 - Automatic recaps that fail are tried again every night. A recap hidden by a privacy, source or
   ownership change is made again about a minute after the last change. One you stop stays stopped
   until Home Assistant restarts.

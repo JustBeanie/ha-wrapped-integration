@@ -1,0 +1,29 @@
+site_name: HA Wrapped
+site_url: https://justbeanie.github.io/ha-wrapped-integration/
+site_description: Turn Home Assistant history into a recap for your household or just for you.
+repo_url: https://github.com/JustBeanie/ha-wrapped-integration
+strict: true
+docs_dir: guide
+theme:
+  name: null
+  custom_dir: overrides
+  static_templates: []
+plugins:
+  - search
+hooks:
+  - docs/site.py
+markdown_extensions:
+  - tables
+  - fenced_code
+  - toc:
+      toc_depth: 3
+nav:
+  - Overview: index.md
+  - Get started: start.md
+  - Play and share: stories.md
+  - Dashboard card: dashboard.md
+  - Privacy and sources: privacy.md
+  - Settings and schedules: settings.md
+  - History and coverage: history.md
+  - Entities and actions: actions.md
+  - Troubleshooting: help.md
