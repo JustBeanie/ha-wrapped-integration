@@ -6,7 +6,7 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-12-22
+## [1.3.0] - 2026-12-24
 
 Gets New Year recaps through reliably: failed and hidden ones are made again on their own. More
 cards are compared with last year, and full-year data ranks higher.
