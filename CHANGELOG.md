@@ -8,7 +8,8 @@ All notable changes to HA Wrapped. The format follows
 
 ## [1.3.0] - 2026-12-22
 
-Gets New Year recaps through reliably: failed and hidden ones are made again on their own.
+Gets New Year recaps through reliably: failed and hidden ones are made again on their own. More
+cards are compared with last year, and full-year data ranks higher.
 
 ### Added
 
