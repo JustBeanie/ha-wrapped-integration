@@ -32,8 +32,8 @@ BATCH_SIZE = 32
 CHUNK_DAYS = 7
 BATTERY_RISE = 40
 CUMULATIVE = frozenset({"energy", "steps", "volume", "area", "vacuum_area"})
-# Energy groups compared with the same window a year earlier (`energy_totals`).
-COMPARED_GROUPS = ("import", "export", "solar")
+# Configured meters compared with the same window a year earlier.
+COMPARED_GROUPS = ("import", "export", "solar", "gas", "water")
 FEBRUARY, LEAP_DAY = 2, 29
 CANONICAL_UNITS = {"energy": "kWh", "temperature": "°C", "power": "W", "volume": "m³", "area": "m²"}
 
@@ -216,25 +216,27 @@ class StatisticsProvider:
         await self._collect_prior(ctx, fingerprints)
 
     async def _collect_prior(self, ctx: PeriodContext, fingerprints: dict[str, object]) -> None:
-        """Reduce only configured grid/solar meters over the same span a year earlier.
+        """Reduce only the sources of compared cards over the same span a year earlier.
 
-        The same chunked, budgeted reads and checkpoints as the current period are used,
-        so the extra cost is bounded by a handful of meters rather than every statistic.
+        Home reads configured meters plus the selected and per-area temperature sensors; My
+        Wrapped reads the user's own step counters. The same chunked, budgeted reads and
+        checkpoints as the current period are used, so the extra cost is bounded by those
+        sources rather than every statistic.
         """
-        ids = sorted(
-            {
-                sid
-                for group in COMPARED_GROUPS
-                for sid in ctx.inputs.energy.get(group, ())
-                if sid in ctx.inputs.statistics
-            }
-        )
-        if ctx.scope != "home" or not ids:
+        if ctx.scope == "home":
+            wanted = {sid for group in COMPARED_GROUPS for sid in ctx.inputs.energy.get(group, ())}
+            wanted |= {*ctx.inputs.temperature_places, *ctx.inputs.area_temperatures}
+        else:
+            wanted = {sid for sid, item in ctx.inputs.statistics.items() if item.kind == "steps"}
+        ids = sorted(wanted & ctx.inputs.statistics.keys())
+        if not ids:
             return
         compared, earlier = comparison_windows(ctx.period, dt_util.utcnow())
         if earlier.end <= earlier.start:
             return
-        prior = PeriodContext(earlier, Inputs(), ctx.scope, ctx.user_id)
+        # Placement decides whether outdoor daily means are kept, as in the current period.
+        inputs = Inputs(temperature_places=ctx.inputs.temperature_places)
+        prior = PeriodContext(earlier, inputs, ctx.scope, ctx.user_id)
         current = ctx.inputs.statistics
         selected = {
             sid: Statistic(sid, current[sid].name, current[sid].unit, current[sid].kind)
@@ -247,8 +249,8 @@ class StatisticsProvider:
         ctx.inputs.unavailable.update(prior.inputs.unavailable)
         if len(ctx.inputs.prior_statistics) < len(ids):
             ctx.inputs.unavailable["S1.prior_year"] = (
-                "Some configured energy meters have no statistics for the same window a year "
-                "earlier, so their totals are not compared year over year."
+                "Some meters or sensors have no statistics for the same window a year earlier, "
+                "so their cards are not compared year over year."
             )
 
     async def _collect(

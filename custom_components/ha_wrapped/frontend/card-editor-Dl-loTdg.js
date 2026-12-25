@@ -1,4 +1,4 @@
-import { d as e, f as t, m as n, p as r, u as i } from "./core-FFnwA-Y2.js";
+import { d as e, f as t, m as n, p as r, u as i } from "./core-C9depG83.js";
 // src/card-editor.ts
 var a = class extends e {
 	constructor(...e) {

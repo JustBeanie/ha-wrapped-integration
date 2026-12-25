@@ -54,7 +54,10 @@ const cards: StoryCard[] = [
     visual: "big_number",
     headline: "Electricity from the grid",
     fun: "About 13 kWh a day.",
-    fact: fact("energy_totals", 4812, "kWh"),
+    fact: {
+      ...fact("energy_totals", 4812, "kWh", { comparison_valid: true }),
+      comparison: 5200,
+    },
   },
   {
     id: "top",

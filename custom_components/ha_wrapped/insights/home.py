@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 import math
 from typing import Any, cast
@@ -21,6 +21,11 @@ from custom_components.ha_wrapped.engine.types import (
 )
 
 PLACEHOLDER_YEAR = 1970
+
+# Sources that can't count missing hours are trusted between these two weights, by how much
+# of the period they span: a few retained weeks rank below statistics for the whole year.
+UNKNOWN_CONFIDENCE = (0.25, 0.5)
+COMPARISON_WEIGHT = 1.25
 
 ENERGY_FACTORS = {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}
 # Physical limits for indoor/outdoor sensors. A reading outside them is a glitch (a CO2
@@ -127,14 +132,69 @@ def _hours(period: Period) -> float:
     return round((period.end - period.start).total_seconds() / 3600, 6)
 
 
-def energy_totals(ctx: PeriodContext) -> list[Fact]:
-    """Compute grid/solar totals, or label individual meters without preferences.
+def compare(
+    ctx: PeriodContext,
+    fact: Fact,
+    stats: list[Statistic],
+    measure: Callable[[list[Statistic]], tuple[float, dict[str, Any]] | None],
+) -> Fact:
+    """Set a fact against the same window one year earlier, or say why it can't be.
 
-    A configured group is compared with the same window one year earlier only when every
-    meter has prior-year statistics and both windows reach the comparison coverage.
+    Every statistic behind the fact needs prior-year data, and both windows must reach the
+    comparison coverage. `measure` reduces the prior statistics as the fact did its own.
     """
-    facts = []
     prior_period = ctx.inputs.prior_period
+    prior = [
+        ctx.inputs.prior_statistics[item.statistic_id]
+        for item in stats
+        if item.statistic_id in ctx.inputs.prior_statistics
+    ]
+    details = {**fact.details, "comparison_valid": False}
+    if prior_period is None or not stats or len(prior) != len(stats):
+        details["comparison_reason"] = (
+            "No statistics for every source in the same window a year earlier."
+        )
+        return replace(fact, details=details)
+    compared = ctx.inputs.compared_period or ctx.period
+    prior_coverage = (
+        statistics_coverage(PeriodContext(prior_period, ctx.inputs), prior).fraction or 0.0
+    )
+    current_coverage = (
+        statistics_coverage(PeriodContext(compared, ctx.inputs), stats).fraction or 0.0
+    )
+    details["comparison_period"] = prior_period.as_dict()
+    details["comparison_coverage"] = round(prior_coverage, 6)
+    if min(current_coverage, prior_coverage) < MIN_COMPARISON_COVERAGE:
+        details["comparison_reason"] = (
+            "This period or the same one a year earlier has less than "
+            f"{MIN_COMPARISON_COVERAGE:.0%} statistics coverage."
+        )
+        return replace(fact, details=details)
+    if (measured := measure(prior)) is None:
+        details["comparison_reason"] = "The readings a year earlier can't be used."
+        return replace(fact, details=details)
+    value, extra = measured
+    details.update(
+        extra,
+        comparison_valid=True,
+        compared_hours=_hours(compared),
+        comparison_hours=_hours(prior_period),
+    )
+    return replace(fact, details=details, comparison=round(value, 6))
+
+
+def prior_extremes(prior: list[Statistic]) -> tuple[float, dict[str, Any]] | None:
+    """Highest and lowest prior-year readings in °C; one implausible sensor voids both."""
+    if not all(_plausible(item) for item in prior):
+        return None
+    high = max(_celsius(cast(float, item.maximum), item.unit) for item in prior)
+    low = min(_celsius(cast(float, item.minimum), item.unit) for item in prior)
+    return high, {"comparison_minimum": round(low, 6)}
+
+
+def energy_totals(ctx: PeriodContext) -> list[Fact]:
+    """Compute grid/solar totals, or label individual meters without preferences."""
+    facts = []
     for group, label in (
         ("import", "Grid electricity imported"),
         ("export", "Electricity exported"),
@@ -148,55 +208,11 @@ def energy_totals(ctx: PeriodContext) -> list[Fact]:
                 "kWh",
                 label,
                 stats,
+                sources=("S1", "S6"),
                 group=group,
                 monthly=_monthly(stats),
             )
-            prior = [
-                ctx.inputs.prior_statistics[item.statistic_id]
-                for item in stats
-                if item.statistic_id in ctx.inputs.prior_statistics
-            ]
-            comparison: float | None = None
-            details = {**fact.details, "comparison_valid": False}
-            if prior_period is None or len(prior) != len(stats):
-                details["comparison_reason"] = (
-                    "No statistics for every meter in the same window a year earlier."
-                )
-            else:
-                prior_coverage = statistics_coverage(
-                    PeriodContext(prior_period, ctx.inputs), prior
-                ).fraction
-                current_coverage = statistics_coverage(
-                    PeriodContext(ctx.inputs.compared_period or ctx.period, ctx.inputs), stats
-                ).fraction
-                details["comparison_period"] = prior_period.as_dict()
-                details["comparison_coverage"] = round(prior_coverage or 0.0, 6)
-                if (current_coverage or 0.0) < MIN_COMPARISON_COVERAGE or (
-                    prior_coverage or 0.0
-                ) < MIN_COMPARISON_COVERAGE:
-                    details["comparison_reason"] = (
-                        "This period or the same one a year earlier has less than "
-                        f"{MIN_COMPARISON_COVERAGE:.0%} statistics coverage."
-                    )
-                else:
-                    comparison = round(_kwh(prior), 6)
-                    details["comparison_valid"] = True
-                    details["compared_hours"] = _hours(ctx.inputs.compared_period or ctx.period)
-                    details["comparison_hours"] = _hours(prior_period)
-            facts.append(
-                Fact(
-                    fact.insight_id,
-                    fact.value,
-                    fact.unit,
-                    fact.subject,
-                    fact.label,
-                    fact.period,
-                    ("S1", "S6"),
-                    fact.coverage,
-                    details,
-                    comparison,
-                )
-            )
+            facts.append(compare(ctx, fact, stats, lambda prior: (_kwh(prior), {})))
     if not ctx.inputs.energy:
         facts.extend(
             _fact(
@@ -456,6 +472,20 @@ def backups_taken(ctx: PeriodContext) -> list[Fact]:
     return _inventory(ctx, "backups_taken", ctx.inputs.backups, "Retained backups taken", "S8")
 
 
+def _confidence(fact: Fact) -> float:
+    """Use measured coverage, or a lower weight by observed span when hours aren't counted."""
+    coverage = fact.coverage
+    if coverage.fraction is not None:
+        return coverage.fraction
+    low, high = UNKNOWN_CONFIDENCE
+    if coverage.start is None or coverage.end is None:
+        return low
+    period = fact.period
+    observed = min(coverage.end, period.end) - max(coverage.start, period.start)
+    share = observed / (period.end - period.start)
+    return low + (high - low) * min(1.0, max(0.0, share))
+
+
 @dataclass(frozen=True, slots=True)
 class HomeInsight:
     """An insight plugin with pure computation and deterministic template rendering."""
@@ -472,9 +502,9 @@ class HomeInsight:
         return self.build(ctx)
 
     def score(self, fact: Fact, ctx: PeriodContext) -> float:
-        """Combine magnitude with confidence, without inventing baseline comparisons."""
-        confidence = fact.coverage.fraction if fact.coverage.fraction is not None else 0.5
-        return min(1.0, math.log1p(abs(fact.value)) / 10) * confidence
+        """Combine magnitude with confidence, and favor a valid year-over-year comparison."""
+        weight = COMPARISON_WEIGHT if fact.details.get("comparison_valid") is True else 1.0
+        return min(1.0, math.log1p(abs(fact.value)) / 10) * _confidence(fact) * weight
 
     def render(self, fact: Fact) -> dict[str, Any]:
         """Render a fact into copy plus a visual that the story player can consume."""

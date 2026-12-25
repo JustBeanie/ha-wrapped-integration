@@ -140,8 +140,8 @@ class Inputs:
     capabilities: set[Capability] = field(default_factory=set)
     statistics: dict[str, Statistic] = field(default_factory=dict)
     energy: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    # Configured grid/solar meters reduced over the same window one year earlier, for the
-    # year-over-year comparison on `energy_totals`. Empty when that window has no data.
+    # Configured meters, placed or per-area temperature sensors and owned step counters,
+    # reduced over the same window one year earlier. Empty when that window has no data.
     prior_period: Period | None = None
     # The part of this window that `prior_period` mirrors: an unfinished period stops at
     # its last complete hour. None means the whole period.

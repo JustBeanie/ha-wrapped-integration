@@ -8,7 +8,7 @@ import {
 import { keyed } from "lit/directives/keyed.js";
 import { storyStyles } from "./story-styles.js";
 import type { WrappedStoryControls } from "./story-controls.js";
-import { displayUnit, displayValue, visual } from "./visuals.js";
+import { displayUnit, displayValue, visual, yearEarlier } from "./visuals.js";
 import type { SaveToMedia, StoryCard } from "./types.js";
 import {
   archetypeKicker,
@@ -717,6 +717,7 @@ export class WrappedStory extends LitElement {
     const kicker =
       card.visual === "archetype" ? archetypeKicker(this.cards) : "";
     const giant = introYear(card);
+    const earlier = yearEarlier(card, this.language);
     const colors = worldOf(card);
     return html`<article
       style=${styleMap({
@@ -756,9 +757,11 @@ export class WrappedStory extends LitElement {
       <h2>${card.headline}</h2>
       ${this._guessing(card)
         ? this._guessPanel(card)
-        : visual(card, this.cards, this.language, (id) => {
+        : html`${visual(card, this.cards, this.language, (id) => {
             this._go(this.cards.findIndex((item) => item.id === id));
-          })}
+          })}${earlier
+            ? html`<p class="detail year-earlier">${earlier}</p>`
+            : nothing}`}
       ${this._guessResult(card)}
       ${card.fun && !card.narrated
         ? html`<p class="fun">${card.fun}</p>`
@@ -791,6 +794,10 @@ export class WrappedStory extends LitElement {
             ${card.fact.coverage.note}
             ${typeof card.fact.details.method === "string"
               ? html`<br />${card.fact.details.method}`
+              : nothing}
+            ${typeof card.fact.details.comparison_reason === "string"
+              ? html`<br />Not compared with a year earlier:
+                  ${card.fact.details.comparison_reason}`
               : nothing}
           </footer>`
         : nothing}
