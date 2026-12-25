@@ -1,0 +1,157 @@
+/* The home page story: a wrapped house, then recap cards that stack as you scroll.
+   Every card reads --p (0 to 1 while it arrives), --q (0 to 1 while it plays) and
+   --out (0 to 1 while the next card covers it). Without script, or with reduced
+   motion, the defaults below show each card finished and in normal page order. */
+.home header{position:absolute;inset:0 0 auto;z-index:30;border:0;color:var(--cream)}
+.home .skip{z-index:31;color:var(--text)}
+.home #find,.home #menu{background:var(--ink);border:1px solid #fff6e966}
+.home #menu{border-radius:8px;padding:7px 11px}
+.home kbd{border-color:#fff6e966}
+.home .brand{margin-right:14px}
+.home .bar nav{margin-right:auto}
+.home #mobile{background:var(--paper);color:var(--text);border-radius:16px;padding:10px 20px}
+
+.layer{position:relative}
+.deck{--p:1;--q:1;--out:0;--u:0;position:relative;background:#0c1528;overflow-x:clip}
+.surface{position:relative;isolation:isolate;overflow:hidden;background:var(--bg);color:var(--fg)}
+.layer .surface{min-height:100vh;min-height:100lvh;display:grid;align-items:center;padding:88px 0}
+.face{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:end}
+.surface h2,.headline{font-size:clamp(32px,4.8vw,68px);line-height:1.05;font-weight:900;letter-spacing:-.025em;max-width:16ch;margin:0 0 26px;text-wrap:balance}
+.surface .grand{font-size:clamp(52px,9.5vw,144px);line-height:.96;max-width:9ch}
+.metric{font-size:clamp(64px,11vw,164px);line-height:1;font-weight:900;letter-spacing:-.045em;margin:0 0 14px;font-variant-numeric:tabular-nums}
+.metric small{font-size:.3em;font-weight:700;letter-spacing:0}
+.fun{font-size:clamp(18px,1.9vw,26px);line-height:1.35;font-weight:700;margin:0;max-width:34ch;text-wrap:pretty}
+.note{font-size:17px;max-width:34ch;padding-top:20px;border-top:2px solid currentColor}
+.note p{margin:0 0 14px}
+.note a:not(.button){font-weight:700;display:inline-block;padding:10px 0}
+.surface a:hover{text-decoration-color:currentColor}
+.surface :focus-visible{outline-color:currentColor}
+
+/* Depth: glow, ring and outlined type sit behind the words and move at their own speed. */
+.glow,.ring,.giant{position:absolute;z-index:-1;pointer-events:none}
+.glow{width:min(70%,900px);aspect-ratio:1;border-radius:50%;filter:blur(64px);opacity:.42}
+/* Softer behind cream text, and behind ink on coral, to keep small text at AA contrast. */
+[data-tone=cream] .glow{opacity:.29}
+.coral .glow.b{opacity:.24}
+.glow.a{background:var(--glow-a);top:-34%;right:-16%}
+.glow.b{background:var(--glow-b);bottom:-42%;left:-18%}
+.ring{width:min(58vw,820px);aspect-ratio:1;border:clamp(20px,4vw,60px) solid var(--ring);border-left-color:transparent;border-radius:50%;right:-12vw;bottom:-24vh;transform:translateY(calc((1 - var(--p))*46vh)) rotate(calc((var(--p) + var(--q))*70deg))}
+.layer:nth-of-type(even) .ring{right:auto;left:-16vw;bottom:auto;top:-22vh}
+.giant{right:-.04em;bottom:-.17em;font-size:min(44vw,86vh);font-weight:900;line-height:1;letter-spacing:-.06em;color:transparent;-webkit-text-stroke:2px var(--ring);user-select:none;transform:translateY(calc((1 - var(--p))*62vh - var(--q)*5vh))}
+
+/* Parts of a card arrive in turn. --d is where in the arrival a part starts. */
+.rise{--t:clamp(0,(var(--p) - var(--d,.5))*3.4,1);opacity:var(--t);transform:translateY(calc((1 - var(--t))*72px))}
+
+.live .layer{position:sticky;top:var(--top,0)}
+.live .layer + .layer{margin-top:62vh}
+.live .gift + .layer{margin-top:125vh}
+.live .layer .surface{
+  border-radius:clamp(24px,3vw,44px);transform-origin:50% 0;
+  transform:translateY(calc(var(--out)*3vh)) scale(calc(1 - var(--out)*.09)) rotate(calc((1 - var(--p))*2.2deg));
+}
+.live .layer .surface::after{content:"";position:absolute;inset:0;background:#0c1528;opacity:calc(var(--out)*.62);pointer-events:none}
+.live .layer.on .glow.a{animation:drift-a 16s ease-in-out infinite alternate}
+.live .layer.on .glow.b{animation:drift-b 19s ease-in-out infinite alternate}
+@keyframes drift-a{to{transform:translate(-22%,18%) scale(1.15)}}
+@keyframes drift-b{to{transform:translate(20%,-14%) scale(.9)}}
+
+/* Progress, one segment per card like the player. */
+.segments{display:none}
+.live .segments{display:block;position:sticky;top:18px;height:0;z-index:20;color:var(--tone,var(--cream));opacity:var(--shown,0);transition:opacity .25s,color .25s;pointer-events:none}
+.segments div{display:flex;gap:5px}
+.segments i{flex:1;height:5px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,currentColor 28%,transparent)}
+.segments i::after{content:"";display:block;height:100%;background:currentColor;transform-origin:0 0;transform:scaleX(var(--f,0))}
+
+/* The gift: paper in two halves, a ribbon and a bow. --u unties it. */
+/* Keeps the ribbon between the headline and the search button at every width. */
+.gift{--x:calc(50% + min(45.5%,600px) - 260px);--y:83%;--band:clamp(46px,5.4vw,88px)}
+.wrapping{position:absolute;inset:0;z-index:2;overflow:hidden;color:var(--cream)}
+.live .gift .surface{border-radius:calc(min(1,var(--u)*3)*clamp(24px,3vw,44px))}
+.half{position:absolute;inset-block:0;background-color:var(--ink);--open:clamp(0,(var(--u) - .34)*1.62,1);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23293a5e' stroke-width='3' stroke-linejoin='round'%3E%3Cpath d='M26 62 54 38 82 62V94H26ZM54 38V94M26 74H82'/%3E%3Cpath d='M138 110Q142 130 162 134 142 138 138 158 134 138 114 134 134 130 138 110Z'/%3E%3C/svg%3E")}
+.half.left{left:0;width:var(--x);background-position:right top;transform:translateX(calc(var(--open)*-104%)) rotate(calc(var(--open)*-5deg))}
+.half.right{left:var(--x);right:0;transform:translateX(calc(var(--open)*112%)) rotate(calc(var(--open)*5deg))}
+.half::after{content:"";position:absolute;inset-inline:0;top:calc(var(--y) - var(--band)/2);height:var(--band);background:var(--ribbon)}
+.band{position:absolute;left:calc(var(--x) - var(--band)/2);top:-6%;width:var(--band);height:112%;background:var(--ribbon);transform:translateY(calc(clamp(0,(var(--u) - .12)*3.2,1)*-108%))}
+.bow{position:absolute;left:var(--x);top:var(--y);width:clamp(150px,25vw,390px);--loose:clamp(0,var(--u)*2.6,1);
+  transform:translate(-50%,-62%) translateY(calc(var(--loose)*var(--loose)*70vh)) rotate(calc(var(--loose)*38deg)) scale(calc(1 + var(--loose)*.25))}
+.bow svg{display:block;width:100%;overflow:visible}
+.lead{position:absolute;z-index:3;inset:0;display:grid;align-content:center;padding:80px 0 21vh;color:var(--cream);pointer-events:none;
+  opacity:calc(1 - clamp(0,(var(--u) - .16)*4,1));transform:translateX(calc(clamp(0,(var(--u) - .16)*2.4,1)*-18vw))}
+.lead .wrap>*{max-width:min(62vw,820px)}
+.lead a{pointer-events:auto}
+.untied .lead a{pointer-events:none}
+.lead h1{font-size:clamp(42px,6.7vw,104px);line-height:.98;letter-spacing:-.045em;font-weight:900}
+.lead h1 em{font-style:normal;display:block;color:var(--ribbon)}
+.lead .wrap>p{font-size:clamp(17px,1.45vw,21px);max-width:min(58vw,48ch);margin:24px 0 28px}
+.lead .wrap>.requires{font-size:14px;margin:16px 0 0}
+.hint{display:none}
+.live .hint{display:block;position:absolute;z-index:3;left:4.5%;top:var(--y);transform:translateY(-50%);margin:0;font-weight:800;color:var(--ink);opacity:calc(1 - var(--u)*8)}
+
+/* Charts draw themselves while their card is on top. */
+.bars{display:flex;gap:clamp(4px,.8vw,12px);height:clamp(150px,30vh,300px);margin:0 0 24px;max-width:720px}
+.bars span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:12px;font-weight:700}
+.bars i{display:block;height:var(--h);background:currentColor;border-radius:8px 8px 3px 3px;margin-bottom:7px;transform-origin:bottom;transform:scaleY(clamp(.02,(var(--q) - var(--n)*.045)*2.6,1))}
+.dial{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:5%;align-items:center}
+.dial svg{width:100%;max-height:68vh;overflow:visible}
+.dial line{stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:calc(1 - clamp(.06,(var(--q) - var(--n)*.028)*3.4,1))}
+.dial h2{font-size:clamp(28px,3.3vw,48px)}
+.dial text{fill:currentColor;font-size:11px;font-weight:700}
+.span{display:flex;flex-wrap:wrap;gap:0 clamp(28px,6vw,96px)}
+.span p{margin:0;font-weight:700;font-size:17px}
+.span b{display:block;font-size:clamp(52px,7vw,112px);white-space:nowrap;line-height:1;font-weight:900;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.span p{transform:translateX(calc((1 - clamp(0,(var(--p) - .45)*2,1))*var(--from)))}
+.masks{list-style:none;padding:0;margin:0 0 22px;max-width:660px;font-size:clamp(20px,2.2vw,30px);font-weight:800}
+.masks li{display:grid;grid-template-columns:1.6ch 1fr auto;gap:14px;padding:13px 0;border-bottom:1px solid color-mix(in srgb,currentColor 35%,transparent);font-variant-numeric:tabular-nums}
+.masks span{display:grid}
+.masks span>*{grid-area:1/1;--m:clamp(0,(var(--q) - .3 - var(--n)*.09)*5,1)}
+.masks s{text-decoration:none;opacity:calc(1 - var(--m));transform:translateY(calc(var(--m)*-.7em))}
+.masks em{font-style:normal;opacity:var(--m);transform:translateY(calc((1 - var(--m))*.7em))}
+.veil{--v:calc(1 - clamp(0,(var(--q) - .22)*3.2,1));filter:blur(calc(var(--v)*22px));opacity:calc(1 - var(--v)*.5)}
+.kicker{font-size:clamp(18px,2vw,26px);font-weight:800;margin:0 0 18px}
+.star{width:clamp(64px,8vw,120px);display:block;margin-bottom:20px;transform:rotate(calc(var(--q)*180deg)) scale(calc(.6 + var(--q)*.4))}
+.badges{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:24px 0 0}
+.badges li{border:2px solid currentColor;border-radius:99px;padding:6px 14px;font-size:15px;font-weight:800}
+.glance{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0;max-width:760px}
+.glance div{background:color-mix(in srgb,currentColor 11%,transparent);border-radius:16px;padding:16px 18px}
+.glance dt{font-size:14px;line-height:1.35}
+.glance dd{margin:6px 0 0;font-size:clamp(22px,2.3vw,32px);font-weight:900;font-variant-numeric:tabular-nums}
+.confetti{position:absolute;left:42%;top:45%;z-index:2;pointer-events:none}
+.confetti i{position:absolute;width:var(--w);height:var(--w);background:var(--c);border-radius:var(--r);animation:burst 1.6s cubic-bezier(.15,.75,.3,1) var(--wait) both}
+@keyframes burst{0%{opacity:1;transform:scale(.3)}75%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--turn))}}
+
+/* The real thing: screenshots that slide past each other. */
+.places{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:6%;align-items:center;padding:clamp(72px,11vw,150px) 0}
+.places p{max-width:44ch;color:var(--muted);font-size:18px}
+.places h2{font-size:clamp(30px,3.9vw,54px)}
+.shots{position:relative;padding-bottom:13%}
+.shots img{display:block;height:auto;border-radius:16px;border:1px solid var(--rule)}
+.shots .panel{width:100%}
+.shots .phone{position:absolute;width:25%;right:-2%;bottom:0;transform:translateY(calc((1 - var(--v,1))*150px))}
+.shots .board{position:absolute;width:40%;left:-5%;bottom:0;transform:translateY(calc((1 - var(--v,1))*70px))}
+
+@media(max-width:850px){
+  .home .brand{margin-right:auto}
+  .layer .surface{padding:64px 0 96px}
+  .glow{width:120%}
+  .face{grid-template-columns:1fr;gap:34px;align-content:center}
+  .note{font-size:16px;max-width:44ch}
+  .gift{--x:82%;--y:87%;--band:38px}
+  .bow{width:122px}
+  .lead{padding:76px 0 18vh}
+  .lead .wrap>*,.lead .wrap>p{max-width:70vw}
+  .lead .actions{align-items:start;flex-direction:column;gap:6px}
+  .bars{height:22vh}
+  .dial{grid-template-columns:1fr}
+  .dial svg{max-height:32vh}
+  .glance{grid-template-columns:1fr 1fr}
+  .places{grid-template-columns:1fr;gap:36px}
+  .shots .board{left:0}.shots .phone{right:0}
+}
+@media(max-height:620px){.layer .surface{padding:52px 0}.surface h2{margin-bottom:14px;font-size:clamp(28px,8vh,48px)}.metric{font-size:clamp(56px,17vh,104px)}.bars{height:24vh;margin-bottom:12px}.lead h1{font-size:clamp(36px,9vh,64px)}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}
+@media(forced-colors:active){
+  .glow,.ring,.giant,.confetti{display:none}
+  .bars i{forced-color-adjust:none;background:CanvasText}
+  .layer .surface{border-top:2px solid CanvasText}
+}

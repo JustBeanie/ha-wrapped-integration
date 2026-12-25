@@ -227,6 +227,15 @@ Scope and period selectors precede the story. Generation status is a separate ad
 theme-colored fields and readable definition lists. The dashboard card offers teaser or inline
 story mode and an Open Wrapped link; configuration uses native select and number/date fields.
 
+### Documentation site
+
+The [homepage](overrides/story.html) opens as a house wrapped like a gift. Scrolling unties the
+ribbon, then sample recap cards stack over each other in the story's color worlds. Scroll position
+drives everything through three CSS values: a card's arrival, its playback and how far the next card
+covers it. Parts rise in turn, charts draw and the background shapes move at their own speed. The
+personality teaser and closing confetti follow the player. Reduced motion and pages without script
+get the finished cards in normal page order. Each guide's title uses the same world as its homepage tile.
+
 ## Do's and Don'ts
 
 ### Do:

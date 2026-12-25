@@ -9,8 +9,11 @@
   <link rel="icon" href="{{ 'images/logo.svg' | url }}">
   <link rel="stylesheet" href="{{ 'wrapped.css' | url }}">
   <script src="{{ 'wrapped.js' | url }}" defer></script>
+  {% if page.is_homepage %}<link rel="stylesheet" href="{{ 'story.css' | url }}">
+  <script src="{{ 'story.js' | url }}" defer></script>{% endif %}
 </head>
-<body>
+{% set worlds = ["coral", "coral", "grape", "lime", "sky", "lagoon", "sun", "night", "cherry"] %}
+<body{% if page.is_homepage %} class="home"{% endif %}>
 <a href="#content" class="skip">Skip to content</a>
 <header>
   <div class="bar wrap">
@@ -34,34 +37,25 @@
   <div role="status"></div><ul></ul>
 </dialog>
 {% if page.is_homepage %}
-<main class="wrap" id="content">
-  <section class="intro">
-    <div class="lead">
-      {{ page.content }}
-      <div class="actions"><a class="button" href="{{ 'start/' | url }}">Install HA Wrapped <span>→</span></a><a href="{{ 'stories/' | url }}">Explore the story</a></div>
-      <p class="requires">Home Assistant 2026.1 or newer with Recorder enabled</p>
+<main>
+  {% include "story.html" %}
+  <section class="places wrap">
+    <div>
+      <h2>In the sidebar, on your phone, on the wall</h2>
+      <p>HA Wrapped runs inside Home Assistant and follows your theme. These are real screens from the maintainer’s own home.</p>
     </div>
-    <figure aria-label="Sample recap" tabindex="0">
-      <div class="viewer">
-        <div class="steps" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="slides">
-          <img src="{{ 'images/story-intro.png' | url }}" alt="Your Home Wrapped, 2026">
-          <img hidden src="{{ 'images/story-changes.png' | url }}" alt="14 million recorded state changes, about 3.6 per second since October 20. Historical completeness is unknown.">
-          <img hidden src="{{ 'images/story-energy.png' | url }}" alt="2,153 kWh of grid electricity imported. About 22 kWh per day since August 29, with 27% coverage.">
-        </div>
-        <div class="controls" hidden>
-          <button aria-label="Previous slide">‹</button><button aria-label="Play story">▶</button><button aria-label="Next slide">›</button>
-        </div>
-      </div>
-      <figcaption>Sample recap <span aria-live="polite">1 of 3</span></figcaption>
-    </figure>
+    <div class="shots">
+      <img class="panel" src="{{ 'images/panel-story.png' | url }}" width="1180" height="860" alt="The Wrapped sidebar panel showing recorded script starts">
+      <img class="board" src="{{ 'images/dashboard-card.png' | url }}" width="560" height="750" loading="lazy" alt="A dashboard card showing grid electricity by month">
+      <img class="phone" src="{{ 'images/phone-story.png' | url }}" width="1170" height="1992" loading="lazy" alt="The story playing on a phone">
+    </div>
   </section>
-  <section class="guides" id="guides">
+  <section class="guides wrap" id="guides">
     <h2>Explore the guides</h2>
-    <div class="links">
+    <div class="tiles">
       {% set summaries = ["Install the integration and generate your first recap.", "Read a story, save a card, or export a video.", "Add a teaser or loop a story on a wall tablet.", "Choose what counts and who can see it.", "Schedule monthly recaps and manage AI narration.", "Understand missing days and recording limits.", "Use sensors and generate recaps from automations.", "Fix setup issues or remove the integration."] %}
       {% for item in nav.pages[1:] %}
-      <a href="{{ item.url | url }}"><strong>{{ item.title }} <span>→</span></strong>{{ summaries[loop.index0] }}</a>
+      <a class="tile {{ worlds[loop.index] }}" href="{{ item.url | url }}"><strong>{{ item.title }}</strong><span>{{ summaries[loop.index0] }}</span></a>
       {% endfor %}
     </div>
   </section>
@@ -71,7 +65,7 @@
   <nav class="side" aria-label="Documentation">
   {% for item in nav.pages %}<a href="{{ item.url | url }}" {% if item.active %}aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}
   </nav>
-  <article>
+  <article class="{% for item in nav.pages %}{% if item.active %}{{ worlds[loop.index0] }}{% endif %}{% endfor %}">
     {{ page.content }}
     <nav class="turn">{% if page.previous_page %}<a href="{{ page.previous_page.url | url }}">← {{ page.previous_page.title }}</a>{% endif %}{% if page.next_page %}<a href="{{ page.next_page.url | url }}">{{ page.next_page.title }} →</a>{% endif %}</nav>
   </article>
