@@ -6,6 +6,10 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-26
+
+Changes how HA Wrapped is packaged. Your recaps and settings work exactly as before.
+
 ### Changed
 
 - Each release now carries `ha_wrapped.zip`, and HACS installs that file. This lets GitHub count
@@ -322,7 +326,8 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.0.0...v1.1.0
