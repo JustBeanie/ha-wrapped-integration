@@ -6,6 +6,11 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Each release now carries `ha_wrapped.zip`, and HACS installs that file. This lets GitHub count
+  downloads, which the README shows. Nothing is collected from your Home Assistant.
+
 ## [1.3.0] - 2026-12-24
 
 Gets New Year recaps through reliably: failed and hidden ones are made again on their own. More

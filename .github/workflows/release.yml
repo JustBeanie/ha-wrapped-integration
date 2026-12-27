@@ -25,14 +25,18 @@ jobs:
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/master
       - name: Versions match the tag; notes from the CHANGELOG
         run: python -m tools.release.check "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      # HACS installs this file (hacs.json), and GitHub counts how often it's downloaded.
+      - name: Pack the integration
+        run: git archive --format=zip --output="$RUNNER_TEMP/ha_wrapped.zip" "HEAD:custom_components/ha_wrapped"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        # A release drafted in the GitHub UI creates the tag too; then only its notes are set.
+        # A release drafted in the GitHub UI creates the tag too; then its notes and file are set.
         run: |
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/ha_wrapped.zip" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/ha_wrapped.zip" --title "$GITHUB_REF_NAME" \
               --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
           fi
