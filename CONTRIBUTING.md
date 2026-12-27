@@ -103,7 +103,7 @@ the verifier keeps its existing per-process deadlines.
    release on GitHub with a new `vX.Y.Z` tag on master and leave the notes empty.
 
 The Release workflow checks that every file agrees with the tag and publishes the GitHub release
-with the CHANGELOG section as its notes. `tests/test_release_check.py` also fails any PR where the
+with the CHANGELOG section as its notes and `ha_wrapped.zip`, the file HACS installs. `tests/test_release_check.py` also fails any PR where the
 files disagree.
 
 ## Be kind

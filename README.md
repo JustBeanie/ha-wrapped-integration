@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="https://github.com/JustBeanie/ha-wrapped-integration/releases"><img src="https://img.shields.io/github/v/release/JustBeanie/ha-wrapped-integration?style=flat-square&color=FFB627" alt="Latest release"></a>
+  <a href="https://github.com/JustBeanie/ha-wrapped-integration/releases"><img src="https://img.shields.io/github/downloads/JustBeanie/ha-wrapped-integration/ha_wrapped.zip?style=flat-square&label=downloads&displayAssetName=false&color=FF6B6B" alt="Total downloads"></a>
   <a href="https://developers.home-assistant.io/docs/core/integration-quality-scale/"><img src="https://img.shields.io/badge/quality-platinum-8E9AAF?style=flat-square&logo=homeassistant&logoColor=white" alt="Quality scale target: Platinum"></a>
   <img src="https://img.shields.io/badge/HACS-default-41BDF5?style=flat-square" alt="HACS: default">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-14213D?style=flat-square" alt="License: MIT"></a>
