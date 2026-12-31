@@ -106,6 +106,13 @@ The Release workflow checks that every file agrees with the tag and publishes th
 with the CHANGELOG section as its notes and `ha_wrapped.zip`, the file HACS installs. `tests/test_release_check.py` also fails any PR where the
 files disagree.
 
+### Monthly maintenance release
+
+Dependabot opens its version updates once a month. Gather them on one release branch, run
+`npm ci && npm run build` in `frontend/` and commit the rebuilt bundle (Dependabot can't, so its
+npm pull requests may fail the bundle check). Then release a patch version with the steps above.
+Security fixes don't have to wait for the monthly release.
+
 ## Be kind
 
 This project follows the [Code of Conduct](CODE_OF_CONDUCT.md) and the
