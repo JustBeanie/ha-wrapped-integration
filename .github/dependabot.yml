@@ -1,19 +1,20 @@
-# Weekly version updates. Minor and patch bumps are grouped into one PR per
-# ecosystem to keep the noise low. pip is not listed: pyproject.toml declares
-# no dependencies for Dependabot to track.
+# Monthly version updates, shipped in a monthly maintenance release (see
+# CONTRIBUTING.md). Minor and patch bumps are grouped into one PR per ecosystem to
+# keep the noise low. pip is not listed: pyproject.toml declares no dependencies for
+# Dependabot to track.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     groups:
       actions-minor-patch:
         update-types: ["minor", "patch"]
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     ignore:
       # typescript-eslint caps the TypeScript version; take majors by hand once it allows them.
       - dependency-name: "typescript"
