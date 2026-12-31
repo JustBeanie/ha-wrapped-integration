@@ -99,19 +99,26 @@ the verifier keeps its existing per-process deadlines.
    in `frontend/` does both of the last two).
 2. Rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD`, add a fresh empty
    `## [Unreleased]` above it, and update the link references at the bottom.
-3. Merge that, then tag master: `git tag vX.Y.Z && git push origin vX.Y.Z`, or create the
-   release on GitHub with a new `vX.Y.Z` tag on master and leave the notes empty.
+3. Merge that. Once CI passes on `master`, the Release workflow sees a version without a tag, and
+   tags and publishes it.
 
-The Release workflow checks that every file agrees with the tag and publishes the GitHub release
-with the CHANGELOG section as its notes and `ha_wrapped.zip`, the file HACS installs. `tests/test_release_check.py` also fails any PR where the
-files disagree.
+The Release workflow checks that every file agrees on the version and publishes the GitHub release
+with the CHANGELOG section as its notes and `ha_wrapped.zip`, the file HACS installs.
+`tests/test_release_check.py` also fails any PR where the files disagree. If CI fails on `master`,
+nothing is published until it passes. Pushing a `vX.Y.Z` tag on `master` by hand also releases it.
 
 ### Monthly maintenance release
 
-Dependabot opens its version updates once a month. Gather them on one release branch, run
-`npm ci && npm run build` in `frontend/` and commit the rebuilt bundle (Dependabot can't, so its
-npm pull requests may fail the bundle check). Then release a patch version with the steps above.
-Security fixes don't have to wait for the monthly release.
+On the 1st of each month the Monthly maintenance workflow updates the npm packages (minor and
+patch), rebuilds the bundle, sets the next version, writes the CHANGELOG section and opens a
+release pull request. Anything waiting under `## [Unreleased]` goes out with it.
+
+- **CI is green:** merge it, and the release publishes itself.
+- **CI is red:** push fixes to its `monthly-maintenance` branch, then merge.
+- **Nothing to update:** no pull request, no release.
+
+You can also start it from the Actions tab. Dependabot opens separate monthly pull requests for
+GitHub Actions, which users never install, and npm majors, which need a closer look.
 
 ## Be kind
 
