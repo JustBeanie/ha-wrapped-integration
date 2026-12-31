@@ -102,4 +102,4 @@ def test_release_carries_the_file_hacs_installs() -> None:
     hacs = json.loads((release.ROOT / "hacs.json").read_text(encoding="utf-8"))
     assert hacs["zip_release"] is True
     workflow = (release.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
-    assert f'gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/{hacs["filename"]}"' in workflow
+    assert f'gh release create "$TAG" "$RUNNER_TEMP/{hacs["filename"]}"' in workflow

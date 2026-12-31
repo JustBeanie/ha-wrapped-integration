@@ -1,0 +1,107 @@
+# Prepares the monthly maintenance release as a pull request. Merging it publishes the release:
+# release.yml runs once CI passes on master. See "Monthly maintenance release" in CONTRIBUTING.md.
+name: Monthly maintenance
+
+on:
+  schedule:
+    - cron: "23 15 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance
+
+env:
+  BRANCH: monthly-maintenance
+
+jobs:
+  # Runs npm packages, so it gets no write access; it hands its changes over as a patch.
+  prepare:
+    name: Update dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+          activate-environment: true
+      - name: Update npm packages (minor and patch)
+        working-directory: frontend
+        run: |
+          cp package-lock.json "$RUNNER_TEMP/old-lock.json"
+          npm update --save --ignore-scripts --no-audit --no-fund
+      - name: Set the version, write the notes and rebuild the bundle
+        id: release
+        run: |
+          if git diff --quiet; then
+            echo "Everything is up to date, so there is nothing to release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          version="$(python -m tools.release.prepare "$RUNNER_TEMP/old-lock.json")"
+          (cd frontend && npm ci --no-audit --no-fund && npm run build)
+          git add --all
+          git diff --cached --binary > "$RUNNER_TEMP/release.patch"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.release.outputs.version
+        with:
+          name: release-patch
+          path: ${{ runner.temp }}/release.patch
+          retention-days: 7
+
+  open:
+    name: Open the release pull request
+    needs: prepare
+    if: needs.prepare.outputs.version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+      - name: Leave an unfinished release alone
+        # It may hold fixes made by hand.
+        run: |
+          if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
+            echo "::error::The $BRANCH branch still exists. Merge its pull request, or close it and delete the branch, then run this again."
+            exit 1
+          fi
+      - name: Download the changes
+        run: gh run download "$GITHUB_RUN_ID" --name release-patch --dir "$RUNNER_TEMP"
+      - name: Commit and open the pull request
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git apply --index "$RUNNER_TEMP/release.patch"
+          git commit --message "Prepare the $VERSION release"
+          git push origin "$BRANCH"
+          {
+            echo "Merge this when CI is green. The Release workflow then publishes v$VERSION once CI passes on \`master\`."
+            echo
+            echo "If CI is red, push fixes to this branch first."
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base master --head "$BRANCH" --title "Release $VERSION: monthly maintenance" \
+            --label dependencies --body-file "$RUNNER_TEMP/body.md"
+      - name: Start CI
+        # GitHub doesn't start pull request workflows for a branch pushed with this token.
+        run: |
+          gh workflow run ci.yml --ref "$BRANCH"

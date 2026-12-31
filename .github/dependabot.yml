@@ -1,7 +1,6 @@
-# Monthly version updates, shipped in a monthly maintenance release (see
-# CONTRIBUTING.md). Minor and patch bumps are grouped into one PR per ecosystem to
-# keep the noise low. pip is not listed: pyproject.toml declares no dependencies for
-# Dependabot to track.
+# Monthly version updates. The Monthly maintenance workflow makes npm minor and patch updates
+# itself, because the bundle must be rebuilt with them, so npm only gets majors and security
+# fixes here. pip is not listed: pyproject.toml declares no dependencies for Dependabot to track.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -16,9 +15,8 @@ updates:
     schedule:
       interval: "monthly"
     ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
       # typescript-eslint caps the TypeScript version; take majors by hand once it allows them.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
-    groups:
-      npm-minor-patch:
-        update-types: ["minor", "patch"]
