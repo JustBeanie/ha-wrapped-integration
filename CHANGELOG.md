@@ -6,6 +6,20 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-31
+
+Monthly maintenance: updated build tools. Your recaps and settings work exactly as before.
+
+### Changed
+
+- The panel and card are rebuilt with Vite 8.4.6. Nothing in them looks or works differently.
+- Dependency updates now arrive once a month, in a maintenance release like this one.
+
+### Security
+
+- Updated `minimatch`, used only while building HA Wrapped, to fix a slow-pattern flaw. It was
+  never part of what you install.
+
 ## [1.3.1] - 2026-12-26
 
 Changes how HA Wrapped is packaged. Your recaps and settings work exactly as before.
@@ -326,7 +340,8 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.1.0...v1.2.0

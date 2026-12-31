@@ -1,86 +1,84 @@
-import { d as e, f as t, m as n, p as r, t as i } from "./core-C9depG83.js";
-import { a, dialogStyles as o, i as s, n as c, r as l, t as u } from "./share-dialog-B2uQ2MkD.js";
+import { d as e, f as t, m, p, t as c } from "./core-58KbAibc.js";
+import { a, i, n, o, r, t as u } from "./share-dialog-nppZVj1p.js";
 // src/video.ts
-var d = c, f = 1920, p = 30, m = 15e5, h = .45, g = .9, _ = .3, v = 80, y = (e) => Math.min(1, Math.max(0, e)), b = (e) => 1 - (1 - e) ** 3;
-function x(e, t, n) {
-	if (t >= 1) return e;
-	let r = new Intl.NumberFormat(n).formatToParts(12345.6), i = r.find((e) => e.type === "group")?.value ?? ",", a = r.find((e) => e.type === "decimal")?.value ?? ".", o = /\d(?:[\d\s\u00a0\u202f.,'\u2019]*\d)?/.exec(e);
-	if (!o) return e;
-	let s = o[0], c = s.includes(i), l = s.split(i).join("").replace(a, "."), u = Number(l);
-	if (!Number.isFinite(u)) return e;
-	let d = l.includes(".") ? l.split(".")[1]?.length ?? 0 : 0, f = new Intl.NumberFormat(n, {
-		minimumFractionDigits: d,
-		maximumFractionDigits: d,
-		useGrouping: c
-	}).format(u * y(t));
-	return e.slice(0, o.index) + f + e.slice(o.index + s.length);
-}
-function S(e, t, n, r) {
-	let { footer: i, language: a, time: o, secondsPerCard: s, reduced: c } = r, p = Math.min(n.length - 1, Math.floor(o / s)), m = n[p];
-	if (!m) return;
-	let S = (o - p * s) / s * 3, C = y(S / h), w = p === n.length - 1 ? 1 : y((3 - S) / _), T = c ? 1 : b(y(S / g));
-	l(t, {
-		...m,
-		value: x(m.value, T, a)
-	}, i, a, T), e.globalAlpha = 1, e.fillStyle = m.world.background, e.fillRect(0, 0, d, f), e.globalAlpha = Math.min(c ? C : b(C), w);
-	let E = c ? 0 : (1 - b(C)) * v;
-	e.drawImage(t, 0, (f - u) / 2 + E), e.globalAlpha = 1;
-}
-async function C(e, t) {
-	let n = i();
-	if (!n || !e.length) throw Error("This browser can't record video. Try a recent Chrome, Edge or Safari.");
-	let r = t.secondsPerCard ?? 3, a = document.createElement("canvas");
+var d = r, f = 1920, l = 30, s = 15e5, h = .45, g = .9, _ = .3, v = 80, y = (e) => Math.min(1, Math.max(0, e)), b = (e) => 1 - (1 - e) ** 3;
+async function x(e, t) {
+	let m = c();
+	if (!m || !e.length) throw Error("This browser can't record video. Try a recent Chrome, Edge or Safari.");
+	let p = t.secondsPerCard ?? 3, a = document.createElement("canvas");
 	a.width = d, a.height = f;
 	let o = a.getContext("2d");
 	if (!o) throw Error("This browser can't draw the video.");
-	let s = document.createElement("canvas"), c = a.captureStream(0), [l] = c.getVideoTracks(), u = (n) => {
-		S(o, s, e, {
+	let r = document.createElement("canvas"), u = a.captureStream(0), [x] = u.getVideoTracks(), S = (m) => {
+		(function(e, t, m, p) {
+			let { footer: c, language: a, time: o, secondsPerCard: r, reduced: u } = p, l = Math.min(m.length - 1, Math.floor(o / r)), s = m[l];
+			if (!s) return;
+			let x = (o - l * r) / r * 3, S = y(x / h), C = l === m.length - 1 ? 1 : y((3 - x) / _), w = u ? 1 : b(y(x / g));
+			i(t, {
+				...s,
+				value: function(e, t, m) {
+					if (t >= 1) return e;
+					let p = new Intl.NumberFormat(m).formatToParts(12345.6), c = p.find((e) => e.type === "group")?.value ?? ",", a = p.find((e) => e.type === "decimal")?.value ?? ".", i = /\d(?:[\d\s\u00a0\u202f.,'\u2019]*\d)?/.exec(e);
+					if (!i) return e;
+					let n = i[0], o = n.includes(c), r = n.split(c).join("").replace(a, "."), u = Number(r);
+					if (!Number.isFinite(u)) return e;
+					let d = r.includes(".") ? r.split(".")[1]?.length ?? 0 : 0, f = new Intl.NumberFormat(m, {
+						minimumFractionDigits: d,
+						maximumFractionDigits: d,
+						useGrouping: o
+					}).format(u * y(t));
+					return e.slice(0, i.index) + f + e.slice(i.index + n.length);
+				}(s.value, w, a)
+			}, c, a, w), e.globalAlpha = 1, e.fillStyle = s.world.background, e.fillRect(0, 0, d, f), e.globalAlpha = Math.min(u ? S : b(S), C);
+			let T = u ? 0 : (1 - b(S)) * v;
+			e.drawImage(t, 0, (f - n) / 2 + T), e.globalAlpha = 1;
+		})(o, r, e, {
 			...t,
-			time: n,
-			secondsPerCard: r
-		}), l?.requestFrame();
+			time: m,
+			secondsPerCard: p
+		}), x?.requestFrame();
 	};
-	u(0);
-	let h = new MediaRecorder(c, {
-		mimeType: n,
-		videoBitsPerSecond: m
-	}), g = [];
-	h.ondataavailable = (e) => {
-		e.data.size && g.push(e.data);
+	S(0);
+	let C = new MediaRecorder(u, {
+		mimeType: m,
+		videoBitsPerSecond: s
+	}), w = [];
+	C.ondataavailable = (e) => {
+		e.data.size && w.push(e.data);
 	};
-	let _ = new Promise((e) => {
-		h.onstop = () => {
+	let T = new Promise((e) => {
+		C.onstop = () => {
 			e();
 		};
-	}), v = e.length * r, y = new Promise((e) => {
-		h.onstart = () => {
+	}), E = e.length * p, D = new Promise((e) => {
+		C.onstart = () => {
 			e();
 		};
 	});
-	h.start(1e3), await y;
-	let b = performance.now();
+	C.start(1e3), await D;
+	let O = performance.now();
 	try {
-		await new Promise((e, n) => {
-			let r = () => {
+		await new Promise((e, m) => {
+			let p = () => {
 				if (t.signal?.aborted) {
-					n(new DOMException("Recording cancelled", "AbortError"));
+					m(new DOMException("Recording cancelled", "AbortError"));
 					return;
 				}
-				let i = Math.min(v, (performance.now() - b) / 1e3);
-				u(i), t.onProgress?.(i / v), i >= v ? e() : setTimeout(r, 1e3 / p);
+				let c = Math.min(E, (performance.now() - O) / 1e3);
+				S(c), t.onProgress?.(c / E), c >= E ? e() : setTimeout(p, 1e3 / l);
 			};
-			r();
+			p();
 		});
 	} finally {
-		h.stop(), await _;
-		for (let e of c.getTracks()) e.stop();
+		C.stop(), await T;
+		for (let e of u.getTracks()) e.stop();
 	}
-	let x = new Blob(g, { type: n.replace(/;.*$/, "") });
-	if (!x.size) throw Error("The recording came out empty. Try again, or try another browser.");
-	return x;
+	let k = new Blob(w, { type: m.replace(/;.*$/, "") });
+	if (!k.size) throw Error("The recording came out empty. Try again, or try another browser.");
+	return k;
 }
 // src/video-dialog.ts
-var w = class c extends e {
+var S = class n extends e {
 	constructor(...e) {
 		super(...e), this.cards = [], this.language = "en", this.footer = "HA Wrapped", this.reduced = !1, this._names = !1, this._stage = "idle", this._progress = 0, this._url = "", this._error = "", this._saved = "", this._transcript = "";
 	}
@@ -103,7 +101,7 @@ var w = class c extends e {
 		};
 	}
 	static {
-		this.styles = [o, n`
+		this.styles = [u, m`
       video {
         display: block;
         width: 100%;
@@ -117,7 +115,7 @@ var w = class c extends e {
     `];
 	}
 	static get supported() {
-		return i() !== void 0;
+		return c() !== void 0;
 	}
 	get _cards() {
 		return this.cards.filter((e) => e.visual !== "summary_grid");
@@ -135,26 +133,26 @@ var w = class c extends e {
 		this.renderRoot.querySelector("dialog")?.close(), this._reset();
 	}
 	async _record() {
-		this._reset(), a(this);
-		let e = this._cards.map((e) => s(e, this._names, this.language, this.cards)), t = document.createElement("canvas");
-		this._transcript = e.map((e) => l(t, e, this.footer, this.language).join(" · ")).join(" / ");
-		let n = new AbortController();
-		this._abort = n, this._stage = "recording";
+		this._reset(), o(this);
+		let e = this._cards.map((e) => a(e, this._names, this.language, this.cards)), t = document.createElement("canvas");
+		this._transcript = e.map((e) => i(t, e, this.footer, this.language).join(" · ")).join(" / ");
+		let m = new AbortController();
+		this._abort = m, this._stage = "recording";
 		try {
-			let t = await C(e, {
+			let t = await x(e, {
 				footer: this.footer,
 				language: this.language,
 				reduced: this.reduced,
-				secondsPerCard: c.secondsPerCard,
-				signal: n.signal,
+				secondsPerCard: n.secondsPerCard,
+				signal: m.signal,
 				onProgress: (e) => {
 					this._progress = e;
 				}
 			});
-			if (n.signal.aborted) return;
+			if (m.signal.aborted) return;
 			this._blob = t, this._url = URL.createObjectURL(t), this._stage = "done";
 		} catch (e) {
-			if (n.signal.aborted) return;
+			if (m.signal.aborted) return;
 			this._stage = "idle", this._error = e instanceof Error ? e.message : String(e);
 		}
 	}
@@ -192,25 +190,25 @@ var w = class c extends e {
 		}
 	}
 	render() {
-		let e = Math.round(this._cards.length * c.secondsPerCard);
-		return r`<dialog
+		let e = Math.round(this._cards.length * n.secondsPerCard);
+		return p`<dialog
       aria-labelledby="video-title"
       @close=${() => {
 			this._close();
 		}}
     >
       <h2 id="video-title">Export video</h2>
-      ${this._stage === "done" ? r`<video
+      ${this._stage === "done" ? p`<video
               src=${this._url}
               controls
               playsinline
               aria-label=${this._transcript}
-            ></video>` : r`<p class="note">
+            ></video>` : p`<p class="note">
               A ${e}-second vertical video of the whole story (1080 ×
               1920), recorded on this device. Keep this tab open while it
               records.
             </p>`}
-      ${this._stage === "recording" ? r`<label
+      ${this._stage === "recording" ? p`<label
               >Recording <progress max="1" .value=${this._progress}></progress
             ></label>` : t}
       <fieldset ?disabled=${this._stage === "recording"}>
@@ -227,8 +225,8 @@ var w = class c extends e {
           />Show names</label
         >
       </fieldset>
-      ${this._error ? r`<p role="alert">${this._error}</p>` : t}
-      ${this._saved === "saved" ? r`<p role="status" class="note">
+      ${this._error ? p`<p role="alert">${this._error}</p>` : t}
+      ${this._saved === "saved" ? p`<p role="status" class="note">
               Saved to Media. Find it under Media → HA Wrapped.
             </p>` : t}
       <div class="actions">
@@ -239,14 +237,14 @@ var w = class c extends e {
         >
           ${this._stage === "recording" ? "Cancel" : "Close"}
         </button>
-        ${this._stage === "done" ? r`${this._canShare ? r`<button
+        ${this._stage === "done" ? p`${this._canShare ? p`<button
                         @click=${async () => {
 			await this._share();
 		}}
                       >
                         Share
                       </button>` : t}
-                ${this.save ? r`<button
+                ${this.save ? p`<button
                         ?disabled=${this._saved !== ""}
                         @click=${async () => {
 			await this._saveToMedia();
@@ -261,7 +259,7 @@ var w = class c extends e {
 		}}
                 >
                   Download video
-                </button>` : r`<button
+                </button>` : p`<button
                 class="primary"
                 ?disabled=${this._stage === "recording"}
                 @click=${async () => {
@@ -274,4 +272,4 @@ var w = class c extends e {
     </dialog>`;
 	}
 };
-export { w as WrappedVideo };
+export { S as WrappedVideo };

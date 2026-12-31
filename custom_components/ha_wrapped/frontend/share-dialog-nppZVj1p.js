@@ -1,4 +1,4 @@
-import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as s, o as c, p as l, r as u, s as d } from "./core-C9depG83.js";
+import { a as e, c as t, d as n, f as r, i, l as a, m as o, n as d, o as c, p as l, r as u, s } from "./core-58KbAibc.js";
 // src/share.ts
 var f = 1080, p = 1350, m = {
 	activity: "An activity insight",
@@ -17,14 +17,14 @@ var f = 1080, p = 1350, m = {
 	label: e.label,
 	value: e.value
 }] : []) : [];
-function g(n, r, o, s = []) {
+function g(n, r, o, d = []) {
 	let l = r ? n : n.plain ?? n, f = h(n.fact?.details.ranking), p = n.visual === "zone_list", g = p || !n.data && f.length > 0, _ = p && f.length ? f : n.data ? h(n.data) : g ? f : h(n.fact?.details.monthly), v = {
 		value: n.fact ? t(n, o) : "",
-		unit: n.fact ? d(n) : "",
-		context: n.visual === "comparison" && typeof n.fact?.details.minimum == "number" ? `Low ${a(n.fact.details.minimum, o)} ${d(n)} · High ${t(n, o)} ${d(n)}` : c(n),
+		unit: n.fact ? s(n) : "",
+		context: n.visual === "comparison" && typeof n.fact?.details.minimum == "number" ? `Low ${a(n.fact.details.minimum, o)} ${s(n)} · High ${t(n, o)} ${s(n)}` : c(n),
 		ranked: g,
 		world: e(n),
-		kicker: n.visual === "archetype" ? u(s) : "",
+		kicker: n.visual === "archetype" ? u(d) : "",
 		giant: i(n),
 		fun: n.fun && !n.narrated ? n.fun : "",
 		subline: l.subline && !n.fact ? l.subline : "",
@@ -51,19 +51,18 @@ var _ = "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif", v = _, y =
 	"--primary-font-family"
 ];
 function b(e) {
-	if (!e) return !1;
-	try {
-		return document.fonts.check(`16px ${e}`);
-	} catch {
-		return !1;
-	}
-}
-function x(e) {
 	let t = getComputedStyle(e), n = y.map((e) => t.getPropertyValue(e).trim()).find(Boolean) ?? "";
-	return v = b(n) ? `${n}, ${_}` : _;
+	return v = function(e) {
+		if (!e) return !1;
+		try {
+			return document.fonts.check(`16px ${e}`);
+		} catch {
+			return !1;
+		}
+	}(n) ? `${n}, ${_}` : _;
 }
-var S = 88, C = 904;
-function w(e, t) {
+var x = 88, S = 904;
+function C(e, t) {
 	let n = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(e);
 	if (n) {
 		let [e, r, i] = n.slice(1).map((e) => parseInt(e, 16));
@@ -71,7 +70,7 @@ function w(e, t) {
 	}
 	return e.replace(/[\d.]+\)$/, `${String(t)})`);
 }
-function T(e, t, n, r) {
+function w(e, t, n, r) {
 	let i = t.split(/\s+/).filter(Boolean), a = [], o = "";
 	for (let t of i) {
 		let i = o ? `${o} ${t}` : t;
@@ -81,7 +80,7 @@ function T(e, t, n, r) {
 	}
 	return o && a.length < r && a.push(o), a;
 }
-function E(e, t, n) {
+function T(e, t, n) {
 	e.fillStyle = t.background, e.fillRect(0, 0, f, p);
 	for (let [n, r, i] of [[
 		t.glowA,
@@ -93,45 +92,45 @@ function E(e, t, n) {
 		p * 1.02
 	]]) {
 		let t = e.createRadialGradient(r, i, 0, r, i, 760);
-		t.addColorStop(0, w(n, .6)), t.addColorStop(1, w(n, 0)), e.fillStyle = t, e.fillRect(0, 0, f, p);
+		t.addColorStop(0, C(n, .6)), t.addColorStop(1, C(n, 0)), e.fillStyle = t, e.fillRect(0, 0, f, p);
 	}
 	e.strokeStyle = t.ring, e.lineWidth = 72, e.beginPath(), n ? e.arc(60, 120, 330, -.25 * Math.PI, 1.25 * Math.PI, !0) : e.arc(1040, 1200, 330, .75 * Math.PI, 2.25 * Math.PI), e.stroke();
 }
-function D(e, t, n, r) {
+function E(e, t, n, r) {
 	e.fillStyle = t.text, e.globalAlpha = .85, e.font = `800 32px ${v}`, e.textAlign = "left", e.beginPath(), e.arc(99, 1272, 11, 0, Math.PI * 2), e.fill(), e.fillText(r(n), 124, 1254), e.globalAlpha = 1;
 }
-function O(e, t, n, r, i = 1) {
+function D(e, t, n, r, i = 1) {
 	e.width = f, e.height = p;
 	let o = e.getContext("2d");
 	if (!o) return [];
-	let s = [], c = (e) => (e && s.push(e), e), l = t.world;
-	E(o, l, t.ranked), o.textBaseline = "top", t.giant && (o.font = `900 400px ${v}`, o.textAlign = "right", o.strokeStyle = l.ring, o.lineWidth = 4, o.strokeText(t.giant, 1100, 880), o.textAlign = "left");
-	let u = !t.value && !t.rows.length, d = `900 ${u ? "112px" : "80px"} ${v}`, m = u ? 118 : 88;
-	o.font = d;
-	let h = T(o, t.headline, C, 4), g = [[t.fun, `700 46px ${v}`], [t.subline, `500 40px ${v}`]].flatMap(([e, t]) => (o.font = t, T(o, e, 844, 3).map((e) => ({
+	let d = [], c = (e) => (e && d.push(e), e), l = t.world;
+	T(o, l, t.ranked), o.textBaseline = "top", t.giant && (o.font = `900 400px ${v}`, o.textAlign = "right", o.strokeStyle = l.ring, o.lineWidth = 4, o.strokeText(t.giant, 1100, 880), o.textAlign = "left");
+	let u = !t.value && !t.rows.length, s = `900 ${u ? "112px" : "80px"} ${v}`, m = u ? 118 : 88;
+	o.font = s;
+	let h = w(o, t.headline, S, 4), g = [[t.fun, `700 46px ${v}`], [t.subline, `500 40px ${v}`]].flatMap(([e, t]) => (o.font = t, w(o, e, 844, 3).map((e) => ({
 		part: e,
 		font: t
 	})))), _ = t.ranked ? t.rows.slice(0, 5) : t.rows.slice(0, 24), y = (t.kicker ? 64 : 0) + h.length * m + 36 + (t.value ? 220 : 0) + (t.context ? 64 : 0) + (_.length ? t.ranked ? _.length * 92 + 20 : 380 : 0) + g.length * 58 + (g.length ? 20 : 0) + (t.traits.length ? 100 : 0), b = Math.max(128, (1190 - y) / 2);
-	o.fillStyle = l.text, t.kicker && (o.font = `800 30px ${v}`, o.globalAlpha = .85, o.fillText(c(t.kicker.toUpperCase()), S, b), o.globalAlpha = 1, b += 64), o.font = d;
-	for (let e of h) o.fillText(e, S, b), b += m;
+	o.fillStyle = l.text, t.kicker && (o.font = `800 30px ${v}`, o.globalAlpha = .85, o.fillText(c(t.kicker.toUpperCase()), x, b), o.globalAlpha = 1, b += 64), o.font = s;
+	for (let e of h) o.fillText(e, x, b), b += m;
 	if (c(t.headline), b += 36, t.value) {
 		o.font = `900 200px ${v}`, o.fillText(c(t.value), 82, b);
 		let e = o.measureText(t.value).width;
-		o.font = `700 60px ${v}`, o.fillText(c(t.unit), S + e + 18, b + 118), b += 220;
+		o.font = `700 60px ${v}`, o.fillText(c(t.unit), x + e + 18, b + 118), b += 220;
 	}
-	if (t.context && (o.font = `500 36px ${v}`, o.fillText(c(t.context), S, b), b += 64), _.length) {
+	if (t.context && (o.font = `500 36px ${v}`, o.fillText(c(t.context), x, b), b += 64), _.length) {
 		let e = Math.max(..._.map((e) => Math.abs(e.value)), 1);
 		if (t.ranked) _.forEach((e, t) => {
 			let n = t === 0 ? 48 : 40;
-			o.font = `900 ${String(n)}px ${v}`, o.fillText(String(t + 1), S, b), o.font = `${t === 0 ? "800" : "500"} ${String(n)}px ${v}`;
-			let i = T(o, c(e.label), 574, 1)[0] ?? "";
-			o.fillText(i, 152, b), o.textAlign = "right", o.font = `800 ${String(n)}px ${v}`, o.fillText(c(a(e.value, r)), 992, b), o.textAlign = "left", o.globalAlpha = .3, o.fillRect(S, b + 70, C, 2), o.globalAlpha = 1, b += 92;
+			o.font = `900 ${String(n)}px ${v}`, o.fillText(String(t + 1), x, b), o.font = `${t === 0 ? "800" : "500"} ${String(n)}px ${v}`;
+			let i = w(o, c(e.label), 574, 1)[0] ?? "";
+			o.fillText(i, 152, b), o.textAlign = "right", o.font = `800 ${String(n)}px ${v}`, o.fillText(c(a(e.value, r)), 992, b), o.textAlign = "left", o.globalAlpha = .3, o.fillRect(x, b + 70, S, 2), o.globalAlpha = 1, b += 92;
 		}), b += 20;
 		else {
-			let t = _.length > 12 ? 6 : 12, n = (C - t * (_.length - 1)) / _.length;
+			let t = _.length > 12 ? 6 : 12, n = (S - t * (_.length - 1)) / _.length;
 			_.forEach((r, a) => {
-				let s = Math.max(4, Math.abs(r.value) / e * 320 * i), l = S + a * (n + t);
-				if (o.beginPath(), o.roundRect(l, b + 380 - 60 - s, n, s, [
+				let d = Math.max(4, Math.abs(r.value) / e * 320 * i), l = x + a * (n + t);
+				if (o.beginPath(), o.roundRect(l, b + 380 - 60 - d, n, d, [
 					Math.min(12, n / 3),
 					Math.min(12, n / 3),
 					3,
@@ -145,10 +144,10 @@ function O(e, t, n, r, i = 1) {
 		}
 	}
 	g.length && (b += 20);
-	for (let { part: e, font: t } of g) o.font = t, o.fillText(e, S, b), b += 58;
+	for (let { part: e, font: t } of g) o.font = t, o.fillText(e, x, b), b += 58;
 	if (c(t.fun), c(t.subline), t.traits.length) {
 		b += 24;
-		let e = S;
+		let e = x;
 		o.font = `800 34px ${v}`, o.lineWidth = 4, o.strokeStyle = l.text;
 		for (let n of t.traits) {
 			let t = c(`Also: ${n}`), r = o.measureText(t).width + 52;
@@ -156,29 +155,15 @@ function O(e, t, n, r, i = 1) {
 			o.beginPath(), o.roundRect(e, b, r, 64, 32), o.stroke(), o.fillText(t, e + 26, b + 14), e += r + 16;
 		}
 	}
-	return D(o, l, n, c), s;
+	return E(o, l, n, c), d;
 }
-function k(e, t, n, r) {
-	e.width = f, e.height = p;
-	let i = e.getContext("2d");
-	if (!i) return [];
-	let a = [], o = (e) => (e && a.push(e), e), c = s.night;
-	E(i, c, !1), i.textBaseline = "top", i.fillStyle = c.text, i.font = `900 72px ${v}`, i.fillText(o(t), S, 96);
-	let l = n.slice(0, 14), u = Math.max(1, Math.ceil(l.length / 2)), d = Math.min(220, (960 - 16 * (u - 1)) / u);
-	return l.forEach((e, t) => {
-		let n = S + t % 2 * 460, r = 220 + Math.floor(t / 2) * (d + 16);
-		i.fillStyle = w(e.world.background, .92), i.beginPath(), i.roundRect(n, r, 444, d, 24), i.fill(), e.world.background === c.background && (i.fillStyle = "rgba(255, 255, 255, 0.08)", i.fill(), i.strokeStyle = w(e.world.text, .28), i.lineWidth = 2, i.stroke()), i.fillStyle = e.world.text;
-		let a = Math.min(24, d * .14);
-		i.font = `500 ${String(Math.min(28, d * .2))}px ${v}`, T(i, o(e.headline), 444 - a * 2, 2).forEach((e, t) => {
-			i.fillText(e, n + a, r + a + t * Math.min(34, d * .24));
-		}), i.font = `900 ${String(Math.min(52, d * .34))}px ${v}`, i.textBaseline = "bottom", i.fillText(o(`${e.value} ${e.unit}`.trim()), n + a, r + d - a), i.textBaseline = "top";
-	}), D(i, c, r, o), a;
-}
-var A = (e) => new Promise((t, n) => {
+var O = (e) => new Promise((t, n) => {
 	e.toBlob((e) => {
 		e ? t(e) : n(/* @__PURE__ */ Error("The image could not be created."));
 	}, "image/png");
-}), j = o`
+}), 
+// src/share-dialog.ts
+k = o`
   dialog {
     max-width: min(92vw, 560px);
     border: none;
@@ -250,7 +235,7 @@ var A = (e) => new Promise((t, n) => {
       outline-color: Highlight;
     }
   }
-`, M = class extends n {
+`, A = class extends n {
 	constructor(...e) {
 		super(...e), this.cards = [], this.language = "en", this.footer = "HA Wrapped", this._saved = "", this._title = "", this._names = !1, this._grid = !1, this._url = "", this._alt = "", this._error = "", this._drawing = 0;
 	}
@@ -269,7 +254,7 @@ var A = (e) => new Promise((t, n) => {
 		};
 	}
 	static {
-		this.styles = j;
+		this.styles = k;
 	}
 	async open(e) {
 		this.card = e, this._grid = e.visual === "summary_grid", this._names = !1, await this.updateComplete, this.renderRoot.querySelector("dialog")?.showModal(), await this._draw();
@@ -289,15 +274,30 @@ var A = (e) => new Promise((t, n) => {
 		let t = ++this._drawing;
 		this._error = "";
 		let n = document.createElement("canvas"), r, i;
-		if (x(this), this._saved = "", this._grid) {
+		if (b(this), this._saved = "", this._grid) {
 			let e = this._summary, t = e?.card_ids ?? [], i = this.cards.filter((e) => t.includes(e.id)).map((e) => g(e, this._names, this.language, this.cards));
-			this._title = e?.headline ?? "My year at a glance", r = k(n, this._title, i, this.footer);
+			this._title = e?.headline ?? "My year at a glance", r = function(e, t, n, r) {
+				e.width = f, e.height = p;
+				let i = e.getContext("2d");
+				if (!i) return [];
+				let a = [], o = (e) => (e && a.push(e), e), c = d.night;
+				T(i, c, !1), i.textBaseline = "top", i.fillStyle = c.text, i.font = `900 72px ${v}`, i.fillText(o(t), x, 96);
+				let l = n.slice(0, 14), u = Math.max(1, Math.ceil(l.length / 2)), s = Math.min(220, (960 - 16 * (u - 1)) / u);
+				return l.forEach((e, t) => {
+					let n = x + t % 2 * 460, r = 220 + Math.floor(t / 2) * (s + 16);
+					i.fillStyle = C(e.world.background, .92), i.beginPath(), i.roundRect(n, r, 444, s, 24), i.fill(), e.world.background === c.background && (i.fillStyle = "rgba(255, 255, 255, 0.08)", i.fill(), i.strokeStyle = C(e.world.text, .28), i.lineWidth = 2, i.stroke()), i.fillStyle = e.world.text;
+					let a = Math.min(24, s * .14);
+					i.font = `500 ${String(Math.min(28, s * .2))}px ${v}`, w(i, o(e.headline), 444 - a * 2, 2).forEach((e, t) => {
+						i.fillText(e, n + a, r + a + t * Math.min(34, s * .24));
+					}), i.font = `900 ${String(Math.min(52, s * .34))}px ${v}`, i.textBaseline = "bottom", i.fillText(o(`${e.value} ${e.unit}`.trim()), n + a, r + s - a), i.textBaseline = "top";
+				}), E(i, c, r, o), a;
+			}(n, this._title, i, this.footer);
 		} else {
 			let t = g(e, this._names, this.language, this.cards);
-			this._title = t.headline, r = O(n, t, this.footer, this.language);
+			this._title = t.headline, r = D(n, t, this.footer, this.language);
 		}
 		try {
-			i = await A(n);
+			i = await O(n);
 		} catch (e) {
 			t === this._drawing && (this._error = e instanceof Error ? e.message : String(e));
 			return;
@@ -409,4 +409,4 @@ var A = (e) => new Promise((t, n) => {
     </dialog>`;
 	}
 };
-export { M as WrappedShare, x as a, j as dialogStyles, g as i, f as n, O as r, p as t };
+export { A as WrappedShare, g as a, D as i, p as n, b as o, f as r, k as t };
