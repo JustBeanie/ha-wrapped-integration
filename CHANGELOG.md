@@ -6,6 +6,14 @@ All notable changes to HA Wrapped. The format follows
 
 ## [Unreleased]
 
+## [1.3.3] - 2027-01-01
+
+Monthly maintenance: updated dependencies.
+
+### Changed
+
+- Updated typescript-eslint 8.79.0.
+
 ## [1.3.2] - 2026-12-31
 
 Monthly maintenance: updated build tools. Your recaps and settings work exactly as before.
@@ -340,7 +348,8 @@ Requires Home Assistant 2026.1 or newer (recorder schema 53).
   - a generate button, a status sensor and a `recap_ready` event;
   - the `ha_wrapped.generate` action.
 
-[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.3...HEAD
+[1.3.3]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/JustBeanie/ha-wrapped-integration/compare/v1.2.0...v1.3.0
